@@ -185,7 +185,16 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
 theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
-text = "START PILOTING"
+text = "CAMPAIGN"
+
+[node name="PlayEndlessBtn" type="Button" parent="UI/MainMenuScreen/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxFlat_MagentaNeon")
+text = "ENDLESS MODE"
 
 [node name="MenuMissionBtn" type="Button" parent="UI/MainMenuScreen/VBox"]
 unique_name_in_owner = true
@@ -1137,22 +1146,27 @@ theme_override_font_sizes/font_size = 48
 text = "GAME PAUSED"
 horizontal_alignment = 1
 
-[node name="ResumePrompt" type="Label" parent="UI/PauseOverlay/VBox"]
+[node name="Spacer" type="Control" parent="UI/PauseOverlay/VBox"]
+custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.662745, 0.235294, 1, 1)
-theme_override_font_sizes/font_size = 20
-text = "TAP TO RESUME"
-horizontal_alignment = 1
 
-[node name="ResumeButton" type="Button" parent="UI/PauseOverlay"]
+[node name="ResumeButton" type="Button" parent="UI/PauseOverlay/VBox"]
 unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-flat = true
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
+text = "RESUME"
+
+[node name="PauseQuitBtn" type="Button" parent="UI/PauseOverlay/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_MagentaNeon")
+text = "QUIT TO MAIN MENU"
 
 [node name="GameOverScreen" type="Control" parent="UI"]
 unique_name_in_owner = true

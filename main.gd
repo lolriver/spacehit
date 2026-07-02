@@ -52,6 +52,7 @@ var score: int = 0
 var current_level: int = 1 # Serves as current Stage
 var level_goal_kills: int = 15
 var level_current_kills: int = 0
+var is_endless_mode: bool = false
 
 # Boss State
 var is_boss_active: bool = false
@@ -83,13 +84,15 @@ func _ready() -> void:
 	load_high_scores()
 	
 	# Connect core UI signals
-	%PlayBtn.pressed.connect(func(): set_state(GameState.STATE_LEVEL_MAP))
+	%PlayBtn.pressed.connect(start_campaign_mode)
+	%PlayEndlessBtn.pressed.connect(start_endless_mode)
 	%MenuMissionBtn.pressed.connect(func(): set_state(GameState.STATE_MISSION_PANEL))
 	%MenuLeaderboardBtn.pressed.connect(func(): set_state(GameState.STATE_LEADERBOARD_PANEL))
 	%MenuSettingsBtn.pressed.connect(func(): set_state(GameState.STATE_SETTINGS_PANEL))
 	
 	%PauseButton.pressed.connect(toggle_pause)
 	%ResumeButton.pressed.connect(toggle_pause)
+	%PauseQuitBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
 	%BoostButton.button_down.connect(_on_boost_button_down)
 	%BoostButton.button_up.connect(_on_boost_button_up)
 	
@@ -166,6 +169,14 @@ func _process(delta: float) -> void:
 			position = Vector2.ZERO
 		else:
 			position = Vector2(randf_range(-shake_intensity, shake_intensity), randf_range(-shake_intensity, shake_intensity))
+
+func start_campaign_mode() -> void:
+	is_endless_mode = false
+	set_state(GameState.STATE_LEVEL_MAP)
+
+func start_endless_mode() -> void:
+	is_endless_mode = true
+	start_game_at_level(1)
 
 func set_state(new_state: int) -> void:
 	current_state = new_state
@@ -253,8 +264,16 @@ func spawn_enemy() -> void:
 	if current_state != GameState.STATE_PLAYING or get_tree().paused:
 		return
 		
-	# Boss Spawn Control (Every 5th stage: 5, 10, 15, 20, 25...)
-	if current_level % 5 == 0:
+	# Boss Spawn Control
+	var should_spawn_boss = false
+	if current_level < 15:
+		if current_level % 5 == 0:
+			should_spawn_boss = true
+	else:
+		if level_current_kills >= level_goal_kills:
+			should_spawn_boss = true
+			
+	if should_spawn_boss:
 		if not is_boss_active:
 			is_boss_active = true
 			var boss = enemy_scene.instantiate()
@@ -400,14 +419,18 @@ func add_score(amount: int) -> void:
 	update_score_label()
 	
 	# Skip standard kill updates on Boss fights
-	if current_level % 5 == 0:
+	if is_boss_active:
 		return
 		
 	level_current_kills += 1
 	
-	# Check Stage Clear
+	# Check Boss Condition
 	if level_current_kills >= level_goal_kills:
-		trigger_level_clear()
+		if current_level < 15 and current_level % 5 != 0:
+			trigger_level_clear() # Normal levels 1-14 clear immediately without boss
+		else:
+			# Boss will spawn next tick; level clears when boss dies.
+			pass
 	else:
 		# Gradually increase spawn rate in normal play
 		var new_wait_time = 1.2 - (score / 10.0) * 0.04
@@ -538,7 +561,16 @@ func trigger_level_clear() -> void:
 		max_unlocked_level = current_level + 1
 		save_settings()
 		
-	set_state(GameState.STATE_LEVEL_COMPLETE)
+	if is_endless_mode:
+		show_popup("STAGE CLEARED! DIFFICULTY UP!")
+		advance_level()
+	else:
+		if current_level >= 50:
+			if %VictoryScoreLabel:
+				%VictoryScoreLabel.text = "FINAL SCORE: " + str(score)
+			set_state(GameState.STATE_VICTORY)
+		else:
+			set_state(GameState.STATE_LEVEL_COMPLETE)
 
 func advance_level() -> void:
 	# Go to next stage infinitely!
@@ -815,13 +847,15 @@ func render_level_map() -> void:
 	for child in map_content.get_children():
 		child.queue_free()
 		
-	var num_levels = 15
+	var num_levels = 50
 	var points = PackedVector2Array()
 	
 	# Calculate coordinates for a winding path going upwards
-	var start_y = 1000.0
+	var spacing_y = 110.0
 	var end_y = 100.0
-	var spacing_y = (start_y - end_y) / (num_levels - 1)
+	var start_y = end_y + (num_levels - 1) * spacing_y
+	
+	map_content.custom_minimum_size = Vector2(720, start_y + 150)
 	
 	for i in range(num_levels):
 		# Winding S-curve: x winds between 160 and 500
@@ -889,8 +923,8 @@ func render_level_map() -> void:
 		
 		if is_unlocked:
 			btn.text = str(level_num)
-			btn.theme_override_colors/font_color = Color.WHITE
-			btn.theme_override_font_sizes/font_size = 18
+			btn.add_theme_color_override("font_color", Color.WHITE)
+			btn.add_theme_font_size_override("font_size", 18)
 			if is_highest:
 				btn.add_theme_stylebox_override("normal", style_current)
 				btn.add_theme_stylebox_override("hover", style_current)
@@ -905,7 +939,7 @@ func render_level_map() -> void:
 			btn.pressed.connect(func(): start_game_at_level(level_num))
 		else:
 			btn.text = "🔒" # Lock unicode
-			btn.theme_override_colors/font_disabled_color = Color(0.3, 0.35, 0.4, 0.5)
+			btn.add_theme_color_override("font_disabled_color", Color(0.3, 0.35, 0.4, 0.5))
 			btn.add_theme_stylebox_override("disabled", style_locked)
 			btn.disabled = true
 			

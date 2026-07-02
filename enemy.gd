@@ -479,6 +479,24 @@ func _on_area_entered(area: Area2D) -> void:
 			if main_scene and main_scene.has_method("update_boss_health"):
 				main_scene.update_boss_health(health, max_health)
 				
+			# RAGE PHASE
+			if health <= max_health / 2 and not is_in_group("enraged"):
+				add_to_group("enraged")
+				speed *= 1.3
+				
+				# Flash Red Outline
+				$Outline.default_color = Color(1.0, 0.0, 0.0, 1.0)
+				_apply_glow_custom(Color(1.0, 0.0, 0.0, 0.3), $Outline.points, $Outline.scale)
+				
+				# Increase fire rate of all timers
+				for child in get_children():
+					if child is Timer:
+						child.wait_time *= 0.6
+						
+				# Quick camera shake for visual cue
+				if main_scene and "shake_intensity" in main_scene:
+					main_scene.shake_intensity = 15.0
+					
 		if health <= 0:
 			var main_scene = get_tree().current_scene
 			if main_scene and main_scene.has_method("add_score"):
@@ -502,12 +520,14 @@ func _on_area_entered(area: Area2D) -> void:
 				explosion.global_position = global_position
 				SoundManager.play("enemy_destroy")
 				
-				# If Boss, add huge explosion sound
+				# If Boss, add huge explosion sound and screen shake
 				if enemy_type == 5:
 					SoundManager.play("explosion")
 					explosion.scale = Vector2(3.0, 3.0)
+					if main_scene and "shake_intensity" in main_scene:
+						main_scene.shake_intensity = 35.0
 					# Spawn secondary explosions for visual feedback
-					for offset in [Vector2(-30, -30), Vector2(30, 30), Vector2(-30, 30), Vector2(30, -30)]:
+					for offset in [Vector2(-40, -40), Vector2(40, 40), Vector2(-40, 40), Vector2(40, -40)]:
 						var ex = explosion_scene.instantiate()
 						ex.global_position = global_position + offset
 						ex.scale = Vector2(1.5, 1.5)
@@ -564,8 +584,13 @@ func trigger_mine_explosion() -> void:
 			get_parent().call_deferred("add_child", b)
 
 func check_spawn_pickup() -> void:
+	var main_scene = get_tree().current_scene
+	var current_level = main_scene.current_level if main_scene and "current_level" in main_scene else 1
+	
 	var roll = randf()
-	var spawn_chance = 0.12 # 12% spawn rate for standard enemies
+	# Spawn chance scales from 12% to 25% max based on level
+	var spawn_chance = min(0.25, 0.12 + (current_level * 0.005))
+	
 	if enemy_type == 5:
 		spawn_chance = 1.0 # 100% chance on bosses
 	
@@ -575,12 +600,14 @@ func check_spawn_pickup() -> void:
 			var pickup = pickup_scene.instantiate()
 			pickup.global_position = global_position
 			
-			# Decide type: 70% shield, 30% heart
+			# Decide type: 40% shield, 20% heart, 40% weapon (weapon only >= 15)
 			var type_roll = randf()
-			if type_roll < 0.7:
+			if type_roll < 0.4:
 				pickup.pickup_type = 0 # SHIELD
-			else:
+			elif type_roll < 0.6 or current_level < 15:
 				pickup.pickup_type = 1 # HEART
+			else:
+				pickup.pickup_type = 2 # WEAPON
 				
 			get_parent().call_deferred("add_child", pickup)
 

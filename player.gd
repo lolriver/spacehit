@@ -12,6 +12,7 @@ var shield: int = 5
 var max_shield: int = 5
 var boost: float = 4.0
 var max_boost: float = 4.0
+var weapon_level: int = 1
 
 # Sensitivity control
 var sensitivity: float = 1.6 # Can be adjusted (1.0 to 3.0) via Settings
@@ -225,6 +226,9 @@ func take_damage() -> void:
 		print("[Damage] Life lost! Current lives: ", lives)
 		SoundManager.play("explosion", -4.0)
 		make_invulnerable(1.8) # Longer invulnerability for life loss
+		
+	# Lose weapon level on hit as penalty
+	weapon_level = max(1, weapon_level - 1)
 	
 	update_hud()
 	
@@ -250,7 +254,35 @@ func shoot_laser() -> void:
 	if not is_visible_in_tree():
 		return
 	if laser_scene:
-		var laser = laser_scene.instantiate()
-		laser.global_position = laser_spawn.global_position
-		get_parent().add_child(laser)
+		var effective_level = weapon_level
+		var main = get_tree().current_scene
+		if main and "current_level" in main:
+			if main.current_level < 15:
+				effective_level = 1
+				
+		match effective_level:
+			1:
+				_spawn_single_laser(0.0, 0.0)
+			2:
+				_spawn_single_laser(-12.0, 0.0)
+				_spawn_single_laser(12.0, 0.0)
+			3:
+				_spawn_single_laser(0.0, 0.0)
+				_spawn_single_laser(-15.0, -10.0)
+				_spawn_single_laser(15.0, 10.0)
+			4:
+				_spawn_single_laser(-6.0, 0.0)
+				_spawn_single_laser(6.0, 0.0)
+				_spawn_single_laser(-20.0, -15.0)
+				_spawn_single_laser(20.0, 15.0)
+				
 		SoundManager.play("laser", -8.0) # Quieter since it fires rapidly
+
+func _spawn_single_laser(offset_x: float, rotation_deg: float) -> void:
+	var laser = laser_scene.instantiate()
+	laser.global_position = laser_spawn.global_position + Vector2(offset_x, 0)
+	laser.rotation_degrees = rotation_deg
+	# Adjust velocity vector based on rotation so it flies outward
+	var rad = deg_to_rad(rotation_deg)
+	laser.velocity = Vector2(sin(rad), -cos(rad)) * laser.speed
+	get_parent().add_child(laser)
