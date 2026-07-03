@@ -43,9 +43,15 @@ func _ready() -> void:
 	setup_type_properties()
 
 func setup_type_properties() -> void:
+	var main_scene = get_tree().current_scene
+	var lvl = main_scene.current_level if main_scene and "current_level" in main_scene else 1
+	var hp_bonus = 0
+	if lvl >= 15:
+		hp_bonus = int((lvl - 15) / 10.0) # 1 extra hp every 10 levels after 15
+		
 	match enemy_type:
 		0: # TYPE_NORMAL
-			max_health = 1
+			max_health = 1 + hp_bonus
 			health = 1
 			$Polygon2D.scale = Vector2(1, 1)
 			$Outline.scale = Vector2(1, 1)
@@ -53,8 +59,8 @@ func setup_type_properties() -> void:
 			_apply_glow(Color(1.0, 0.5, 0.2, 0.12), Vector2(1, 1))
 			_apply_cracks(Color(1.0, 0.5, 0.2, 0.35), Vector2(1, 1))
 		1: # TYPE_FAST
-			max_health = 1
-			health = 1
+			max_health = 1 + hp_bonus
+			health = 1 + hp_bonus
 			$Polygon2D.scale = Vector2(0.6, 0.6)
 			$Outline.scale = Vector2(0.6, 0.6)
 			$Outline.default_color = Color(1.0, 0.1, 0.3, 1.0) # Hot Red
@@ -62,8 +68,8 @@ func setup_type_properties() -> void:
 			_apply_glow(Color(1.0, 0.1, 0.3, 0.15), Vector2(0.6, 0.6))
 			_apply_cracks(Color(1.0, 0.1, 0.3, 0.4), Vector2(0.6, 0.6))
 		2: # TYPE_HEAVY
-			max_health = 3
-			health = 3
+			max_health = 3 + hp_bonus * 2
+			health = 3 + hp_bonus * 2
 			$Polygon2D.scale = Vector2(1.8, 1.8)
 			$Outline.scale = Vector2(1.8, 1.8)
 			$Outline.default_color = Color(0.66, 0.23, 1.0, 1.0) # Purple
@@ -72,8 +78,8 @@ func setup_type_properties() -> void:
 			_apply_glow(Color(0.66, 0.23, 1.0, 0.15), Vector2(1.8, 1.8))
 			_apply_cracks(Color(0.66, 0.23, 1.0, 0.3), Vector2(1.8, 1.8))
 		3: # TYPE_KAMIKAZE (Shooting Star)
-			max_health = 1
-			health = 1
+			max_health = 1 + hp_bonus
+			health = 1 + hp_bonus
 			$Polygon2D.scale = Vector2(0.7, 1.3)
 			$Outline.scale = Vector2(0.7, 1.3)
 			$Outline.default_color = Color(0.0, 1.0, 0.8, 1.0) # Cyan
@@ -85,8 +91,8 @@ func setup_type_properties() -> void:
 			var target_x = player_node.global_position.x if player_node else spawn_x
 			charge_direction = Vector2(target_x - position.x, 1000.0).normalized()
 		4: # TYPE_FIGHTER
-			max_health = 2
-			health = 2
+			max_health = 2 + hp_bonus
+			health = 2 + hp_bonus
 			$Polygon2D.scale = Vector2(1.2, 1.2)
 			$Outline.scale = Vector2(1.2, 1.2)
 			$Outline.default_color = Color(1.0, 0.0, 0.6, 1.0) # Magenta
@@ -280,6 +286,14 @@ func setup_boss_profile() -> void:
 		2: boss_display_name = "GOLIATH CRUISER"
 		3: boss_display_name = "CARRIER LEVIATHAN"
 		4: boss_display_name = "HYPERION DREADNOUGHT"
+	if is_in_group("final_boss"):
+		max_health *= 3
+		health = max_health
+		boss_display_name = "THE OMEGA CORE"
+		$Outline.default_color = Color(1.0, 0.0, 0.0, 1.0)
+		_apply_glow_custom(Color(1.0, 0.0, 0.0, 0.4), $Outline.points, $Outline.scale)
+		speed = 85.0
+		
 	if main_scene and main_scene.has_method("show_boss_health_bar"):
 		main_scene.show_boss_health_bar(max_health, boss_display_name)
 
@@ -465,100 +479,103 @@ func _on_area_entered(area: Area2D) -> void:
 			return
 			
 		area.call_deferred("queue_free")
-		
-		# Decrement health
-		health -= 1
-		
-		# Impact white flashing
-		modulate = Color(3.0, 3.0, 3.0, 1.0)
-		get_tree().create_timer(0.08).timeout.connect(func(): modulate = Color.WHITE)
-		
-		# Sync Boss HP
-		if enemy_type == 5:
-			var main_scene = get_tree().current_scene
-			if main_scene and main_scene.has_method("update_boss_health"):
-				main_scene.update_boss_health(health, max_health)
-				
-			# RAGE PHASE
-			if health <= max_health / 2 and not is_in_group("enraged"):
-				add_to_group("enraged")
-				speed *= 1.3
-				
-				# Flash Red Outline
-				$Outline.default_color = Color(1.0, 0.0, 0.0, 1.0)
-				_apply_glow_custom(Color(1.0, 0.0, 0.0, 0.3), $Outline.points, $Outline.scale)
-				
-				# Increase fire rate of all timers
-				for child in get_children():
-					if child is Timer:
-						child.wait_time *= 0.6
-						
-				# Quick camera shake for visual cue
-				if main_scene and "shake_intensity" in main_scene:
-					main_scene.shake_intensity = 15.0
-					
-		if health <= 0:
-			var main_scene = get_tree().current_scene
-			if main_scene and main_scene.has_method("add_score"):
-				var pts = 10
-				match enemy_type:
-					1: pts = 15
-					2: pts = 30
-					3: pts = 20
-					4: pts = 25
-					6: pts = 35 # Stealth Bomber
-					7: pts = 20 # Mine
-					8: pts = 30 # Drone
-					5:
-						# Scaled Boss Scores
-						pts = 100 * boss_profile
-				main_scene.add_score(pts)
-			
-			# Explosions particle burst
-			if explosion_scene:
-				var explosion = explosion_scene.instantiate()
-				explosion.global_position = global_position
-				SoundManager.play("enemy_destroy")
-				
-				# If Boss, add huge explosion sound and screen shake
-				if enemy_type == 5:
-					SoundManager.play("explosion")
-					explosion.scale = Vector2(3.0, 3.0)
-					if main_scene and "shake_intensity" in main_scene:
-						main_scene.shake_intensity = 35.0
-					# Spawn secondary explosions for visual feedback
-					for offset in [Vector2(-40, -40), Vector2(40, 40), Vector2(-40, 40), Vector2(40, -40)]:
-						var ex = explosion_scene.instantiate()
-						ex.global_position = global_position + offset
-						ex.scale = Vector2(1.5, 1.5)
-						get_parent().call_deferred("add_child", ex)
-				elif enemy_type == 2:
-					explosion.scale = Vector2(1.8, 1.8)
-				elif enemy_type == 1:
-					explosion.scale = Vector2(0.7, 0.7)
-				get_parent().add_child(explosion)
-			
-			# Fragments split for Heavy
-			if enemy_type == 2:
-				spawn_fragments()
-				
-			# Detonation for Mines
-			if enemy_type == 7:
-				trigger_mine_explosion()
-			
-			# Notify Boss dead
-			if enemy_type == 5:
-				if main_scene and main_scene.has_method("on_boss_defeated"):
-					main_scene.on_boss_defeated()
-					
-			check_spawn_pickup()
-			call_deferred("queue_free")
+		take_damage(1)
 			
 	elif area.is_in_group("player"):
-		if enemy_type == 5 and is_boss_shielded:
-			pass
 		if area.has_method("take_damage"):
 			area.take_damage()
+		if enemy_type != 5:
+			take_damage(9999) # Player collision destroys normal enemies immediately
+
+func take_damage(amount: int = 1) -> void:
+	if health <= 0:
+		return # Already dead
+		
+	health -= amount
+	
+	# Impact white flashing
+	modulate = Color(3.0, 3.0, 3.0, 1.0)
+	get_tree().create_timer(0.08).timeout.connect(func(): modulate = Color.WHITE)
+	
+	# Sync Boss HP
+	if enemy_type == 5:
+		var main_scene = get_tree().current_scene
+		if main_scene and main_scene.has_method("update_boss_health"):
+			main_scene.update_boss_health(health, max_health)
+			
+		# RAGE PHASE
+		if health <= max_health / 2 and not is_in_group("enraged"):
+			add_to_group("enraged")
+			speed *= 1.3
+			
+			# Flash Red Outline
+			$Outline.default_color = Color(1.0, 0.0, 0.0, 1.0)
+			_apply_glow_custom(Color(1.0, 0.0, 0.0, 0.3), $Outline.points, $Outline.scale)
+			
+			# Increase fire rate of all timers
+			for child in get_children():
+				if child is Timer:
+					child.wait_time *= 0.6
+					
+			# Quick camera shake for visual cue
+			if main_scene and "shake_intensity" in main_scene:
+				main_scene.shake_intensity = 15.0
+				
+	if health <= 0:
+		var main_scene = get_tree().current_scene
+		if main_scene and main_scene.has_method("add_score"):
+			var pts = 10
+			match enemy_type:
+				1: pts = 15
+				2: pts = 30
+				3: pts = 20
+				4: pts = 25
+				6: pts = 35 # Stealth Bomber
+				7: pts = 20 # Mine
+				8: pts = 30 # Drone
+				5:
+					# Scaled Boss Scores
+					pts = 100 * boss_profile
+			main_scene.add_score(pts)
+		
+		# Explosions particle burst
+		if explosion_scene:
+			var explosion = explosion_scene.instantiate()
+			explosion.global_position = global_position
+			SoundManager.play("enemy_destroy")
+			
+			# If Boss, add huge explosion sound and screen shake
+			if enemy_type == 5:
+				SoundManager.play("explosion")
+				explosion.scale = Vector2(3.0, 3.0)
+				if main_scene and "shake_intensity" in main_scene:
+					main_scene.shake_intensity = 35.0
+				# Spawn secondary explosions for visual feedback
+				for offset in [Vector2(-40, -40), Vector2(40, 40), Vector2(-40, 40), Vector2(40, -40)]:
+					var ex = explosion_scene.instantiate()
+					ex.global_position = global_position + offset
+					ex.scale = Vector2(1.5, 1.5)
+					get_parent().call_deferred("add_child", ex)
+			elif enemy_type == 2:
+				explosion.scale = Vector2(1.8, 1.8)
+			elif enemy_type == 1:
+				explosion.scale = Vector2(0.7, 0.7)
+			get_parent().add_child(explosion)
+		
+		# Fragments split for Heavy
+		if enemy_type == 2:
+			spawn_fragments()
+			
+		# Detonation for Mines
+		if enemy_type == 7:
+			trigger_mine_explosion()
+		
+		# Notify Boss dead
+		if enemy_type == 5:
+			if main_scene and main_scene.has_method("on_boss_defeated"):
+				main_scene.on_boss_defeated()
+				
+		check_spawn_pickup()
 		call_deferred("queue_free")
 
 func spawn_fragments() -> void:
@@ -600,14 +617,16 @@ func check_spawn_pickup() -> void:
 			var pickup = pickup_scene.instantiate()
 			pickup.global_position = global_position
 			
-			# Decide type: 40% shield, 20% heart, 40% weapon (weapon only >= 15)
+			# Decide type: 35% shield, 20% heart, 35% weapon, 10% bomb
 			var type_roll = randf()
-			if type_roll < 0.4:
+			if type_roll < 0.35:
 				pickup.pickup_type = 0 # SHIELD
-			elif type_roll < 0.6 or current_level < 15:
+			elif type_roll < 0.55 or current_level < 15:
 				pickup.pickup_type = 1 # HEART
-			else:
+			elif type_roll < 0.9 or current_level < 20:
 				pickup.pickup_type = 2 # WEAPON
+			else:
+				pickup.pickup_type = 3 # BOMB
 				
 			get_parent().call_deferred("add_child", pickup)
 

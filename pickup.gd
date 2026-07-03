@@ -1,6 +1,6 @@
 extends Area2D
 
-enum PickupType { SHIELD, HEART, WEAPON }
+enum PickupType { SHIELD, HEART, WEAPON, BOMB }
 
 @export var pickup_type: int = PickupType.SHIELD
 var speed: float = 120.0
@@ -79,6 +79,31 @@ func setup_visual() -> void:
 			cross.width = 3.0
 			cross.default_color = Color(1.0, 1.0, 1.0, 0.8)
 			add_child(cross)
+			
+		PickupType.BOMB:
+			# Circular bomb icon with a core
+			var pts = PackedVector2Array()
+			for i in 12:
+				var angle = TAU * i / 12
+				pts.append(Vector2(cos(angle), sin(angle)) * 10.0)
+			poly.polygon = pts
+			poly.color = Color(0.3, 0.2, 0.0, 0.8) # Dark yellow/brown
+			var closed_pts = pts.duplicate()
+			closed_pts.append(pts[0])
+			outline.points = closed_pts
+			outline.default_color = Color(1.0, 0.8, 0.1, 1.0) # Bright Yellow
+			glow.points = closed_pts
+			glow.default_color = Color(1.0, 0.8, 0.1, 0.2)
+			
+			# Red inner core
+			var core = Polygon2D.new()
+			var core_pts = PackedVector2Array()
+			for i in 8:
+				var angle = TAU * i / 8
+				core_pts.append(Vector2(cos(angle), sin(angle)) * 4.0)
+			core.polygon = core_pts
+			core.color = Color(1.0, 0.2, 0.1, 1.0)
+			add_child(core)
 
 func _physics_process(delta: float) -> void:
 	time_elapsed += delta
@@ -120,6 +145,11 @@ func apply_pickup(player: Area2D) -> void:
 			if "weapon_level" in player:
 				player.weapon_level = min(4, player.weapon_level + 1)
 				SoundManager.play("pickup_shield") # Use shield sound for now, maybe add a new one later
+		PickupType.BOMB:
+			if "bombs" in player:
+				player.bombs = min(3, player.bombs + 1)
+				player.update_hud()
+				SoundManager.play("pickup_shield") # Placeholder sound
 			
 	print("[Pickup] After applying - lives: ", player.lives, ", shield: ", player.shield)
 

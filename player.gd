@@ -13,6 +13,7 @@ var max_shield: int = 5
 var boost: float = 4.0
 var max_boost: float = 4.0
 var weapon_level: int = 1
+var bombs: int = 1
 
 # Sensitivity control
 var sensitivity: float = 1.6 # Can be adjusted (1.0 to 3.0) via Settings
@@ -43,6 +44,7 @@ func reset_player_stats() -> void:
 	lives = 3
 	shield = max_shield
 	boost = max_boost
+	bombs = 1
 	is_invulnerable = false
 	is_boosting = false
 	is_boost_button_pressed = false
@@ -248,7 +250,56 @@ func make_invulnerable(duration: float) -> void:
 func update_hud() -> void:
 	var main_scene = get_tree().current_scene
 	if main_scene and main_scene.has_method("update_player_stats"):
-		main_scene.update_player_stats(lives, shield, boost)
+		main_scene.update_player_stats(lives, shield, boost, bombs)
+		
+func use_bomb() -> void:
+	if bombs <= 0:
+		return
+	bombs -= 1
+	update_hud()
+	SoundManager.play("explosion")
+	
+	# Create a visual shockwave from the ship
+	var shockwave = Polygon2D.new()
+	var points = PackedVector2Array()
+	var num_points = 32
+	for i in range(num_points):
+		var angle = (i / float(num_points)) * TAU
+		points.append(Vector2(cos(angle), sin(angle)) * 20.0)
+	shockwave.polygon = points
+	shockwave.color = Color(1.0, 0.8, 0.2, 0.7)
+	shockwave.global_position = global_position
+	get_parent().add_child(shockwave)
+	
+	var tween = create_tween()
+	tween.tween_property(shockwave, "scale", Vector2(100.0, 100.0), 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.parallel().tween_property(shockwave, "color", Color(1.0, 0.1, 0.1, 0.0), 0.6)
+	tween.tween_callback(shockwave.queue_free)
+	
+	# Massive screen shake
+	var main_scene = get_tree().current_scene
+	if main_scene and "shake_intensity" in main_scene:
+		main_scene.shake_intensity = 40.0
+		
+	# Determine base bomb damage for bosses (scaled so it hurts but doesn't one-shot)
+	var level = 1
+	if main_scene and "current_level" in main_scene:
+		level = main_scene.current_level
+	var boss_damage = 15 + int(level * 1.5)
+		
+	# Damage all enemies on screen
+	var enemies = get_tree().get_nodes_in_group("enemies")
+	for enemy in enemies:
+		if enemy.has_method("take_damage"):
+			if enemy.get("enemy_type") == 5:
+				enemy.take_damage(boss_damage)
+			else:
+				enemy.take_damage(9999) # Instantly clear normal enemies
+			
+	# Clear all enemy bullets
+	var bullets = get_tree().get_nodes_in_group("enemy_bullets")
+	for bullet in bullets:
+		bullet.queue_free()
 
 func _on_shoot_timer_timeout() -> void:
 	shoot_laser()
@@ -260,8 +311,15 @@ func shoot_laser() -> void:
 		var effective_level = weapon_level
 		var main = get_tree().current_scene
 		if main and "current_level" in main:
-			if main.current_level < 15:
-				effective_level = 1
+			var lvl = main.current_level
+			if lvl < 15:
+				effective_level = min(effective_level, 1)
+			elif lvl < 25:
+				effective_level = min(effective_level, 2)
+			elif lvl < 35:
+				effective_level = min(effective_level, 3)
+			else:
+				effective_level = min(effective_level, 4)
 				
 		match effective_level:
 			1:

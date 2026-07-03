@@ -56,10 +56,13 @@ var is_endless_mode: bool = false
 
 # Boss State
 var is_boss_active: bool = false
+var active_bosses: int = 0
 var boss_health: int = 0
 var boss_max_health: int = 0
+var level_50_phase: int = 0
 
 var viewport_width: float = 720.0
+var bomb_button: Button = null
 
 # Screen Shake Variables
 var shake_intensity: float = 0.0
@@ -98,6 +101,26 @@ func _ready() -> void:
 	
 	%MapMenuBackBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
 	
+	# Initialize Bomb Button UI dynamically
+	bomb_button = Button.new()
+	bomb_button.name = "BombButton"
+	bomb_button.text = "BOMB (1)"
+	bomb_button.add_theme_font_size_override("font_size", 28)
+	bomb_button.add_theme_color_override("font_color", Color(1, 0.8, 0.1))
+	var bb_style = StyleBoxFlat.new()
+	bb_style.bg_color = Color(0.2, 0.05, 0.0, 0.8)
+	bb_style.border_width_bottom = 3
+	bb_style.border_width_left = 3
+	bb_style.border_width_right = 3
+	bb_style.border_width_top = 3
+	bb_style.border_color = Color(1, 0.8, 0.1)
+	bb_style.set_corner_radius_all(15)
+	bomb_button.add_theme_stylebox_override("normal", bb_style)
+	bomb_button.custom_minimum_size = Vector2(160, 65)
+	bomb_button.position = Vector2((get_viewport_rect().size.x - 160) / 2.0, get_viewport_rect().size.y - 90)
+	bomb_button.pressed.connect(_on_bomb_button_pressed)
+	$UI/HUD.add_child(bomb_button)
+
 	# Settings sub-screen buttons
 	%SensLessBtn.pressed.connect(func(): adjust_sensitivity(-0.2))
 	%SensMoreBtn.pressed.connect(func(): adjust_sensitivity(0.2))
@@ -118,6 +141,10 @@ func _ready() -> void:
 	
 	# Set initial screen visibility
 	set_state(GameState.STATE_MAIN_MENU)
+
+func _on_bomb_button_pressed() -> void:
+	if player and current_state == GameState.STATE_PLAYING:
+		player.use_bomb()
 
 func init_bar_styles() -> void:
 	style_empty = StyleBoxFlat.new()
@@ -246,6 +273,8 @@ func start_game() -> void:
 	level_goal_kills = 15
 	level_current_kills = 0
 	is_boss_active = false
+	active_bosses = 0
+	level_50_phase = 0
 	if boss_panel:
 		boss_panel.hide()
 	
@@ -266,21 +295,43 @@ func spawn_enemy() -> void:
 		
 	# Boss Spawn Control
 	var should_spawn_boss = false
-	if current_level < 15:
-		if current_level % 5 == 0:
-			should_spawn_boss = true
-	else:
-		if level_current_kills >= level_goal_kills:
-			should_spawn_boss = true
+	var bosses_to_spawn = 1
+	
+	if level_current_kills >= level_goal_kills:
+		should_spawn_boss = does_level_have_boss(current_level)
+		
+		if should_spawn_boss:
+			if current_level >= 40 and current_level <= 45 and current_level % 2 == 0:
+				bosses_to_spawn = 2
+			elif current_level >= 46 and current_level <= 49:
+				bosses_to_spawn = 2
+			elif current_level >= 50:
+				if level_50_phase == 0:
+					level_50_phase = 1
+					bosses_to_spawn = 3
+				elif level_50_phase == 1:
+					bosses_to_spawn = 3
+				elif level_50_phase == 2:
+					bosses_to_spawn = 1
 			
 	if should_spawn_boss:
 		if not is_boss_active:
 			is_boss_active = true
-			var boss = enemy_scene.instantiate()
-			boss.enemy_type = 5 # TYPE_BOSS
-			boss.position = Vector2(360.0, -120.0)
-			boss.speed = 70.0
-			add_child(boss)
+			active_bosses = bosses_to_spawn
+			
+			for i in range(bosses_to_spawn):
+				var boss = enemy_scene.instantiate()
+				boss.enemy_type = 5 # TYPE_BOSS
+				if bosses_to_spawn == 1:
+					boss.position = Vector2(360.0, -120.0)
+					if current_level >= 50 and level_50_phase == 2:
+						boss.add_to_group("final_boss")
+				elif bosses_to_spawn == 2:
+					boss.position = Vector2(200.0 + i * 320.0, -120.0 - (i % 2) * 40.0)
+				elif bosses_to_spawn == 3:
+					boss.position = Vector2(120.0 + i * 240.0, -120.0 - (i % 2) * 60.0)
+				boss.speed = 70.0
+				add_child(boss)
 		else:
 			# Background meteors at 15% rate during boss fight
 			if randf() < 0.15:
@@ -426,8 +477,8 @@ func add_score(amount: int) -> void:
 	
 	# Check Boss Condition
 	if level_current_kills >= level_goal_kills:
-		if current_level < 15 and current_level % 5 != 0:
-			trigger_level_clear() # Normal levels 1-14 clear immediately without boss
+		if not does_level_have_boss(current_level):
+			trigger_level_clear() # Normal level, clears immediately
 		else:
 			# Boss will spawn next tick; level clears when boss dies.
 			pass
@@ -444,10 +495,18 @@ func update_score_label() -> void:
 	if score_label:
 		score_label.text = str(score)
 
-func update_player_stats(lives: int, shield: int, boost: float) -> void:
-	print("[UI] Received stats: lives=", lives, ", shield=", shield, ", boost=", boost)
+func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) -> void:
+	print("[UI] Received stats: lives=", lives, ", shield=", shield, ", boost=", boost, ", bombs=", bombs)
 	if lives_label:
 		lives_label.text = str(lives)
+		
+	if bomb_button:
+		bomb_button.text = "BOMB (" + str(bombs) + ")"
+		bomb_button.disabled = (bombs <= 0)
+		if bombs > 0:
+			bomb_button.add_theme_color_override("font_color", Color(1, 0.8, 0.1))
+		else:
+			bomb_button.add_theme_color_override("font_color", Color(0.4, 0.3, 0.3))
 	
 	# Update Shield Bar UI
 	if %ShieldBar:
@@ -540,6 +599,10 @@ func update_boss_health(hp: int, max_hp: int) -> void:
 			style_boss_fill.shadow_color = Color(1.0, 0.0, 0.47, 0.6)
 
 func on_boss_defeated() -> void:
+	active_bosses = max(0, active_bosses - 1)
+	if active_bosses > 0:
+		return
+		
 	is_boss_active = false
 	if boss_panel:
 		# Dramatic defeat flash-out
@@ -547,6 +610,20 @@ func on_boss_defeated() -> void:
 		tween.tween_property(boss_panel, "modulate", Color(4, 4, 4, 1), 0.1)
 		tween.tween_property(boss_panel, "modulate", Color(1, 1, 1, 0), 0.4).set_ease(Tween.EASE_IN)
 		tween.tween_callback(boss_panel.hide)
+		
+	if current_level >= 50 and level_50_phase == 1:
+		level_50_phase = 2
+		# Flash screen and show warning before Phase 2 spawns
+		show_popup("WARNING: MASSIVE ENERGY DETECTED!")
+		get_tree().create_timer(3.0).timeout.connect(func():
+			if current_state == GameState.STATE_PLAYING:
+				# Temporarily force goal higher so spawn_enemy logic can run
+				level_goal_kills += 1
+				level_current_kills += 1
+				spawn_enemy()
+		)
+		return
+		
 	trigger_level_clear()
 
 func trigger_level_clear() -> void:
@@ -974,3 +1051,14 @@ func start_game_at_level(level_num: int) -> void:
 		%Sub.text = "STAGE " + str(current_level)
 		
 	set_state(GameState.STATE_PLAYING)
+
+func does_level_have_boss(lvl: int) -> bool:
+	if lvl < 15:
+		return lvl % 5 == 0
+	if lvl >= 15 and lvl <= 25:
+		return lvl in [15, 18, 21, 24]
+	if lvl >= 26 and lvl <= 34:
+		return lvl % 2 == 0
+	if lvl >= 35:
+		return true # 35+ always has at least 1 boss
+	return false
