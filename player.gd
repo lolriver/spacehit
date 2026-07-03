@@ -60,7 +60,7 @@ func reset_player_stats() -> void:
 	
 	call_deferred("update_hud")
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	# Double-tap detection for boost toggle
 	if event is InputEventScreenTouch and event.pressed:
 		var current_time = Time.get_ticks_msec() / 1000.0
@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 			visible = true
 
 	# 3. Boost Overdrive Firing Speed Handler
-	var want_boost = Input.is_key_pressed(KEY_SPACE) or is_boost_button_pressed or is_double_tap_boosting
+	var want_boost = is_boost_button_pressed or is_double_tap_boosting
 	if want_boost and boost > 0.0:
 		if not is_boosting:
 			is_boosting = true
