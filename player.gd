@@ -60,24 +60,27 @@ func reset_player_stats() -> void:
 	
 	call_deferred("update_hud")
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	# Double-tap detection for boost toggle
-	if event is InputEventScreenTouch and event.pressed:
-		var current_time = Time.get_ticks_msec() / 1000.0
-		if current_time - last_tap_time <= double_tap_threshold:
-			# Double tap detected — toggle boost
-			is_double_tap_boosting = not is_double_tap_boosting
-			last_tap_time = 0.0 # Reset to prevent triple-tap re-toggle
-		else:
-			last_tap_time = current_time
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		# Also support double-click on desktop for testing
-		var current_time = Time.get_ticks_msec() / 1000.0
-		if current_time - last_tap_time <= double_tap_threshold:
-			is_double_tap_boosting = not is_double_tap_boosting
-			last_tap_time = 0.0
-		else:
-			last_tap_time = current_time
+	var is_tap = (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed)
+	if is_tap:
+		var ignore = false
+		var main_scene = get_tree().current_scene
+		if main_scene:
+			var boost_btn = main_scene.get_node_or_null("%BoostButton")
+			if boost_btn and boost_btn.is_visible_in_tree() and boost_btn.get_global_rect().has_point(event.position):
+				ignore = true
+			var pause_btn = main_scene.get_node_or_null("%PauseButton")
+			if pause_btn and pause_btn.is_visible_in_tree() and pause_btn.get_global_rect().has_point(event.position):
+				ignore = true
+				
+		if not ignore:
+			var current_time = Time.get_ticks_msec() / 1000.0
+			if current_time - last_tap_time <= double_tap_threshold:
+				is_double_tap_boosting = not is_double_tap_boosting
+				last_tap_time = 0.0 # Reset to prevent triple-tap re-toggle
+			else:
+				last_tap_time = current_time
 
 func _process(delta: float) -> void:
 	# 1. Movement: Follow mouse/touch drag, ignoring touches on HUD buttons
