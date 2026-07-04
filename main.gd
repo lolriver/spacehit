@@ -233,6 +233,8 @@ func set_state(new_state: int) -> void:
 		if player:
 			player.hide()
 			player.set_process(false)
+			if player.has_node("ShootTimer"):
+				player.get_node("ShootTimer").stop()
 		update_menu_high_score()
 	elif new_state == GameState.STATE_LEVEL_MAP:
 		clear_game_entities()
@@ -242,6 +244,8 @@ func set_state(new_state: int) -> void:
 		if player:
 			player.hide()
 			player.set_process(false)
+			if player.has_node("ShootTimer"):
+				player.get_node("ShootTimer").stop()
 		render_level_map()
 	elif new_state == GameState.STATE_PLAYING:
 		if spawn_timer.is_stopped():
@@ -249,6 +253,8 @@ func set_state(new_state: int) -> void:
 		if player:
 			player.show()
 			player.set_process(true)
+			if player.has_node("ShootTimer"):
+				player.get_node("ShootTimer").start()
 		if %Sub:
 			%Sub.text = "STAGE " + str(current_level)
 	elif new_state == GameState.STATE_LEADERBOARD_PANEL:
@@ -261,6 +267,11 @@ func set_state(new_state: int) -> void:
 		%NameInput.grab_focus()
 	elif new_state == GameState.STATE_LEVEL_COMPLETE:
 		clear_game_entities()
+		if player:
+			player.hide()
+			player.set_process(false)
+			if player.has_node("ShootTimer"):
+				player.get_node("ShootTimer").stop()
 
 func clear_game_entities() -> void:
 	for child in get_children():
@@ -674,6 +685,8 @@ func trigger_game_over() -> void:
 	if player:
 		player.hide()
 		player.set_process(false)
+		if player.has_node("ShootTimer"):
+			player.get_node("ShootTimer").stop()
 		player.set_deferred("monitoring", false)
 		player.set_deferred("monitorable", false)
 		

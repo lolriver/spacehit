@@ -340,7 +340,17 @@ func _physics_process(delta: float) -> void:
 				if boss_profile == 2: swing_speed = 1.6
 				elif boss_profile == 3: swing_speed = 0.8
 				elif boss_profile == 4: swing_width = 220.0
-				position.x = 360.0 + sin(time_elapsed * swing_speed) * swing_width
+				
+				# Adjust swing width if multiple bosses are present to keep them in lanes
+				var main_scene = get_tree().current_scene
+				var current_active = 1
+				if main_scene and "active_bosses" in main_scene:
+					current_active = main_scene.active_bosses
+					
+				if current_active >= 2:
+					swing_width *= 0.4
+					
+				position.x = spawn_x + sin(time_elapsed * swing_speed) * swing_width
 		_: # Normal, Fast, Heavy
 			if velocity != Vector2.ZERO:
 				position += velocity * delta
