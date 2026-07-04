@@ -535,13 +535,13 @@ func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) 
 			tween.tween_property(lives_label, "modulate", Color(2, 0.5, 0.5, 1), 0.15)
 			tween.tween_property(lives_label, "modulate", Color(1, 1, 1, 1), 0.3)
 
-	# Powerups panel
+	# Powerups panel — each label matches its icon (🛡 shield / ⚡ boost / 🚀 bomb)
 	if %PuShieldLabel:
-		%PuShieldLabel.text = str(player.weapon_level) if player else "1"
+		%PuShieldLabel.text = str(shield)
 	if %PuBoostLabel:
-		%PuBoostLabel.text = str(bombs)
+		%PuBoostLabel.text = str(int(round(boost)))
 	if %PuBombLabel:
-		%PuBombLabel.text = "1" if player and player.bombs > 0 else "0"
+		%PuBombLabel.text = str(bombs)
 
 	if bomb_button:
 		bomb_button.text = "BOMB (" + str(bombs) + ")"
