@@ -1138,6 +1138,22 @@ func render_level_map() -> void:
 					s_curr.border_width_top = 4
 					s_curr.border_width_right = 4
 					s_curr.border_width_bottom = 4
+				elif boss_count == 2:
+					s_curr.border_color = Color(1.0, 0.45, 0.0, 1.0)
+					s_curr.shadow_color = Color(1.0, 0.4, 0.0, 0.75)
+					s_curr.shadow_size = 20
+					s_curr.border_width_left = 4
+					s_curr.border_width_top = 4
+					s_curr.border_width_right = 4
+					s_curr.border_width_bottom = 4
+				elif boss_count == 1:
+					s_curr.border_color = Color(1.0, 0.8, 0.1, 1.0)
+					s_curr.shadow_color = Color(1.0, 0.75, 0.0, 0.65)
+					s_curr.shadow_size = 14
+					s_curr.border_width_left = 3
+					s_curr.border_width_top = 3
+					s_curr.border_width_right = 3
+					s_curr.border_width_bottom = 3
 				btn.add_theme_stylebox_override("normal", s_curr)
 				btn.add_theme_stylebox_override("hover", s_curr)
 				btn.add_theme_stylebox_override("pressed", s_curr)
@@ -1156,21 +1172,24 @@ func render_level_map() -> void:
 					s.border_width_bottom = 4
 				elif boss_count == 2:
 					s.border_color = Color(1.0, 0.45, 0.0, 1.0)
-					s.shadow_color = Color(1.0, 0.45, 0.0, 0.6)
-					s.shadow_size = 12
+					s.shadow_color = Color(1.0, 0.4, 0.0, 0.75)
+					s.shadow_size = 20
 					s.border_width_left = 4
 					s.border_width_top = 4
 					s.border_width_right = 4
 					s.border_width_bottom = 4
+				elif boss_count == 1:
+					s.border_color = Color(1.0, 0.8, 0.1, 1.0)
+					s.shadow_color = Color(1.0, 0.75, 0.0, 0.65)
+					s.shadow_size = 14
+					s.border_width_left = 3
+					s.border_width_top = 3
+					s.border_width_right = 3
+					s.border_width_bottom = 3
 				else:
 					s.border_color = sector.color
 					s.shadow_color = Color(sector.color.r, sector.color.g, sector.color.b, 0.4)
-					s.shadow_size = 10 if is_boss else 8
-					if is_boss:
-						s.border_width_left = 3
-						s.border_width_top = 3
-						s.border_width_right = 3
-						s.border_width_bottom = 3
+					s.shadow_size = 8
 				btn.add_theme_stylebox_override("normal", s)
 				btn.add_theme_stylebox_override("hover", s)
 				btn.add_theme_stylebox_override("pressed", s)
