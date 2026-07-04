@@ -1118,10 +1118,7 @@ func render_level_map() -> void:
 		var is_highest = (level_num == max_unlocked_level)
 
 		if is_unlocked:
-			if boss_count == 3:
-				btn.text = "💀"
-			else:
-				btn.text = str(level_num)
+			btn.text = str(level_num)
 			btn.add_theme_color_override("font_color", Color.WHITE)
 			btn.add_theme_font_size_override("font_size", 22 if is_boss else 18)
 			if is_highest:
@@ -1195,30 +1192,6 @@ func render_level_map() -> void:
 			btn.disabled = true
 
 		map_content.add_child(btn)
-		
-		# Threat labels next to buttons
-		if boss_count == 3:
-			var label = Label.new()
-			label.text = "⚠️ DEADLY ⚠️"
-			label.position = btn.position + Vector2(btn_size + 12, (btn_size / 2.0) - 10)
-			label.add_theme_font_size_override("font_size", 12)
-			label.add_theme_color_override("font_color", Color(1.0, 0.1, 0.1))
-			label.add_theme_color_override("font_outline_color", Color.BLACK)
-			label.add_theme_constant_override("outline_size", 4)
-			map_content.add_child(label)
-			
-			var tw_lbl = create_tween().set_loops()
-			tw_lbl.tween_property(label, "modulate", Color(1.5, 1.5, 1.5, 1.0), 0.5)
-			tw_lbl.tween_property(label, "modulate", Color(1.0, 1.0, 1.0, 0.6), 0.5)
-		elif boss_count == 2:
-			var label = Label.new()
-			label.text = "2x BOSS"
-			label.position = btn.position + Vector2(btn_size + 12, (btn_size / 2.0) - 10)
-			label.add_theme_font_size_override("font_size", 11)
-			label.add_theme_color_override("font_color", Color(1.0, 0.5, 0.0))
-			label.add_theme_color_override("font_outline_color", Color.BLACK)
-			label.add_theme_constant_override("outline_size", 3)
-			map_content.add_child(label)
 
 		if is_highest:
 			map_player_ship = Polygon2D.new()
