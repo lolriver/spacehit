@@ -557,18 +557,20 @@ func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) 
 			bomb_button.add_theme_color_override("font_color", Color(0.4, 0.3, 0.3))
 
 	if %ShieldBar:
-		for i in range(%ShieldBar.get_child_count()):
+		var count = %ShieldBar.get_child_count()
+		for i in range(count):
 			var cell = %ShieldBar.get_child(i)
-			if i < shield:
+			if i >= (count - shield):
 				cell.add_theme_stylebox_override("panel", style_shield_full)
 			else:
 				cell.add_theme_stylebox_override("panel", style_empty)
 
 	if %BoostBar:
 		var boost_level = int(round(boost))
-		for i in range(%BoostBar.get_child_count()):
+		var count = %BoostBar.get_child_count()
+		for i in range(count):
 			var cell = %BoostBar.get_child(i)
-			if i < boost_level:
+			if i >= (count - boost_level):
 				cell.add_theme_stylebox_override("panel", style_boost_full)
 			else:
 				cell.add_theme_stylebox_override("panel", style_empty)

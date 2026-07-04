@@ -147,6 +147,7 @@ func _falcon() -> Dictionary:
 		"special_name": "FLUX SHIELD",
 		"special_desc": "Auto-pulse shield ring every 4s",
 		"speed_mult": 1.0,
+		"accent": accent,
 		"polygons": [
 			{"points": body, "color": Color(0.02, 0.15, 0.18, 1), "z": 0},
 			{"points": PackedVector2Array([Vector2(-14, -4), Vector2(-26, 8), Vector2(-28, 14), Vector2(-22, 16), Vector2(-16, 12), Vector2(-12, 6)]), "color": Color(0.03, 0.2, 0.24, 1), "z": -1},
@@ -187,6 +188,7 @@ func _viper() -> Dictionary:
 		"special_name": "VENOM STRIKE",
 		"special_desc": "Lasers pierce through enemies for 3s",
 		"speed_mult": 1.15,
+		"accent": accent,
 		"polygons": [
 			{"points": body, "color": Color(0.18, 0.03, 0.06, 1), "z": 0},
 			{"points": PackedVector2Array([Vector2(-3, -24), Vector2(-5, -36), Vector2(-1, -24)]), "color": Color(0.22, 0.04, 0.08, 1), "z": 1},
@@ -230,6 +232,7 @@ func _phantom() -> Dictionary:
 		"special_name": "PHASE SHIFT",
 		"special_desc": "Invisible + speed boost for 2s",
 		"speed_mult": 0.95,
+		"accent": accent,
 		"polygons": [
 			{"points": body, "color": Color(0.06, 0.03, 0.12, 1), "z": 0},
 			{"points": PackedVector2Array([Vector2(0, -20), Vector2(-6, -6), Vector2(0, -2), Vector2(6, -6)]), "color": Color(0.5, 0.3, 0.9, 0.5), "z": 2},
@@ -268,6 +271,7 @@ func _blaze() -> Dictionary:
 		"special_name": "SOLAR FLARE",
 		"special_desc": "Screen-wide flash damage every 5s",
 		"speed_mult": 0.85,
+		"accent": accent,
 		"polygons": [
 			{"points": body, "color": Color(0.14, 0.1, 0.02, 1), "z": 0},
 			{"points": PackedVector2Array([Vector2(-18, 2), Vector2(-30, 6), Vector2(-30, 16), Vector2(-20, 16), Vector2(-16, 12)]), "color": Color(0.1, 0.07, 0.02, 1), "z": -1},
@@ -310,6 +314,7 @@ func _shard() -> Dictionary:
 		"special_name": "FROST LANCE",
 		"special_desc": "Long-range piercing beam",
 		"speed_mult": 1.25,
+		"accent": accent,
 		"polygons": [
 			{"points": body, "color": Color(0.05, 0.16, 0.2, 1), "z": 0},
 			{"points": PackedVector2Array([Vector2(-6, 4), Vector2(-16, 8), Vector2(-12, 14), Vector2(-5, 14)]), "color": Color(0.07, 0.2, 0.25, 1), "z": -1},
