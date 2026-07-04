@@ -363,7 +363,7 @@ func start_game() -> void:
 	update_objectives()
 
 	if player:
-		player.reset_player_stats()
+		player.reset_player_stats(current_level)
 		player.sensitivity = sensitivity
 
 	set_state(GameState.STATE_PLAYING)
@@ -433,55 +433,38 @@ func spawn_enemy() -> void:
 		if current_level < 5:
 			selected_type = 0
 		elif current_level < 10:
-			selected_type = 1 if roll < 0.25 else 0
+			selected_type = 1 if roll < 0.30 else 0
 		elif current_level < 15:
-			if roll < 0.20: selected_type = 2
-			elif roll < 0.40: selected_type = 1
+			if roll < 0.25: selected_type = 2
+			elif roll < 0.60: selected_type = 1
 			else: selected_type = 0
 		elif current_level < 20:
-			if roll < 0.15: selected_type = 3
-			elif roll < 0.30: selected_type = 2
-			elif roll < 0.45: selected_type = 1
-			else: selected_type = 0
+			if roll < 0.30: selected_type = 3 # Kamikaze
+			elif roll < 0.65: selected_type = 2 # Heavy
+			else: selected_type = 1 # Fast
 		elif current_level < 25:
-			if roll < 0.15: selected_type = 4
-			elif roll < 0.30: selected_type = 3
-			elif roll < 0.40: selected_type = 2
-			elif roll < 0.50: selected_type = 1
-			else: selected_type = 0
+			if roll < 0.30: selected_type = 4 # Fighter
+			elif roll < 0.65: selected_type = 3 # Kamikaze
+			else: selected_type = 2 # Heavy
 		elif current_level < 30:
-			if roll < 0.15: selected_type = 7
-			elif roll < 0.30: selected_type = 4
-			elif roll < 0.45: selected_type = 3
-			elif roll < 0.55: selected_type = 2
-			elif roll < 0.65: selected_type = 1
-			else: selected_type = 0
+			if roll < 0.30: selected_type = 7 # Mine
+			elif roll < 0.65: selected_type = 4 # Fighter
+			else: selected_type = 3 # Kamikaze
 		elif current_level < 35:
-			if roll < 0.15: selected_type = 6
-			elif roll < 0.30: selected_type = 7
-			elif roll < 0.40: selected_type = 4
-			elif roll < 0.50: selected_type = 3
-			elif roll < 0.60: selected_type = 2
-			elif roll < 0.70: selected_type = 1
-			else: selected_type = 0
+			if roll < 0.30: selected_type = 6 # Stealth
+			elif roll < 0.65: selected_type = 7 # Mine
+			else: selected_type = 4 # Fighter
 		elif current_level < 40:
-			if roll < 0.15: selected_type = 8
-			elif roll < 0.25: selected_type = 6
-			elif roll < 0.35: selected_type = 7
-			elif roll < 0.45: selected_type = 4
-			elif roll < 0.55: selected_type = 3
-			elif roll < 0.65: selected_type = 2
-			elif roll < 0.75: selected_type = 1
-			else: selected_type = 0
+			if roll < 0.30: selected_type = 8 # Drone
+			elif roll < 0.65: selected_type = 6 # Stealth
+			else: selected_type = 7 # Mine
 		else:
-			if roll < 0.12: selected_type = 8
-			elif roll < 0.24: selected_type = 7
-			elif roll < 0.36: selected_type = 6
-			elif roll < 0.48: selected_type = 4
-			elif roll < 0.60: selected_type = 3
-			elif roll < 0.72: selected_type = 2
-			elif roll < 0.84: selected_type = 1
-			else: selected_type = 0
+			# Levels 40-50 mix the toughest 5 enemy types
+			if roll < 0.20: selected_type = 8
+			elif roll < 0.40: selected_type = 6
+			elif roll < 0.60: selected_type = 7
+			elif roll < 0.80: selected_type = 4
+			else: selected_type = 2
 
 		enemy.enemy_type = selected_type
 
@@ -564,7 +547,17 @@ func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) 
 		else:
 			bomb_button.add_theme_color_override("font_color", Color(0.4, 0.3, 0.3))
 
-	if %ShieldBar:
+	if %ShieldBar and player:
+		var target_count = player.max_shield
+		while %ShieldBar.get_child_count() < target_count:
+			var new_cell = Panel.new()
+			new_cell.custom_minimum_size = Vector2(8, 20)
+			%ShieldBar.add_child(new_cell)
+		while %ShieldBar.get_child_count() > target_count:
+			var cell = %ShieldBar.get_child(%ShieldBar.get_child_count() - 1)
+			%ShieldBar.remove_child(cell)
+			cell.queue_free()
+		
 		var count = %ShieldBar.get_child_count()
 		for i in range(count):
 			var cell = %ShieldBar.get_child(i)
@@ -573,7 +566,17 @@ func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) 
 			else:
 				cell.add_theme_stylebox_override("panel", style_empty)
 
-	if %BoostBar:
+	if %BoostBar and player:
+		var target_count = int(round(player.max_boost))
+		while %BoostBar.get_child_count() < target_count:
+			var new_cell = Panel.new()
+			new_cell.custom_minimum_size = Vector2(8, 24)
+			%BoostBar.add_child(new_cell)
+		while %BoostBar.get_child_count() > target_count:
+			var cell = %BoostBar.get_child(%BoostBar.get_child_count() - 1)
+			%BoostBar.remove_child(cell)
+			cell.queue_free()
+			
 		var boost_level = int(round(boost))
 		var count = %BoostBar.get_child_count()
 		for i in range(count):
@@ -1409,7 +1412,7 @@ func start_game_at_level(level_num: int) -> void:
 	update_objectives()
 
 	if player:
-		player.reset_player_stats()
+		player.reset_player_stats(current_level)
 		player.sensitivity = sensitivity
 
 	spawn_timer.wait_time = max(0.18, 1.2 - (current_level * 0.05))

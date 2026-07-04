@@ -41,8 +41,13 @@ func _ready() -> void:
 	shoot_timer.timeout.connect(_on_shoot_timer_timeout)
 	reset_player_stats()
 
-func reset_player_stats() -> void:
-	lives = 3
+func reset_player_stats(level: int = 1) -> void:
+	var bonus = (level - 1) / 10
+	max_shield = 5 + bonus
+	max_boost = 4.0 + float(bonus)
+	var max_lives = 3 + bonus
+	
+	lives = max_lives
 	shield = max_shield
 	boost = max_boost
 	bombs = 1
