@@ -1,6 +1,7 @@
 extends Node2D
 
 @export var enemy_scene: PackedScene = preload("res://enemy.tscn")
+@export var laser_scene: PackedScene = preload("res://laser.tscn")
 
 @onready var spawn_timer: Timer = $SpawnTimer
 @onready var score_label: Label = %ScoreLabel
@@ -421,84 +422,58 @@ func spawn_enemy() -> void:
 		var selected_type = 0
 		var roll = randf()
 
-		match current_level:
-			1:
-				selected_type = 0
-			2:
-				selected_type = 1 if roll < 0.30 else 0
-			3:
-				if roll < 0.25:
-					selected_type = 3
-				elif roll < 0.55:
-					selected_type = 1
-				else:
-					selected_type = 0
-			4:
-				if roll < 0.20:
-					selected_type = 4
-				elif roll < 0.40:
-					selected_type = 3
-				elif roll < 0.70:
-					selected_type = 1
-				else:
-					selected_type = 0
-			6:
-				if roll < 0.15:
-					selected_type = 8
-				elif roll < 0.30:
-					selected_type = 2
-				elif roll < 0.60:
-					selected_type = 1
-				else:
-					selected_type = 0
-			7:
-				if roll < 0.25:
-					selected_type = 6
-				elif roll < 0.55:
-					selected_type = 1
-				else:
-					selected_type = 0
-			8:
-				if roll < 0.25:
-					selected_type = 7
-				elif roll < 0.55:
-					selected_type = 1
-				else:
-					selected_type = 0
-			9, 11, 12, 13, 14, 16, 17, 18, 19:
-				if roll < 0.12:
-					selected_type = 8
-				elif roll < 0.24:
-					selected_type = 7
-				elif roll < 0.36:
-					selected_type = 6
-				elif roll < 0.48:
-					selected_type = 4
-				elif roll < 0.60:
-					selected_type = 3
-				elif roll < 0.72:
-					selected_type = 2
-				elif roll < 0.86:
-					selected_type = 1
-				else:
-					selected_type = 0
-			_:
-				if roll < 0.13:
-					selected_type = 8
-				elif roll < 0.26:
-					selected_type = 7
-				elif roll < 0.39:
-					selected_type = 6
-				elif roll < 0.52:
-					selected_type = 4
-				elif roll < 0.64:
-					selected_type = 3
-				elif roll < 0.76:
-					selected_type = 2
-				elif roll < 0.88:
-					selected_type = 1
-				else:
-					selected_type = 0
+		if current_level < 5:
+			selected_type = 0
+		elif current_level < 10:
+			selected_type = 1 if roll < 0.25 else 0
+		elif current_level < 15:
+			if roll < 0.20: selected_type = 2
+			elif roll < 0.40: selected_type = 1
+			else: selected_type = 0
+		elif current_level < 20:
+			if roll < 0.15: selected_type = 3
+			elif roll < 0.30: selected_type = 2
+			elif roll < 0.45: selected_type = 1
+			else: selected_type = 0
+		elif current_level < 25:
+			if roll < 0.15: selected_type = 4
+			elif roll < 0.30: selected_type = 3
+			elif roll < 0.40: selected_type = 2
+			elif roll < 0.50: selected_type = 1
+			else: selected_type = 0
+		elif current_level < 30:
+			if roll < 0.15: selected_type = 7
+			elif roll < 0.30: selected_type = 4
+			elif roll < 0.45: selected_type = 3
+			elif roll < 0.55: selected_type = 2
+			elif roll < 0.65: selected_type = 1
+			else: selected_type = 0
+		elif current_level < 35:
+			if roll < 0.15: selected_type = 6
+			elif roll < 0.30: selected_type = 7
+			elif roll < 0.40: selected_type = 4
+			elif roll < 0.50: selected_type = 3
+			elif roll < 0.60: selected_type = 2
+			elif roll < 0.70: selected_type = 1
+			else: selected_type = 0
+		elif current_level < 40:
+			if roll < 0.15: selected_type = 8
+			elif roll < 0.25: selected_type = 6
+			elif roll < 0.35: selected_type = 7
+			elif roll < 0.45: selected_type = 4
+			elif roll < 0.55: selected_type = 3
+			elif roll < 0.65: selected_type = 2
+			elif roll < 0.75: selected_type = 1
+			else: selected_type = 0
+		else:
+			if roll < 0.12: selected_type = 8
+			elif roll < 0.24: selected_type = 7
+			elif roll < 0.36: selected_type = 6
+			elif roll < 0.48: selected_type = 4
+			elif roll < 0.60: selected_type = 3
+			elif roll < 0.72: selected_type = 2
+			elif roll < 0.84: selected_type = 1
+			else: selected_type = 0
 
 		enemy.enemy_type = selected_type
 
