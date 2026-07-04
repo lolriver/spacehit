@@ -27,6 +27,10 @@ window/size/window_height_override=640
 window/stretch/mode="canvas_items"
 window/handheld/orientation=1
 
+[gui]
+
+theme/custom="res://neon_theme.tres"
+
 [input_devices]
 
 pointing/emulate_touch_from_mouse=true

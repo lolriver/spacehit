@@ -13,6 +13,14 @@ extends Node2D
 @onready var popup_panel: PanelContainer = %PopupPanel
 @onready var popup_label: Label = %PopupLabel
 
+# Objectives HUD
+@onready var obj1_label: Label = %Obj1Label
+@onready var obj1_count: Label = %Obj1Count
+@onready var obj2_label: Label = %Obj2Label
+@onready var obj2_count: Label = %Obj2Count
+@onready var obj3_label: Label = %Obj3Label
+@onready var obj3_count: Label = %Obj3Count
+
 @onready var boss_panel: PanelContainer = %BossPanel
 @onready var boss_progress_bar: ProgressBar = %BossProgressBar
 
@@ -33,7 +41,6 @@ enum GameState {
 
 var current_state: int = GameState.STATE_MAIN_MENU
 
-# List of available laser sound styles
 const LASER_STYLES = ["sine_chirp", "galaga_retro", "mario_jump", "pac_waka"]
 const LASER_STYLE_NAMES = {
 	"sine_chirp": "SINE CHIRP (CLEAN)",
@@ -42,19 +49,17 @@ const LASER_STYLE_NAMES = {
 	"pac_waka": "PAC-WAKA CHIRP"
 }
 
-# Persistent Game Settings & High Scores
 var sensitivity: float = 1.6
 var high_scores: Array = []
 var max_unlocked_level: int = 1
 
-# Game Progression stats (Infinite Mode)
 var score: int = 0
-var current_level: int = 1 # Serves as current Stage
+var current_level: int = 1
 var level_goal_kills: int = 15
 var level_current_kills: int = 0
 var is_endless_mode: bool = false
+var survival_timer: float = 0.0
 
-# Boss State
 var is_boss_active: bool = false
 var active_bosses: int = 0
 var boss_health: int = 0
@@ -64,11 +69,9 @@ var level_50_phase: int = 0
 var viewport_width: float = 720.0
 var bomb_button: Button = null
 
-# Screen Shake Variables
 var shake_intensity: float = 0.0
 var shake_decay: float = 5.0
 
-# Styles for Segmented Bars & Boss HUD
 var style_empty: StyleBoxFlat
 var style_shield_full: StyleBoxFlat
 var style_boost_full: StyleBoxFlat
@@ -78,30 +81,24 @@ var style_boss_fill: StyleBoxFlat
 func _ready() -> void:
 	viewport_width = get_viewport_rect().size.x
 	spawn_timer.timeout.connect(_on_spawn_timer_timeout)
-	
-	# Initialize HUD styleboxes dynamically
 	init_bar_styles()
-	
-	# Load saved configurations
 	load_settings()
 	load_high_scores()
-	
-	# Connect core UI signals
+
 	%PlayBtn.pressed.connect(start_campaign_mode)
 	%PlayEndlessBtn.pressed.connect(start_endless_mode)
 	%MenuMissionBtn.pressed.connect(func(): set_state(GameState.STATE_MISSION_PANEL))
 	%MenuLeaderboardBtn.pressed.connect(func(): set_state(GameState.STATE_LEADERBOARD_PANEL))
 	%MenuSettingsBtn.pressed.connect(func(): set_state(GameState.STATE_SETTINGS_PANEL))
-	
+
 	%PauseButton.pressed.connect(toggle_pause)
 	%ResumeButton.pressed.connect(toggle_pause)
 	%PauseQuitBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
 	%BoostButton.button_down.connect(_on_boost_button_down)
 	%BoostButton.button_up.connect(_on_boost_button_up)
-	
+
 	%MapMenuBackBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
-	
-	# Initialize Bomb Button UI dynamically
+
 	bomb_button = Button.new()
 	bomb_button.name = "BombButton"
 	bomb_button.text = "BOMB (1)"
@@ -121,26 +118,32 @@ func _ready() -> void:
 	bomb_button.pressed.connect(_on_bomb_button_pressed)
 	$UI/HUD.add_child(bomb_button)
 
-	# Settings sub-screen buttons
 	%SensLessBtn.pressed.connect(func(): adjust_sensitivity(-0.2))
 	%SensMoreBtn.pressed.connect(func(): adjust_sensitivity(0.2))
 	%PrevSoundBtn.pressed.connect(func(): cycle_laser_style(-1))
 	%NextSoundBtn.pressed.connect(func(): cycle_laser_style(1))
 	%ResetScoresBtn.pressed.connect(reset_high_scores)
 	%SettingsBackBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
-	
-	# Panel close buttons
+
 	%CloseLeaderboardBtn.pressed.connect(close_sub_panel)
 	%CloseMissionBtn.pressed.connect(close_sub_panel)
-	
-	# Progression screen transitions
+
 	%SubmitScoreBtn.pressed.connect(submit_high_score)
 	%NextLevelBtn.pressed.connect(advance_level)
 	%LevelCompleteMapBtn.pressed.connect(func(): set_state(GameState.STATE_LEVEL_MAP))
 	%VictoryBackBtn.pressed.connect(func(): set_state(GameState.STATE_LEVEL_MAP))
-	
-	# Set initial screen visibility
+
 	set_state(GameState.STATE_MAIN_MENU)
+
+	# Animate title glow
+	_animate_title()
+
+func _animate_title() -> void:
+	var title_box = %MainMenuScreen.get_node_or_null("TitleBox")
+	if title_box:
+		var tween = create_tween().set_loops()
+		tween.tween_property(title_box, "modulate", Color(1.05, 1.05, 1.15, 1.0), 2.0).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_property(title_box, "modulate", Color(0.95, 0.95, 1.0, 1.0), 2.0).set_ease(Tween.EASE_IN_OUT)
 
 func _on_bomb_button_pressed() -> void:
 	if player and current_state == GameState.STATE_PLAYING:
@@ -188,6 +191,12 @@ func init_bar_styles() -> void:
 		boss_progress_bar.add_theme_stylebox_override("fill", style_boss_fill)
 
 func _process(delta: float) -> void:
+	# Survival timer for objectives
+	if current_state == GameState.STATE_PLAYING:
+		survival_timer += delta
+		if fmod(survival_timer, 1.0) < delta:
+			update_objectives()
+
 	# Screen Shake Handler
 	if shake_intensity > 0.0:
 		shake_intensity = lerp(shake_intensity, 0.0, shake_decay * delta)
@@ -207,11 +216,8 @@ func start_endless_mode() -> void:
 
 func set_state(new_state: int) -> void:
 	current_state = new_state
-	
-	# Manage tree pausing
 	get_tree().paused = (new_state == GameState.STATE_PAUSED)
-	
-	# Control screen visibilities
+
 	%MainMenuScreen.visible = (new_state == GameState.STATE_MAIN_MENU)
 	%HUD.visible = (new_state == GameState.STATE_PLAYING or new_state == GameState.STATE_PAUSED)
 	%PauseOverlay.visible = (new_state == GameState.STATE_PAUSED)
@@ -223,8 +229,7 @@ func set_state(new_state: int) -> void:
 	%VictoryScreen.visible = (new_state == GameState.STATE_VICTORY)
 	%GameOverScreen.visible = (new_state == GameState.STATE_GAME_OVER)
 	%LevelMapScreen.visible = (new_state == GameState.STATE_LEVEL_MAP)
-	
-	# State-specific logic initialization
+
 	if new_state == GameState.STATE_MAIN_MENU:
 		clear_game_entities()
 		is_boss_active = false
@@ -236,6 +241,7 @@ func set_state(new_state: int) -> void:
 			if player.has_node("ShootTimer"):
 				player.get_node("ShootTimer").stop()
 		update_menu_high_score()
+		_animate_title()
 	elif new_state == GameState.STATE_LEVEL_MAP:
 		clear_game_entities()
 		is_boss_active = false
@@ -247,6 +253,7 @@ func set_state(new_state: int) -> void:
 			if player.has_node("ShootTimer"):
 				player.get_node("ShootTimer").stop()
 		render_level_map()
+		_update_sectors_cleared_label()
 	elif new_state == GameState.STATE_PLAYING:
 		if spawn_timer.is_stopped():
 			spawn_timer.start()
@@ -257,6 +264,7 @@ func set_state(new_state: int) -> void:
 				player.get_node("ShootTimer").start()
 		if %Sub:
 			%Sub.text = "STAGE " + str(current_level)
+		update_objectives()
 	elif new_state == GameState.STATE_LEADERBOARD_PANEL:
 		render_leaderboard_list()
 	elif new_state == GameState.STATE_MISSION_PANEL:
@@ -273,6 +281,11 @@ func set_state(new_state: int) -> void:
 			if player.has_node("ShootTimer"):
 				player.get_node("ShootTimer").stop()
 
+func _update_sectors_cleared_label() -> void:
+	var label = %SectorsClearedLabel
+	if label:
+		label.text = "SECTORS CLEARED: " + str(max_unlocked_level - 1) + " / 50"
+
 func clear_game_entities() -> void:
 	for child in get_children():
 		if child.is_in_group("enemies") or child.is_in_group("lasers") or child.is_in_group("enemy_bullets") or child.is_in_group("pickups") or child is CPUParticles2D:
@@ -286,15 +299,17 @@ func start_game() -> void:
 	is_boss_active = false
 	active_bosses = 0
 	level_50_phase = 0
+	survival_timer = 0.0
 	if boss_panel:
 		boss_panel.hide()
-	
+
 	update_score_label()
-	
+	update_objectives()
+
 	if player:
 		player.reset_player_stats()
 		player.sensitivity = sensitivity
-		
+
 	set_state(GameState.STATE_PLAYING)
 
 func _on_spawn_timer_timeout() -> void:
@@ -303,14 +318,13 @@ func _on_spawn_timer_timeout() -> void:
 func spawn_enemy() -> void:
 	if current_state != GameState.STATE_PLAYING or get_tree().paused:
 		return
-		
-	# Boss Spawn Control
+
 	var should_spawn_boss = false
 	var bosses_to_spawn = 1
-	
+
 	if level_current_kills >= level_goal_kills:
 		should_spawn_boss = does_level_have_boss(current_level)
-		
+
 		if should_spawn_boss:
 			if current_level >= 40 and current_level <= 45 and current_level % 2 == 0:
 				bosses_to_spawn = 2
@@ -324,15 +338,15 @@ func spawn_enemy() -> void:
 					bosses_to_spawn = 3
 				elif level_50_phase == 2:
 					bosses_to_spawn = 1
-			
+
 	if should_spawn_boss:
 		if not is_boss_active:
 			is_boss_active = true
 			active_bosses = bosses_to_spawn
-			
+
 			for i in range(bosses_to_spawn):
 				var boss = enemy_scene.instantiate()
-				boss.enemy_type = 5 # TYPE_BOSS
+				boss.enemy_type = 5
 				if bosses_to_spawn == 1:
 					boss.position = Vector2(360.0, -120.0)
 					if current_level >= 50 and level_50_phase == 2:
@@ -344,133 +358,124 @@ func spawn_enemy() -> void:
 				boss.speed = 70.0
 				add_child(boss)
 		else:
-			# Background meteors at 15% rate during boss fight
 			if randf() < 0.15:
 				var meteor = enemy_scene.instantiate()
-				meteor.enemy_type = 1 # TYPE_FAST
+				meteor.enemy_type = 1
 				meteor.position = Vector2(randf_range(40.0, viewport_width - 40.0), -50.0)
 				meteor.speed = randf_range(320.0, 480.0)
 				add_child(meteor)
 		return
-		
+
 	if enemy_scene:
 		var enemy = enemy_scene.instantiate()
 		var spawn_x = randf_range(40.0, viewport_width - 40.0)
 		enemy.position = Vector2(spawn_x, -50.0)
-		
-		# Select enemy type based on Stage Probability weights
-		var selected_type = 0 # NORMAL
+
+		var selected_type = 0
 		var roll = randf()
-		
+
 		match current_level:
 			1:
-				selected_type = 0 # 100% Normal
+				selected_type = 0
 			2:
-				selected_type = 1 if roll < 0.30 else 0 # 30% Fast, 70% Normal
+				selected_type = 1 if roll < 0.30 else 0
 			3:
-				# 45% Normal, 30% Fast, 25% Kamikaze
 				if roll < 0.25:
-					selected_type = 3 # KAMIKAZE
+					selected_type = 3
 				elif roll < 0.55:
-					selected_type = 1 # FAST
+					selected_type = 1
 				else:
 					selected_type = 0
 			4:
-				# 30% Normal, 30% Fast, 20% Kamikaze, 20% Fighter
 				if roll < 0.20:
-					selected_type = 4 # FIGHTER
+					selected_type = 4
 				elif roll < 0.40:
-					selected_type = 3 # KAMIKAZE
+					selected_type = 3
 				elif roll < 0.70:
-					selected_type = 1 # FAST
+					selected_type = 1
 				else:
 					selected_type = 0
 			6:
-				# 40% Normal, 30% Fast, 15% Heavy, 15% Drones
 				if roll < 0.15:
-					selected_type = 8 # DRONE
+					selected_type = 8
 				elif roll < 0.30:
-					selected_type = 2 # HEAVY
+					selected_type = 2
 				elif roll < 0.60:
-					selected_type = 1 # FAST
+					selected_type = 1
 				else:
 					selected_type = 0
 			7:
-				# 45% Normal, 30% Fast, 25% Stealth
 				if roll < 0.25:
-					selected_type = 6 # STEALTH
+					selected_type = 6
 				elif roll < 0.55:
-					selected_type = 1 # FAST
+					selected_type = 1
 				else:
 					selected_type = 0
 			8:
-				# 45% Normal, 30% Fast, 25% Mine
 				if roll < 0.25:
-					selected_type = 7 # MINE
+					selected_type = 7
 				elif roll < 0.55:
-					selected_type = 1 # FAST
+					selected_type = 1
 				else:
 					selected_type = 0
 			9, 11, 12, 13, 14, 16, 17, 18, 19:
-				# Balanced selections (all 8 standard hazards)
 				if roll < 0.12:
-					selected_type = 8 # DRONE
+					selected_type = 8
 				elif roll < 0.24:
-					selected_type = 7 # MINE
+					selected_type = 7
 				elif roll < 0.36:
-					selected_type = 6 # STEALTH
+					selected_type = 6
 				elif roll < 0.48:
-					selected_type = 4 # FIGHTER
+					selected_type = 4
 				elif roll < 0.60:
-					selected_type = 3 # KAMIKAZE
+					selected_type = 3
 				elif roll < 0.72:
-					selected_type = 2 # HEAVY
+					selected_type = 2
 				elif roll < 0.86:
-					selected_type = 1 # FAST
+					selected_type = 1
 				else:
 					selected_type = 0
-			_: # Post 20+ scaling stages
+			_:
 				if roll < 0.13:
-					selected_type = 8 # DRONE
+					selected_type = 8
 				elif roll < 0.26:
-					selected_type = 7 # MINE
+					selected_type = 7
 				elif roll < 0.39:
-					selected_type = 6 # STEALTH
+					selected_type = 6
 				elif roll < 0.52:
-					selected_type = 4 # FIGHTER
+					selected_type = 4
 				elif roll < 0.64:
-					selected_type = 3 # KAMIKAZE
+					selected_type = 3
 				elif roll < 0.76:
-					selected_type = 2 # HEAVY
+					selected_type = 2
 				elif roll < 0.88:
-					selected_type = 1 # FAST
+					selected_type = 1
 				else:
 					selected_type = 0
-				
+
 		enemy.enemy_type = selected_type
-		
-		# Speed ranges scales with score
+
 		var base_speed_min = 200.0 + (score / 10.0) * 8.0
 		var base_speed_max = 350.0 + (score / 10.0) * 12.0
-		if selected_type == 1: # Fast
+		if selected_type == 1:
 			base_speed_min *= 1.6
 			base_speed_max *= 1.6
-		elif selected_type == 2: # Heavy
+		elif selected_type == 2:
 			base_speed_min *= 0.7
 			base_speed_max *= 0.7
-		elif selected_type == 3: # Kamikaze
+		elif selected_type == 3:
 			base_speed_min *= 1.1
 			base_speed_max *= 1.1
-		elif selected_type == 6: # Stealth
+		elif selected_type == 6:
 			base_speed_min *= 0.85
 			base_speed_max *= 0.85
-		elif selected_type == 7: # Mine
+		elif selected_type == 7:
 			base_speed_min *= 0.6
 			base_speed_max *= 0.6
-		elif selected_type == 8: # Drone
+		elif selected_type == 8:
 			base_speed_min *= 0.95
 			base_speed_max *= 0.95
-			
+
 		enemy.speed = randf_range(clamp(base_speed_min, 100.0, 650.0), clamp(base_speed_max, 200.0, 980.0))
 		add_child(enemy)
 
@@ -479,22 +484,19 @@ func add_score(amount: int) -> void:
 		return
 	score += amount
 	update_score_label()
-	
-	# Skip standard kill updates on Boss fights
+	update_objectives()
+
 	if is_boss_active:
 		return
-		
+
 	level_current_kills += 1
-	
-	# Check Boss Condition
+
 	if level_current_kills >= level_goal_kills:
 		if not does_level_have_boss(current_level):
-			trigger_level_clear() # Normal level, clears immediately
+			trigger_level_clear()
 		else:
-			# Boss will spawn next tick; level clears when boss dies.
 			pass
 	else:
-		# Gradually increase spawn rate in normal play
 		var new_wait_time = 1.2 - (score / 10.0) * 0.04
 		var min_wait = 0.35
 		if current_level >= 10: min_wait = 0.18
@@ -505,12 +507,42 @@ func add_score(amount: int) -> void:
 func update_score_label() -> void:
 	if score_label:
 		score_label.text = str(score)
+		# Pulse animation
+		if score_label.get_parent():
+			var tween = create_tween()
+			tween.tween_property(score_label, "scale", Vector2(1.15, 1.15), 0.08).set_ease(Tween.EASE_OUT)
+			tween.tween_property(score_label, "scale", Vector2(1.0, 1.0), 0.12).set_ease(Tween.EASE_IN)
+
+func update_objectives() -> void:
+	if obj1_label and obj1_count:
+		obj1_label.text = "DESTROY " + str(level_goal_kills) + " ENEMIES"
+		obj1_count.text = str(level_current_kills) + "/" + str(level_goal_kills)
+	if obj2_label and obj2_count:
+		var powerups = player.weapon_level - 1 if player else 0
+		obj2_label.text = "COLLECT 2 POWERUPS"
+		obj2_count.text = str(clampi(powerups, 0, 2)) + "/2"
+	if obj3_label and obj3_count:
+		obj3_label.text = "SURVIVE 60 SECONDS"
+		var secs = clampi(int(survival_timer), 0, 60)
+		obj3_count.text = str(secs) + "/60"
 
 func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) -> void:
-	print("[UI] Received stats: lives=", lives, ", shield=", shield, ", boost=", boost, ", bombs=", bombs)
 	if lives_label:
+		var old_lives = int(lives_label.text) if lives_label.text.is_valid_int() else 3
 		lives_label.text = str(lives)
-		
+		if lives < old_lives and lives_label.get_parent():
+			var tween = create_tween()
+			tween.tween_property(lives_label, "modulate", Color(2, 0.5, 0.5, 1), 0.15)
+			tween.tween_property(lives_label, "modulate", Color(1, 1, 1, 1), 0.3)
+
+	# Powerups panel
+	if %PuShieldLabel:
+		%PuShieldLabel.text = str(player.weapon_level) if player else "1"
+	if %PuBoostLabel:
+		%PuBoostLabel.text = str(bombs)
+	if %PuBombLabel:
+		%PuBombLabel.text = "1" if player and player.bombs > 0 else "0"
+
 	if bomb_button:
 		bomb_button.text = "BOMB (" + str(bombs) + ")"
 		bomb_button.disabled = (bombs <= 0)
@@ -518,8 +550,7 @@ func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) 
 			bomb_button.add_theme_color_override("font_color", Color(1, 0.8, 0.1))
 		else:
 			bomb_button.add_theme_color_override("font_color", Color(0.4, 0.3, 0.3))
-	
-	# Update Shield Bar UI
+
 	if %ShieldBar:
 		for i in range(%ShieldBar.get_child_count()):
 			var cell = %ShieldBar.get_child(i)
@@ -527,8 +558,7 @@ func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) 
 				cell.add_theme_stylebox_override("panel", style_shield_full)
 			else:
 				cell.add_theme_stylebox_override("panel", style_empty)
-				
-	# Update Boost Bar UI
+
 	if %BoostBar:
 		var boost_level = int(round(boost))
 		for i in range(%BoostBar.get_child_count()):
@@ -547,7 +577,6 @@ func spawn_player_hit_effect(hit_position: Vector2) -> void:
 		explosion.scale = Vector2(1.5, 1.5)
 		add_child(explosion)
 
-# Boss HUD controls
 var boss_name: String = ""
 var boss_entrance_tween: Tween = null
 
@@ -559,25 +588,21 @@ func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 		boss_name = p_boss_name
 		boss_progress_bar.max_value = max_hp
 		boss_progress_bar.value = max_hp
-		
-		# Set boss name label
+
 		var name_label = get_node_or_null("%BossNameLabel")
 		if name_label:
 			name_label.text = p_boss_name
-		
-		# Set HP percentage
+
 		var hp_label = get_node_or_null("%BossHPLabel")
 		if hp_label:
 			hp_label.text = "100%"
-		
-		# Dramatic entrance animation
+
 		boss_panel.modulate = Color(1, 1, 1, 0)
 		boss_panel.show()
-		
+
 		if boss_entrance_tween:
 			boss_entrance_tween.kill()
 		boss_entrance_tween = create_tween()
-		# Flash in with a bright white flare then settle
 		boss_entrance_tween.tween_property(boss_panel, "modulate", Color(3, 1, 1, 1), 0.15).set_ease(Tween.EASE_OUT)
 		boss_entrance_tween.tween_property(boss_panel, "modulate", Color(1, 1, 1, 1), 0.3).set_ease(Tween.EASE_IN)
 
@@ -585,27 +610,22 @@ func update_boss_health(hp: int, max_hp: int) -> void:
 	boss_health = hp
 	if boss_progress_bar:
 		boss_progress_bar.value = hp
-	
-	# Update HP percentage label
+
 	var hp_label = get_node_or_null("%BossHPLabel")
 	if hp_label:
 		var pct = int(round(float(hp) / float(max_hp) * 100.0))
 		hp_label.text = str(pct) + "%"
-	
-	# Dynamic bar color based on remaining HP
+
 	var hp_ratio = float(hp) / float(max_hp)
 	if style_boss_fill:
 		if hp_ratio <= 0.2:
-			# Critical — pulsing red
 			var pulse = abs(sin(Time.get_ticks_msec() * 0.008))
 			style_boss_fill.bg_color = Color(1.0, lerp(0.0, 0.3, pulse), 0.0, 1.0)
 			style_boss_fill.shadow_color = Color(1.0, 0.1, 0.0, 0.6)
 		elif hp_ratio <= 0.5:
-			# Damaged — orange-yellow
 			style_boss_fill.bg_color = Color(1.0, 0.6, 0.0, 1.0)
 			style_boss_fill.shadow_color = Color(1.0, 0.6, 0.0, 0.6)
 		else:
-			# Healthy — magenta
 			style_boss_fill.bg_color = Color(1.0, 0.0, 0.47, 1.0)
 			style_boss_fill.shadow_color = Color(1.0, 0.0, 0.47, 0.6)
 
@@ -613,42 +633,37 @@ func on_boss_defeated() -> void:
 	active_bosses = max(0, active_bosses - 1)
 	if active_bosses > 0:
 		return
-		
+
 	is_boss_active = false
 	if boss_panel:
-		# Dramatic defeat flash-out
 		var tween = create_tween()
 		tween.tween_property(boss_panel, "modulate", Color(4, 4, 4, 1), 0.1)
 		tween.tween_property(boss_panel, "modulate", Color(1, 1, 1, 0), 0.4).set_ease(Tween.EASE_IN)
 		tween.tween_callback(boss_panel.hide)
-		
+
 	if current_level >= 50 and level_50_phase == 1:
 		level_50_phase = 2
-		# Flash screen and show warning before Phase 2 spawns
 		show_popup("WARNING: MASSIVE ENERGY DETECTED!")
 		get_tree().create_timer(3.0).timeout.connect(func():
 			if current_state == GameState.STATE_PLAYING:
-				# Temporarily force goal higher so spawn_enemy logic can run
 				level_goal_kills += 1
 				level_current_kills += 1
 				spawn_enemy()
 		)
 		return
-		
+
 	trigger_level_clear()
 
 func trigger_level_clear() -> void:
 	SoundManager.play("level_clear")
-	# Fully restore player shields as a Stage Clear reward!
 	if player:
 		player.shield = player.max_shield
 		player.update_hud()
-		
-	# Unlock next stage progression
+
 	if current_level >= max_unlocked_level:
 		max_unlocked_level = current_level + 1
 		save_settings()
-		
+
 	if is_endless_mode:
 		show_popup("STAGE CLEARED! DIFFICULTY UP!")
 		advance_level()
@@ -661,27 +676,24 @@ func trigger_level_clear() -> void:
 			set_state(GameState.STATE_LEVEL_COMPLETE)
 
 func advance_level() -> void:
-	# Go to next stage infinitely!
 	current_level += 1
-	# Stage goal increases
 	level_goal_kills = 15 + current_level * 5
 	level_current_kills = 0
-	
-	# Adjust spawn rate based on level progression
+	survival_timer = 0.0
+
 	spawn_timer.wait_time = max(0.18, 1.2 - (current_level * 0.05))
-	
-	# Update HUD Subtitle
+
 	if %Sub:
 		%Sub.text = "STAGE " + str(current_level)
-		
+
 	set_state(GameState.STATE_PLAYING)
 
 func trigger_game_over() -> void:
 	if current_state == GameState.STATE_GAME_OVER or current_state == GameState.STATE_NAME_ENTRY:
 		return
-		
+
 	SoundManager.play("game_over")
-		
+
 	if player:
 		player.hide()
 		player.set_process(false)
@@ -689,10 +701,10 @@ func trigger_game_over() -> void:
 			player.get_node("ShootTimer").stop()
 		player.set_deferred("monitoring", false)
 		player.set_deferred("monitorable", false)
-		
+
 	if final_score_label:
 		final_score_label.text = "FINAL SCORE: " + str(score)
-		
+
 	if check_high_score_eligibility():
 		set_state(GameState.STATE_NAME_ENTRY)
 	else:
@@ -701,7 +713,7 @@ func trigger_game_over() -> void:
 func toggle_pause() -> void:
 	if current_state != GameState.STATE_PLAYING and current_state != GameState.STATE_PAUSED:
 		return
-		
+
 	if current_state == GameState.STATE_PLAYING:
 		set_state(GameState.STATE_PAUSED)
 	else:
@@ -722,7 +734,6 @@ func show_popup(text: String) -> void:
 		var t = get_tree().create_timer(1.5)
 		t.timeout.connect(func(): popup_panel.hide())
 
-# Sidebar settings page controls
 func adjust_sensitivity(amount: float) -> void:
 	sensitivity = clamp(sensitivity + amount, 1.0, 3.0)
 	%SensValueLabel.text = "%.1f" % sensitivity
@@ -736,21 +747,19 @@ func close_sub_panel() -> void:
 	else:
 		set_state(GameState.STATE_MAIN_MENU)
 
-# File Persistance Layer
 func load_high_scores() -> void:
 	if FileAccess.file_exists("user://high_scores.json"):
 		var file = FileAccess.open("user://high_scores.json", FileAccess.READ)
 		var json_string = file.get_as_text()
 		file.close()
-		
+
 		var json = JSON.new()
 		var parse_err = json.parse(json_string)
 		if parse_err == OK:
 			if json.data is Array:
 				high_scores = json.data
 				return
-				
-	# Default Scores
+
 	high_scores = [
 		{"name": "COMMANDER", "score": 1000},
 		{"name": "VECTORS", "score": 600},
@@ -771,7 +780,7 @@ func load_settings() -> void:
 		var file = FileAccess.open("user://settings.json", FileAccess.READ)
 		var json_string = file.get_as_text()
 		file.close()
-		
+
 		var json = JSON.new()
 		var parse_err = json.parse(json_string)
 		if parse_err == OK:
@@ -784,7 +793,7 @@ func load_settings() -> void:
 					max_unlocked_level = int(json.data.get("max_unlocked_level", 1))
 				_update_sound_label()
 				return
-				
+
 	sensitivity = 1.6
 	%SensValueLabel.text = "%.1f" % sensitivity
 	_update_sound_label()
@@ -809,7 +818,6 @@ func cycle_laser_style(direction: int) -> void:
 	var next_idx = (current_idx + direction + LASER_STYLES.size()) % LASER_STYLES.size()
 	SoundManager.laser_style = LASER_STYLES[next_idx]
 	_update_sound_label()
-	# Play a sample of the new sound immediately
 	SoundManager.play("laser")
 	save_settings()
 
@@ -845,49 +853,46 @@ func submit_high_score() -> void:
 	var name_text = %NameInput.text.strip_edges().to_upper()
 	if name_text == "":
 		name_text = "PILOT"
-		
-	# Insert score
+
 	high_scores.append({"name": name_text, "score": score})
-	# Sort descending
 	high_scores.sort_custom(func(a, b): return a["score"] > b["score"])
-	# Keep top 5
 	if high_scores.size() > 5:
 		high_scores.resize(5)
-		
+
 	save_high_scores()
 	set_state(GameState.STATE_LEADERBOARD_PANEL)
 
 func render_leaderboard_list() -> void:
 	if not %ScoresList:
 		return
-		
+
 	for child in %ScoresList.get_children():
 		child.queue_free()
-		
+
 	for i in range(high_scores.size()):
 		var entry = high_scores[i]
 		var label = Label.new()
 		label.text = "%d.  %-9s  -  %d" % [i + 1, entry["name"], entry["score"]]
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override("font_size", 22)
-		
+
 		if i == 0:
-			label.add_theme_color_override("font_color", Color(1.0, 0.8, 0, 1.0)) # Gold
+			label.add_theme_color_override("font_color", Color(1.0, 0.8, 0, 1.0))
 		elif i == 1:
-			label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8, 1.0)) # Silver
+			label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8, 1.0))
 		elif i == 2:
-			label.add_theme_color_override("font_color", Color(0.8, 0.5, 0.2, 1.0)) # Bronze
+			label.add_theme_color_override("font_color", Color(0.8, 0.5, 0.2, 1.0))
 		else:
-			label.add_theme_color_override("font_color", Color(0, 0.94, 1.0, 0.8)) # Standard Cyan
-			
+			label.add_theme_color_override("font_color", Color(0, 0.94, 1.0, 0.8))
+
 		%ScoresList.add_child(label)
 
 func update_mission_intel() -> void:
 	if not %MissionLevelLabel:
 		return
-	
+
 	%MissionLevelLabel.text = "STAGE " + str(current_level)
-	
+
 	if current_level % 5 == 0:
 		%MissionProgressLabel.text = "GOAL: ELIMINATE BOSS TARGET"
 		match current_level % 20:
@@ -920,7 +925,6 @@ func update_mission_intel() -> void:
 				%MissionDescLabel.text = "Objective: Destroy %d threats. High threat levels. Mixed fleet active including standard, fast, heavy, stealth, mines, and drones." % level_goal_kills
 
 func _input(event: InputEvent) -> void:
-	# Touch inputs for transitions
 	var is_tap = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)
 	if is_tap:
 		if current_state == GameState.STATE_GAME_OVER:
@@ -932,85 +936,80 @@ func render_level_map() -> void:
 	var map_content = %MapContent
 	if not map_content:
 		return
-		
-	# Clear previous map buttons/lines
+
 	for child in map_content.get_children():
 		child.queue_free()
-		
+
 	var num_levels = 50
 	var points = PackedVector2Array()
-	
-	# Calculate coordinates for a winding path going upwards
+
 	var spacing_y = 110.0
 	var end_y = 100.0
 	var start_y = end_y + (num_levels - 1) * spacing_y
-	
+
 	map_content.custom_minimum_size = Vector2(720, start_y + 150)
-	
+
 	for i in range(num_levels):
-		# Winding S-curve: x winds between 160 and 500
 		var x = 330.0 + sin(i * 1.4) * 170.0
 		var y = start_y - i * spacing_y
 		points.append(Vector2(x, y))
-		
-	# Draw the connecting path using Line2D
+
+	# Path line
 	var path_line = Line2D.new()
 	path_line.points = points
 	path_line.width = 4.0
-	path_line.default_color = Color(0.0, 0.94, 1.0, 0.25) # Transparent Cyan glow
+	path_line.default_color = Color(0.0, 0.94, 1.0, 0.3)
 	map_content.add_child(path_line)
-	
-	# Add a second glowing line for neon bloom
+
+	# Glow line
 	var path_glow = Line2D.new()
 	path_glow.points = points
-	path_glow.width = 12.0
+	path_glow.width = 14.0
 	path_glow.default_color = Color(0.0, 0.94, 1.0, 0.08)
 	map_content.add_child(path_glow)
-	
-	# Stylebox flats for buttons
+
+	# Styleboxes
 	var style_unlocked = StyleBoxFlat.new()
-	style_unlocked.bg_color = Color(0.0, 0.2, 0.25, 1.0)
-	style_unlocked.border_width_left = 3
-	style_unlocked.border_width_top = 3
-	style_unlocked.border_width_right = 3
-	style_unlocked.border_width_bottom = 3
+	style_unlocked.bg_color = Color(0.01, 0.15, 0.2, 1.0)
+	style_unlocked.border_width_left = 2
+	style_unlocked.border_width_top = 2
+	style_unlocked.border_width_right = 2
+	style_unlocked.border_width_bottom = 2
 	style_unlocked.border_color = Color(0.0, 0.94, 1.0, 1.0)
 	style_unlocked.shadow_color = Color(0.0, 0.94, 1.0, 0.5)
-	style_unlocked.shadow_size = 6
-	style_unlocked.set_corner_radius_all(25) # Makes it circle (width/height is 50)
-	
+	style_unlocked.shadow_size = 8
+	style_unlocked.set_corner_radius_all(22)
+
 	var style_locked = StyleBoxFlat.new()
-	style_locked.bg_color = Color(0.05, 0.05, 0.08, 1.0)
+	style_locked.bg_color = Color(0.03, 0.03, 0.05, 0.6)
 	style_locked.border_width_left = 2
 	style_locked.border_width_top = 2
 	style_locked.border_width_right = 2
 	style_locked.border_width_bottom = 2
-	style_locked.border_color = Color(0.2, 0.25, 0.3, 0.5)
-	style_locked.set_corner_radius_all(25)
-	
+	style_locked.border_color = Color(0.15, 0.18, 0.22, 0.4)
+	style_locked.set_corner_radius_all(22)
+
 	var style_current = StyleBoxFlat.new()
-	style_current.bg_color = Color(0.25, 0.02, 0.08, 1.0) # Pink/Magenta core
-	style_current.border_width_left = 4
-	style_current.border_width_top = 4
-	style_current.border_width_right = 4
-	style_current.border_width_bottom = 4
-	style_current.border_color = Color(1.0, 0.0, 0.47, 1.0) # Glowing Magenta
-	style_current.shadow_color = Color(1.0, 0.0, 0.47, 0.6)
-	style_current.shadow_size = 10
-	style_current.set_corner_radius_all(25)
-	
-	# Instantiate buttons along the path
+	style_current.bg_color = Color(0.2, 0.02, 0.08, 1.0)
+	style_current.border_width_left = 3
+	style_current.border_width_top = 3
+	style_current.border_width_right = 3
+	style_current.border_width_bottom = 3
+	style_current.border_color = Color(1.0, 0.0, 0.47, 1.0)
+	style_current.shadow_color = Color(1.0, 0.0, 0.47, 0.7)
+	style_current.shadow_size = 14
+	style_current.set_corner_radius_all(22)
+
 	for i in range(num_levels):
 		var level_num = i + 1
 		var btn = Button.new()
 		btn.custom_minimum_size = Vector2(50, 50)
 		btn.size = Vector2(50, 50)
-		btn.position = points[i] - Vector2(25, 25) # Center the button on the point
-		
-		# Check unlock state
+		btn.position = points[i] - Vector2(25, 25)
+
 		var is_unlocked = (level_num <= max_unlocked_level)
 		var is_highest = (level_num == max_unlocked_level)
-		
+
 		if is_unlocked:
 			btn.text = str(level_num)
 			btn.add_theme_color_override("font_color", Color.WHITE)
@@ -1025,17 +1024,29 @@ func render_level_map() -> void:
 				btn.add_theme_stylebox_override("hover", style_unlocked)
 				btn.add_theme_stylebox_override("pressed", style_unlocked)
 				btn.add_theme_stylebox_override("focus", style_unlocked)
-				
+
 			btn.pressed.connect(func(): start_game_at_level(level_num))
 		else:
-			btn.text = "🔒" # Lock unicode
+			btn.text = "🔒"
 			btn.add_theme_color_override("font_disabled_color", Color(0.3, 0.35, 0.4, 0.5))
 			btn.add_theme_stylebox_override("disabled", style_locked)
 			btn.disabled = true
-			
+
 		map_content.add_child(btn)
-		
-	# Focus the ScrollContainer near the player's highest level
+
+		# Star rating for completed boss levels
+		if is_unlocked and not is_highest and level_num % 5 == 0:
+			var stars = Label.new()
+			stars.text = "★★★"
+			stars.position = points[i] + Vector2(-20, -30)
+			stars.add_theme_font_size_override("font_size", 14)
+			stars.add_theme_color_override("font_color", Color(1, 0.8, 0, 1))
+			stars.add_theme_color_override("font_outline_color", Color(0.8, 0.6, 0, 0.8))
+			stars.add_theme_constant_override("outline_size", 3)
+			stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			stars.custom_minimum_size = Vector2(50, 20)
+			map_content.add_child(stars)
+
 	var scroll_container = map_content.get_parent()
 	if scroll_container is ScrollContainer:
 		scroll_container.set_deferred("scroll_vertical", int(points[clampi(max_unlocked_level - 1, 0, num_levels - 1)].y - 300))
@@ -1043,26 +1054,25 @@ func render_level_map() -> void:
 func start_game_at_level(level_num: int) -> void:
 	current_level = level_num
 	score = 0
-	# Stage goal increases
 	level_goal_kills = 15 + current_level * 5
 	level_current_kills = 0
 	is_boss_active = false
+	survival_timer = 0.0
 	if boss_panel:
 		boss_panel.hide()
-	
+
 	update_score_label()
-	
+	update_objectives()
+
 	if player:
 		player.reset_player_stats()
 		player.sensitivity = sensitivity
-		
-	# Adjust spawn rate based on level progression
+
 	spawn_timer.wait_time = max(0.18, 1.2 - (current_level * 0.05))
-	
-	# Update HUD Subtitle
+
 	if %Sub:
 		%Sub.text = "STAGE " + str(current_level)
-		
+
 	set_state(GameState.STATE_PLAYING)
 
 func does_level_have_boss(lvl: int) -> bool:
@@ -1073,5 +1083,5 @@ func does_level_have_boss(lvl: int) -> bool:
 	if lvl >= 26 and lvl <= 34:
 		return lvl % 2 == 0
 	if lvl >= 35:
-		return true # 35+ always has at least 1 boss
+		return true
 	return false
