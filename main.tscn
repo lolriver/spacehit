@@ -863,13 +863,13 @@ vertical_alignment = 1
 
 [node name="ShieldPanel" type="PanelContainer" parent="UI/HUD"]
 layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
+anchors_preset = 0
+anchor_top = 0.0
+anchor_bottom = 0.0
 offset_left = 20.0
-offset_top = -300.0
+offset_top = 130.0
 offset_right = 80.0
-offset_bottom = -20.0
+offset_bottom = 410.0
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_CyanNeon")
 
@@ -928,15 +928,15 @@ vertical_alignment = 1
 
 [node name="BoostPanel" type="PanelContainer" parent="UI/HUD"]
 layout_mode = 1
-anchors_preset = 3
+anchors_preset = 1
 anchor_left = 1.0
-anchor_top = 1.0
+anchor_top = 0.0
 anchor_right = 1.0
-anchor_bottom = 1.0
+anchor_bottom = 0.0
 offset_left = -80.0
-offset_top = -300.0
+offset_top = 130.0
 offset_right = -20.0
-offset_bottom = -20.0
+offset_bottom = 410.0
 grow_horizontal = 0
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_MagentaNeon")
