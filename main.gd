@@ -91,6 +91,14 @@ var playground_special_duration: float = 0.0
 var playground_pierce: bool = false
 var playground_wave_time: float = 0.0
 var playground_ship_accent: Color = Color.CYAN
+var playground_bullet_shape: String = "bolt"
+var playground_bullet_width: float = 3.0
+var playground_bullet_glow_width: float = 10.0
+var playground_explosion_color: Color = Color.WHITE
+
+var playground_ship_art: Node2D = null
+var playground_ship_boosters: Array = []
+var _playground_hidden_player_children: Array = []
 
 var shake_intensity: float = 0.0
 var shake_decay: float = 5.0
@@ -1455,6 +1463,10 @@ func enter_playground() -> void:
 	playground_pierce = false
 	playground_wave_time = 0.0
 	playground_ship_accent = ship_data.get("accent", Color.CYAN)
+	playground_bullet_shape = ship_data.get("bullet_shape", "bolt")
+	playground_bullet_width = ship_data.get("bullet_width", 3.0)
+	playground_bullet_glow_width = ship_data.get("bullet_glow_width", 10.0)
+	playground_explosion_color = ship_data.get("explosion_color", Color.WHITE)
 
 	# Update stats panel
 	%PlaygroundTitle.text = "TEST FLIGHT — " + ship_data["name"]
@@ -1467,8 +1479,17 @@ func enter_playground() -> void:
 	%FireRateLabel.add_theme_color_override("font_color", playground_laser_color)
 	%SpeedLabel.text = "SPEED: %.2fx" % playground_speed_mult
 	%SpeedLabel.add_theme_color_override("font_color", playground_laser_color)
+	%SizeLabel.text = "SIZE: %.2fx" % ship_data.get("scale", 1.0)
+	%SizeLabel.add_theme_color_override("font_color", playground_laser_color)
+	%BulletLabel.text = "BULLET: " + playground_bullet_shape.to_upper()
+	%BulletLabel.add_theme_color_override("font_color", playground_laser_color)
 	%SpecialLabel.text = "SPECIAL: " + ship_data.get("special_name", "NONE")
 	%SpecialDescLabel.text = ship_data.get("special_desc", "")
+
+	# Tint stats panel border to this ship's accent
+	var panel_style: StyleBoxFlat = %PlaygroundStats.get_theme_stylebox("panel").duplicate()
+	panel_style.border_color = Color(playground_ship_accent.r, playground_ship_accent.g, playground_ship_accent.b, 0.9)
+	%PlaygroundStats.add_theme_stylebox_override("panel", panel_style)
 
 	# Show player at bottom center
 	if player:
@@ -1481,8 +1502,8 @@ func enter_playground() -> void:
 		if player.has_node("ShootTimer"):
 			player.get_node("ShootTimer").stop()
 
-		# Apply ship booster flame colors
-		_apply_ship_flame_colors(ship_data)
+		# Build the actual selected ship's visual design (playground-only)
+		_build_playground_ship_art(ship_data)
 
 	# Create shoot timer
 	if not playground_shoot_timer:
@@ -1528,15 +1549,65 @@ func exit_playground() -> void:
 		player.set_deferred("monitoring", false)
 		player.set_deferred("monitorable", false)
 
-func _apply_ship_flame_colors(ship_data: Dictionary) -> void:
-	var flame_base = ship_data.get("flame_base", Color(1, 0.45, 0))
-	var flame_core = ship_data.get("flame_core", Color(1, 0.9, 0.4))
+	_clear_playground_ship_art()
 
-	# Apply accent color to player body outline
-	var accent = ship_data.get("accent", Color.CYAN)
+func _build_playground_ship_art(ship_data: Dictionary) -> void:
+	if not player:
+		return
+
+	# Hide the real player art — the playground draws the selected ship instead
+	_playground_hidden_player_children.clear()
 	for child in player.get_children():
-		if child is Polygon2D and child.name == "Body":
-			pass # Keep original color
+		if child is Polygon2D or child is Line2D:
+			child.visible = false
+			_playground_hidden_player_children.append(child)
+
+	playground_ship_art = Node2D.new()
+	playground_ship_art.name = "PlaygroundShipArt"
+	playground_ship_art.scale = Vector2.ONE * ship_data.get("scale", 1.0)
+	player.add_child(playground_ship_art)
+
+	for poly in ship_data["polygons"]:
+		var p := Polygon2D.new()
+		p.polygon = poly["points"]
+		p.color = poly["color"]
+		p.z_index = int(poly["z"])
+		playground_ship_art.add_child(p)
+
+	for ln in ship_data["lines"]:
+		var l := Line2D.new()
+		l.points = ln["points"]
+		l.default_color = ln["color"]
+		l.width = float(ln["width"])
+		l.z_index = int(ln["z"])
+		playground_ship_art.add_child(l)
+
+	playground_ship_boosters.clear()
+	var flame_base: Color = ship_data.get("flame_base", Color(1, 0.45, 0))
+	var flame_core: Color = ship_data.get("flame_core", Color(1, 0.9, 0.4))
+	for b in ship_data["boosters"]:
+		var main := Line2D.new()
+		main.z_index = 5
+		playground_ship_art.add_child(main)
+		var core := Line2D.new()
+		core.z_index = 6
+		playground_ship_art.add_child(core)
+		playground_ship_boosters.append({
+			"main": main, "core": core,
+			"x": float(b["x"]), "y": float(b["y"]), "w": float(b["w"]),
+			"base": flame_base, "core_c": flame_core
+		})
+
+func _clear_playground_ship_art() -> void:
+	if playground_ship_art and is_instance_valid(playground_ship_art):
+		playground_ship_art.queue_free()
+	playground_ship_art = null
+	playground_ship_boosters.clear()
+
+	for child in _playground_hidden_player_children:
+		if is_instance_valid(child):
+			child.visible = true
+	_playground_hidden_player_children.clear()
 
 func _playground_fire() -> void:
 	if not playground_active or not player or not player.is_visible_in_tree():
@@ -1573,12 +1644,18 @@ func _spawn_playground_laser(pos: Vector2, dir: Vector2, angle_deg: float) -> vo
 	laser.global_position = pos
 	laser.rotation_degrees = angle_deg
 
-	# Override laser color
+	# Override laser look with this ship's bullet style
 	for child in laser.get_children():
 		if child is Line2D:
-			child.default_color = playground_laser_color
+			if child.name == "Glow":
+				child.default_color = playground_laser_glow
+				child.width = playground_bullet_glow_width
+			else:
+				child.default_color = playground_laser_color
+				child.width = playground_bullet_width
 		elif child is Polygon2D:
 			child.color = playground_laser_color
+			child.polygon = _playground_bullet_tip(playground_bullet_shape)
 
 	# Set velocity based on direction
 	laser.velocity = dir * laser.speed
@@ -1587,6 +1664,23 @@ func _spawn_playground_laser(pos: Vector2, dir: Vector2, angle_deg: float) -> vo
 	laser.set_meta("playground_pierce", playground_pierce)
 
 	add_child(laser)
+
+func _playground_bullet_tip(shape: String) -> PackedVector2Array:
+	match shape:
+		"dart":
+			return PackedVector2Array([Vector2(0, -20), Vector2(-1.5, -8), Vector2(1.5, -8)])
+		"diamond":
+			return PackedVector2Array([Vector2(0, -16), Vector2(-5, -9), Vector2(0, -2), Vector2(5, -9)])
+		"orb":
+			var pts := PackedVector2Array()
+			for i in range(10):
+				var ang = TAU * i / 10.0
+				pts.append(Vector2(cos(ang), sin(ang)) * 5.0 + Vector2(0, -8))
+			return pts
+		"beam":
+			return PackedVector2Array([Vector2(-2, -20), Vector2(2, -20), Vector2(2, 4), Vector2(-2, 4)])
+		_: # "bolt"
+			return PackedVector2Array([Vector2(0, -14), Vector2(-3, -10), Vector2(0, -6), Vector2(3, -10)])
 
 func _spawn_playground_target() -> void:
 	if not playground_active:
@@ -1639,16 +1733,37 @@ func _on_playground_target_hit(target: Node2D) -> void:
 	if not is_instance_valid(target):
 		return
 
-	# Spawn explosion
+	# Spawn explosion tinted to this ship's blast color
 	var explosion_scene = preload("res://explosion.tscn")
 	if explosion_scene:
 		var explosion = explosion_scene.instantiate()
 		explosion.global_position = target.global_position
+		explosion.modulate = playground_explosion_color
 		add_child(explosion)
+
+	_spawn_playground_shockwave(target.global_position)
 
 	SoundManager.play("enemy_destroy")
 
 	target.queue_free()
+
+func _spawn_playground_shockwave(pos: Vector2) -> void:
+	var ring = Line2D.new()
+	ring.width = 2.0
+	ring.closed = true
+	ring.default_color = playground_explosion_color
+	var ring_points = PackedVector2Array()
+	for i in range(16):
+		var angle = (i / 16.0) * TAU
+		ring_points.append(Vector2(cos(angle), sin(angle)) * 10.0)
+	ring.points = ring_points
+	ring.global_position = pos
+	add_child(ring)
+
+	var tween = create_tween()
+	tween.tween_property(ring, "scale", Vector2(2.5, 2.5), 0.35).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(ring, "default_color:a", 0.0, 0.35)
+	tween.tween_callback(ring.queue_free)
 
 func _process_playground(delta: float) -> void:
 	if not playground_active:
@@ -1665,6 +1780,27 @@ func _process_playground(delta: float) -> void:
 			# Remove if off screen
 			if t.position.y > 1350.0:
 				t.queue_free()
+
+	# Animate the selected ship's booster flames
+	for b in playground_ship_boosters:
+		var flick := randf_range(0.7, 1.0)
+		var x: float = b["x"]
+		var y: float = b["y"]
+		var w: float = b["w"]
+		b["main"].points = PackedVector2Array([
+			Vector2(x - w, y),
+			Vector2(x, y + randf_range(14.0, 22.0) * flick),
+			Vector2(x + w, y)
+		])
+		b["main"].width = w * 2.2
+		b["main"].default_color = b["base"]
+		b["core"].points = PackedVector2Array([
+			Vector2(x - w * 0.5, y),
+			Vector2(x, y + randf_range(10.0, 16.0) * flick),
+			Vector2(x + w * 0.5, y)
+		])
+		b["core"].width = w * 1.2
+		b["core"].default_color = b["core_c"]
 
 	# Special ability cooldown cycle
 	playground_special_timer -= delta
@@ -1698,6 +1834,16 @@ func _activate_playground_special() -> void:
 			_special_solar_flare()
 		"FROST LANCE":
 			_special_frost_lance()
+		"SWARM VOLLEY":
+			_special_swarm_volley()
+		"PLASMA NOVA":
+			_special_plasma_nova()
+		"CHAIN LIGHTNING":
+			_special_chain_lightning()
+		"SOUL HARVEST":
+			_special_soul_harvest()
+		"PRISM BEAM":
+			_special_prism_beam()
 
 func _deactivate_playground_special() -> void:
 	playground_special_active = false
@@ -1790,5 +1936,163 @@ func _special_frost_lance() -> void:
 				var explosion = explosion_scene.instantiate()
 				explosion.global_position = t.global_position
 				explosion.scale = Vector2(0.5, 0.5)
+				add_child(explosion)
+				t.queue_free()
+
+func _special_swarm_volley() -> void:
+	# Instant fan of stinger darts
+	if not player:
+		return
+	var spawn_pos = player.global_position + Vector2(0, -30)
+	for i in range(8):
+		var angle_deg = -35.0 + (70.0 / 7.0) * i
+		var rad = deg_to_rad(angle_deg)
+		_spawn_playground_laser(spawn_pos, Vector2(sin(rad), -cos(rad)), angle_deg)
+
+func _special_plasma_nova() -> void:
+	# Expanding thick shockwave ring, destroys nearby targets
+	if not player:
+		return
+	var ring = Line2D.new()
+	ring.width = 6.0
+	ring.closed = true
+	ring.default_color = Color(1.0, 0.25, 0.85, 0.85)
+	var ring_points = PackedVector2Array()
+	for i in range(28):
+		var angle = (i / 28.0) * TAU
+		ring_points.append(Vector2(cos(angle), sin(angle)) * 20.0)
+	ring.points = ring_points
+	ring.global_position = player.global_position
+	add_child(ring)
+
+	var tween = create_tween()
+	tween.tween_property(ring, "scale", Vector2(9.0, 9.0), 0.6).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(ring, "default_color:a", 0.0, 0.6)
+	tween.tween_callback(ring.queue_free)
+
+	for t in get_tree().get_nodes_in_group("playground_targets"):
+		if is_instance_valid(t) and player.global_position.distance_to(t.global_position) < 260.0:
+			var explosion_scene = preload("res://explosion.tscn")
+			var explosion = explosion_scene.instantiate()
+			explosion.global_position = t.global_position
+			explosion.modulate = Color(1.0, 0.25, 0.85, 1.0)
+			add_child(explosion)
+			t.queue_free()
+
+func _special_chain_lightning() -> void:
+	# Zig-zag bolts hopping between targets on screen
+	if not player:
+		return
+	var valid_targets: Array = []
+	for t in get_tree().get_nodes_in_group("playground_targets"):
+		if is_instance_valid(t):
+			valid_targets.append(t)
+	if valid_targets.is_empty():
+		return
+
+	var prev_pos = player.global_position + Vector2(0, -30)
+	var hit := 0
+	for t in valid_targets:
+		if hit >= 4:
+			break
+		var bolt = Line2D.new()
+		bolt.width = 3.0
+		bolt.default_color = Color(0.3, 0.8, 1.0, 0.9)
+		bolt.global_position = prev_pos
+		bolt.points = PackedVector2Array([Vector2.ZERO, t.global_position - prev_pos])
+		add_child(bolt)
+
+		var glow = Line2D.new()
+		glow.width = 9.0
+		glow.default_color = Color(0.3, 0.8, 1.0, 0.3)
+		glow.global_position = bolt.global_position
+		glow.points = bolt.points
+		add_child(glow)
+
+		var tween = create_tween()
+		tween.tween_property(bolt, "default_color:a", 0.0, 0.3)
+		tween.parallel().tween_property(glow, "default_color:a", 0.0, 0.3)
+		tween.tween_callback(bolt.queue_free)
+		tween.tween_callback(glow.queue_free)
+
+		var explosion_scene = preload("res://explosion.tscn")
+		var explosion = explosion_scene.instantiate()
+		explosion.global_position = t.global_position
+		explosion.modulate = Color(0.3, 0.8, 1.0, 1.0)
+		add_child(explosion)
+		t.queue_free()
+
+		prev_pos = t.global_position
+		hit += 1
+
+func _special_soul_harvest() -> void:
+	# Dark pulse that consumes nearby targets
+	if not player:
+		return
+	var ring = Line2D.new()
+	ring.width = 4.0
+	ring.closed = true
+	ring.default_color = Color(0.9, 0.1, 0.15, 0.85)
+	var ring_points = PackedVector2Array()
+	for i in range(24):
+		var angle = (i / 24.0) * TAU
+		ring_points.append(Vector2(cos(angle), sin(angle)) * 15.0)
+	ring.points = ring_points
+	ring.global_position = player.global_position
+	add_child(ring)
+
+	var tween = create_tween()
+	tween.tween_property(ring, "scale", Vector2(10.0, 10.0), 0.7).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(ring, "default_color:a", 0.0, 0.7)
+	tween.tween_callback(ring.queue_free)
+
+	for t in get_tree().get_nodes_in_group("playground_targets"):
+		if is_instance_valid(t) and player.global_position.distance_to(t.global_position) < 300.0:
+			var explosion_scene = preload("res://explosion.tscn")
+			var explosion = explosion_scene.instantiate()
+			explosion.global_position = t.global_position
+			explosion.modulate = Color(0.9, 0.1, 0.15, 1.0)
+			explosion.scale = Vector2(0.7, 0.7)
+			add_child(explosion)
+			t.queue_free()
+
+func _special_prism_beam() -> void:
+	# Wide multi-color piercing beam across the whole lane
+	if not player:
+		return
+	var colors = [
+		Color(1.0, 0.3, 0.3, 0.55), Color(1.0, 0.85, 0.3, 0.55), Color(0.3, 1.0, 0.4, 0.55),
+		Color(0.3, 0.7, 1.0, 0.55), Color(0.7, 0.3, 1.0, 0.55)
+	]
+	var base_pos = player.global_position + Vector2(0, -30)
+	var beams: Array = []
+	for i in range(colors.size()):
+		var offset = (i - 2) * 6.0
+		var beam = Line2D.new()
+		beam.width = 6.0
+		beam.default_color = colors[i]
+		beam.points = PackedVector2Array([Vector2(offset, 0), Vector2(offset, -1300)])
+		beam.global_position = base_pos
+		add_child(beam)
+		beams.append(beam)
+
+	var tween = create_tween()
+	tween.set_parallel(true)
+	for beam in beams:
+		tween.tween_property(beam, "default_color:a", 0.0, 0.5)
+	tween.chain().tween_callback(func():
+		for beam in beams:
+			beam.queue_free()
+	)
+
+	# Destroy all targets in the wide beam path
+	for t in get_tree().get_nodes_in_group("playground_targets"):
+		if is_instance_valid(t):
+			if abs(t.global_position.x - player.global_position.x) < 60.0:
+				var explosion_scene = preload("res://explosion.tscn")
+				var explosion = explosion_scene.instantiate()
+				explosion.global_position = t.global_position
+				explosion.modulate = Color(0.85, 0.7, 1.0, 1.0)
+				explosion.scale = Vector2(0.6, 0.6)
 				add_child(explosion)
 				t.queue_free()

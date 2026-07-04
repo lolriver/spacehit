@@ -9,6 +9,24 @@
 ; STYLE RESOURCES - Production Neon Cyberpunk Theme
 ; ═══════════════════════════════════════════════════════════════════════
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ShieldFrame"]
+bg_color = Color(0, 0, 0, 0)
+border_width_right = 2
+border_color = Color(0, 0.94, 1, 0.3)
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+shadow_color = Color(0, 0.94, 1, 0.15)
+shadow_size = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_BoostFrame"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 2
+border_color = Color(1, 0, 0.47, 0.3)
+corner_radius_top_left = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(1, 0, 0.47, 0.15)
+shadow_size = 6
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_CyanNeon"]
 content_margin_left = 18.0
 content_margin_top = 12.0
@@ -861,95 +879,117 @@ theme_override_font_sizes/font_size = 13
 text = "100%"
 vertical_alignment = 1
 
-[node name="ShieldUI" type="VBoxContainer" parent="UI/HUD"]
+[node name="ShieldUI" type="PanelContainer" parent="UI/HUD"]
 layout_mode = 1
 anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
-offset_left = 6.0
+offset_left = 4.0
 offset_top = -100.0
-offset_right = 16.0
+offset_right = 24.0
 offset_bottom = 100.0
 grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_ShieldFrame")
+
+[node name="Margin" type="MarginContainer" parent="UI/HUD/ShieldUI"]
+layout_mode = 2
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="UI/HUD/ShieldUI/Margin"]
+layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="ShieldBar" type="VBoxContainer" parent="UI/HUD/ShieldUI"]
+[node name="ShieldBar" type="VBoxContainer" parent="UI/HUD/ShieldUI/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 alignment = 1
 
-[node name="Cell5" type="Panel" parent="UI/HUD/ShieldUI/ShieldBar"]
-custom_minimum_size = Vector2(8, 20)
+[node name="Cell5" type="Panel" parent="UI/HUD/ShieldUI/Margin/VBox/ShieldBar"]
+custom_minimum_size = Vector2(10, 20)
 layout_mode = 2
 
-[node name="Cell4" type="Panel" parent="UI/HUD/ShieldUI/ShieldBar"]
-custom_minimum_size = Vector2(8, 20)
+[node name="Cell4" type="Panel" parent="UI/HUD/ShieldUI/Margin/VBox/ShieldBar"]
+custom_minimum_size = Vector2(10, 20)
 layout_mode = 2
 
-[node name="Cell3" type="Panel" parent="UI/HUD/ShieldUI/ShieldBar"]
-custom_minimum_size = Vector2(8, 20)
+[node name="Cell3" type="Panel" parent="UI/HUD/ShieldUI/Margin/VBox/ShieldBar"]
+custom_minimum_size = Vector2(10, 20)
 layout_mode = 2
 
-[node name="Cell2" type="Panel" parent="UI/HUD/ShieldUI/ShieldBar"]
-custom_minimum_size = Vector2(8, 20)
+[node name="Cell2" type="Panel" parent="UI/HUD/ShieldUI/Margin/VBox/ShieldBar"]
+custom_minimum_size = Vector2(10, 20)
 layout_mode = 2
 
-[node name="Cell1" type="Panel" parent="UI/HUD/ShieldUI/ShieldBar"]
-custom_minimum_size = Vector2(8, 20)
+[node name="Cell1" type="Panel" parent="UI/HUD/ShieldUI/Margin/VBox/ShieldBar"]
+custom_minimum_size = Vector2(10, 20)
 layout_mode = 2
 
-[node name="Icon" type="Label" parent="UI/HUD/ShieldUI"]
+[node name="Icon" type="Label" parent="UI/HUD/ShieldUI/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 14
 text = "🛡"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="BoostUI" type="VBoxContainer" parent="UI/HUD"]
+[node name="BoostUI" type="PanelContainer" parent="UI/HUD"]
 layout_mode = 1
 anchors_preset = 6
 anchor_left = 1.0
 anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
-offset_left = -16.0
+offset_left = -24.0
 offset_top = -100.0
-offset_right = -6.0
+offset_right = -4.0
 offset_bottom = 100.0
 grow_horizontal = 0
 grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_BoostFrame")
+
+[node name="Margin" type="MarginContainer" parent="UI/HUD/BoostUI"]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_right = 2
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="UI/HUD/BoostUI/Margin"]
+layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="BoostBar" type="VBoxContainer" parent="UI/HUD/BoostUI"]
+[node name="BoostBar" type="VBoxContainer" parent="UI/HUD/BoostUI/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 alignment = 1
 
-[node name="Cell4" type="Panel" parent="UI/HUD/BoostUI/BoostBar"]
-custom_minimum_size = Vector2(8, 24)
+[node name="Cell4" type="Panel" parent="UI/HUD/BoostUI/Margin/VBox/BoostBar"]
+custom_minimum_size = Vector2(10, 24)
 layout_mode = 2
 
-[node name="Cell3" type="Panel" parent="UI/HUD/BoostUI/BoostBar"]
-custom_minimum_size = Vector2(8, 24)
+[node name="Cell3" type="Panel" parent="UI/HUD/BoostUI/Margin/VBox/BoostBar"]
+custom_minimum_size = Vector2(10, 24)
 layout_mode = 2
 
-[node name="Cell2" type="Panel" parent="UI/HUD/BoostUI/BoostBar"]
-custom_minimum_size = Vector2(8, 24)
+[node name="Cell2" type="Panel" parent="UI/HUD/BoostUI/Margin/VBox/BoostBar"]
+custom_minimum_size = Vector2(10, 24)
 layout_mode = 2
 
-[node name="Cell1" type="Panel" parent="UI/HUD/BoostUI/BoostBar"]
-custom_minimum_size = Vector2(8, 24)
+[node name="Cell1" type="Panel" parent="UI/HUD/BoostUI/Margin/VBox/BoostBar"]
+custom_minimum_size = Vector2(10, 24)
 layout_mode = 2
 
-[node name="Icon" type="Label" parent="UI/HUD/BoostUI"]
+[node name="Icon" type="Label" parent="UI/HUD/BoostUI/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 14
 text = "⚡"
 horizontal_alignment = 1
 vertical_alignment = 1
