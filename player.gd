@@ -23,6 +23,7 @@ var is_invulnerable: bool = false
 var invun_timer: float = 0.0
 var flash_timer: float = 0.0
 var shield_recharge_timer: float = 0.0
+var bomb_active_timer: float = 0.0
 
 var is_boosting: bool = false
 var is_boost_button_pressed: bool = false # Managed by Main UI controls
@@ -108,6 +109,17 @@ func _process(delta: float) -> void:
 			if is_boosting:
 				actual_speed *= 1.8 # 80% faster movement slide when boosting!
 			position.x = lerp(position.x, target_x, actual_speed * delta)
+
+	# Bomb continuous clearing
+	if bomb_active_timer > 0.0:
+		bomb_active_timer -= delta
+		var bullets = get_tree().get_nodes_in_group("enemy_bullets")
+		for bullet in bullets:
+			bullet.queue_free()
+		var enemies = get_tree().get_nodes_in_group("enemies")
+		for enemy in enemies:
+			if enemy.has_method("take_damage") and enemy.get("enemy_type") != 5:
+				enemy.take_damage(9999)
 
 	# 2. Invulnerability Flash Handler
 	if is_invulnerable:
@@ -287,19 +299,15 @@ func use_bomb() -> void:
 		level = main_scene.current_level
 	var boss_damage = 15 + int(level * 1.5)
 		
-	# Damage all enemies on screen
+	# Set continuous clear timer
+	bomb_active_timer = 0.6
+	
+	# Damage all bosses on screen
 	var enemies = get_tree().get_nodes_in_group("enemies")
 	for enemy in enemies:
 		if enemy.has_method("take_damage"):
 			if enemy.get("enemy_type") == 5:
 				enemy.take_damage(boss_damage)
-			else:
-				enemy.take_damage(9999) # Instantly clear normal enemies
-			
-	# Clear all enemy bullets
-	var bullets = get_tree().get_nodes_in_group("enemy_bullets")
-	for bullet in bullets:
-		bullet.queue_free()
 
 func _on_shoot_timer_timeout() -> void:
 	shoot_laser()
