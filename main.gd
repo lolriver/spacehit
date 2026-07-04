@@ -1132,12 +1132,12 @@ func render_level_map() -> void:
 				s_curr.set_corner_radius_all(btn_size / 2.0 - 2)
 				if boss_count == 3:
 					s_curr.border_color = Color(1.0, 0.2, 0.2, 1.0)
-					s_curr.shadow_color = Color(1.0, 0.0, 0.0, 0.5)
-					s_curr.shadow_size = 14
-					s_curr.border_width_left = 3
-					s_curr.border_width_top = 3
-					s_curr.border_width_right = 3
-					s_curr.border_width_bottom = 3
+					s_curr.shadow_color = Color(1.0, 0.0, 0.0, 0.85)
+					s_curr.shadow_size = 26
+					s_curr.border_width_left = 4
+					s_curr.border_width_top = 4
+					s_curr.border_width_right = 4
+					s_curr.border_width_bottom = 4
 				btn.add_theme_stylebox_override("normal", s_curr)
 				btn.add_theme_stylebox_override("hover", s_curr)
 				btn.add_theme_stylebox_override("pressed", s_curr)
@@ -1148,12 +1148,12 @@ func render_level_map() -> void:
 				
 				if boss_count == 3:
 					s.border_color = Color(1.0, 0.2, 0.2, 1.0)
-					s.shadow_color = Color(1.0, 0.0, 0.0, 0.5)
-					s.shadow_size = 14
-					s.border_width_left = 3
-					s.border_width_top = 3
-					s.border_width_right = 3
-					s.border_width_bottom = 3
+					s.shadow_color = Color(1.0, 0.0, 0.0, 0.85)
+					s.shadow_size = 26
+					s.border_width_left = 4
+					s.border_width_top = 4
+					s.border_width_right = 4
+					s.border_width_bottom = 4
 				elif boss_count == 2:
 					s.border_color = Color(1.0, 0.45, 0.0, 1.0)
 					s.shadow_color = Color(1.0, 0.45, 0.0, 0.6)
