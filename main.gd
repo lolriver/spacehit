@@ -1119,7 +1119,7 @@ func render_level_map() -> void:
 
 		if is_unlocked:
 			if level_num == 50:
-				btn.text = "50 💀"
+				btn.text = "💀"
 			else:
 				btn.text = str(level_num)
 			btn.add_theme_color_override("font_color", Color.WHITE)
@@ -1195,6 +1195,18 @@ func render_level_map() -> void:
 			btn.disabled = true
 
 		map_content.add_child(btn)
+
+		if level_num == 50:
+			var num_label = Label.new()
+			num_label.text = "50"
+			num_label.position = btn.position + Vector2(btn_size / 2.0 - 25, -28)
+			num_label.add_theme_font_size_override("font_size", 16)
+			num_label.add_theme_color_override("font_color", Color.WHITE)
+			num_label.add_theme_color_override("font_outline_color", Color.BLACK)
+			num_label.add_theme_constant_override("outline_size", 4)
+			num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			num_label.custom_minimum_size = Vector2(50, 20)
+			map_content.add_child(num_label)
 
 		if is_highest:
 			map_player_ship = Polygon2D.new()
