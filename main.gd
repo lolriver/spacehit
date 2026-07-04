@@ -1091,7 +1091,10 @@ func render_level_map() -> void:
 
 	for i in range(num_levels):
 		var level_num = i + 1
-		var is_boss = does_level_have_boss(level_num)
+		var boss_count = get_boss_count(level_num)
+		var is_boss = boss_count > 0
+		
+		# Find this node's sector
 		var sector = sectors[0]
 		for sec in sectors:
 			if level_num - 1 >= sec.start_idx and level_num - 1 <= sec.end_idx:
@@ -1099,7 +1102,14 @@ func render_level_map() -> void:
 				break
 
 		var btn = Button.new()
-		var btn_size = 65.0 if is_boss else 50.0
+		var btn_size = 50.0
+		if boss_count == 3:
+			btn_size = 80.0
+		elif boss_count == 2:
+			btn_size = 68.0
+		elif boss_count == 1:
+			btn_size = 58.0
+			
 		btn.custom_minimum_size = Vector2(btn_size, btn_size)
 		btn.size = Vector2(btn_size, btn_size)
 		btn.position = points[i] - (Vector2(btn_size, btn_size) / 2.0)
@@ -1108,7 +1118,10 @@ func render_level_map() -> void:
 		var is_highest = (level_num == max_unlocked_level)
 
 		if is_unlocked:
-			btn.text = str(level_num)
+			if boss_count == 3:
+				btn.text = "💀"
+			else:
+				btn.text = str(level_num)
 			btn.add_theme_color_override("font_color", Color.WHITE)
 			btn.add_theme_font_size_override("font_size", 22 if is_boss else 18)
 			if is_highest:
@@ -1118,35 +1131,95 @@ func render_level_map() -> void:
 				btn.add_theme_stylebox_override("focus", style_current)
 			else:
 				var s = style_unlocked_base.duplicate()
-				s.border_color = sector.color
-				s.shadow_color = Color(sector.color.r, sector.color.g, sector.color.b, 0.4)
-				s.shadow_size = 12 if is_boss else 8
-				if is_boss:
+				s.set_corner_radius_all(btn_size / 2.0 - 2)
+				
+				if boss_count == 3:
+					s.border_color = Color(1.0, 0.1, 0.1, 1.0)
+					s.shadow_color = Color(1.0, 0.0, 0.0, 0.8)
+					s.shadow_size = 18
+					s.border_width_left = 5
+					s.border_width_top = 5
+					s.border_width_right = 5
+					s.border_width_bottom = 5
+				elif boss_count == 2:
+					s.border_color = Color(1.0, 0.45, 0.0, 1.0)
+					s.shadow_color = Color(1.0, 0.45, 0.0, 0.6)
+					s.shadow_size = 12
 					s.border_width_left = 4
 					s.border_width_top = 4
 					s.border_width_right = 4
 					s.border_width_bottom = 4
+				else:
+					s.border_color = sector.color
+					s.shadow_color = Color(sector.color.r, sector.color.g, sector.color.b, 0.4)
+					s.shadow_size = 10 if is_boss else 8
+					if is_boss:
+						s.border_width_left = 3
+						s.border_width_top = 3
+						s.border_width_right = 3
+						s.border_width_bottom = 3
 				btn.add_theme_stylebox_override("normal", s)
 				btn.add_theme_stylebox_override("hover", s)
 				btn.add_theme_stylebox_override("pressed", s)
 				btn.add_theme_stylebox_override("focus", s)
 
-			btn.pressed.connect(func(): select_level_on_map(level_num, btn.position + Vector2(btn_size/2.0, -10.0)))
+			# Highlight & select level details on press, instead of starting instantly
+			var target_ship_pos = btn.position + Vector2(btn_size/2.0, -10.0)
+			btn.pressed.connect(func(): select_level_on_map(level_num, target_ship_pos))
 		else:
 			btn.text = "🔒"
 			btn.add_theme_color_override("font_disabled_color", Color(0.2, 0.25, 0.3, 0.4))
 			var s = style_locked.duplicate()
-			s.border_color = Color(sector.color.r * 0.25, sector.color.g * 0.25, sector.color.b * 0.25, 0.25)
-			if is_boss:
+			s.set_corner_radius_all(btn_size / 2.0 - 2)
+			
+			if boss_count == 3:
+				s.border_color = Color(0.4, 0.05, 0.05, 0.5)
+				s.border_width_left = 4
+				s.border_width_top = 4
+				s.border_width_right = 4
+				s.border_width_bottom = 4
+			elif boss_count == 2:
+				s.border_color = Color(0.35, 0.18, 0.0, 0.4)
 				s.border_width_left = 3
 				s.border_width_top = 3
 				s.border_width_right = 3
 				s.border_width_bottom = 3
+			else:
+				s.border_color = Color(sector.color.r * 0.25, sector.color.g * 0.25, sector.color.b * 0.25, 0.25)
+				if is_boss:
+					s.border_width_left = 3
+					s.border_width_top = 3
+					s.border_width_right = 3
+					s.border_width_bottom = 3
 			btn.add_theme_stylebox_override("disabled", s)
 			btn.disabled = true
 
 		map_content.add_child(btn)
 		
+		# Threat labels next to buttons
+		if boss_count == 3:
+			var label = Label.new()
+			label.text = "⚠️ DEADLY ⚠️"
+			label.position = btn.position + Vector2(btn_size + 12, (btn_size / 2.0) - 10)
+			label.add_theme_font_size_override("font_size", 12)
+			label.add_theme_color_override("font_color", Color(1.0, 0.1, 0.1))
+			label.add_theme_color_override("font_outline_color", Color.BLACK)
+			label.add_theme_constant_override("outline_size", 4)
+			map_content.add_child(label)
+			
+			var tw_lbl = create_tween().set_loops()
+			tw_lbl.tween_property(label, "modulate", Color(1.5, 1.5, 1.5, 1.0), 0.5)
+			tw_lbl.tween_property(label, "modulate", Color(1.0, 1.0, 1.0, 0.6), 0.5)
+		elif boss_count == 2:
+			var label = Label.new()
+			label.text = "2x BOSS"
+			label.position = btn.position + Vector2(btn_size + 12, (btn_size / 2.0) - 10)
+			label.add_theme_font_size_override("font_size", 11)
+			label.add_theme_color_override("font_color", Color(1.0, 0.5, 0.0))
+			label.add_theme_color_override("font_outline_color", Color.BLACK)
+			label.add_theme_constant_override("outline_size", 3)
+			map_content.add_child(label)
+
 		if is_highest:
 			map_player_ship = Polygon2D.new()
 			map_player_ship.color = Color(0, 1.0, 0.8)
@@ -1329,3 +1402,12 @@ func does_level_have_boss(lvl: int) -> bool:
 	if lvl >= 35:
 		return true
 	return false
+
+func get_boss_count(lvl: int) -> int:
+	if not does_level_have_boss(lvl):
+		return 0
+	if lvl >= 50:
+		return 3
+	if (lvl >= 46 and lvl <= 49) or (lvl >= 40 and lvl <= 45 and lvl % 2 == 0):
+		return 2
+	return 1
