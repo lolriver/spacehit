@@ -1984,15 +1984,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-
-[node name="Overlay" type="ColorRect" parent="UI/PlaygroundOverlay"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0.01, 0.01, 0.03, 0.85)
+mouse_filter = 2
 
 [node name="PlaygroundTitle" type="Label" parent="UI/PlaygroundOverlay"]
 unique_name_in_owner = true
@@ -2004,6 +1996,7 @@ offset_top = 12.0
 offset_right = -20.0
 offset_bottom = 52.0
 grow_horizontal = 2
+mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.85, 0, 1)
 theme_override_colors/font_outline_color = Color(0.5, 0.3, 0, 0.6)
 theme_override_constants/outline_size = 6
@@ -2023,6 +2016,7 @@ offset_top = -195.0
 offset_right = -12.0
 offset_bottom = -12.0
 grow_vertical = 0
+mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_PurpleNeon")
 
 [node name="Margin" type="MarginContainer" parent="UI/PlaygroundOverlay/PlaygroundStats"]
