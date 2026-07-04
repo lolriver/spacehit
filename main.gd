@@ -1123,24 +1123,37 @@ func render_level_map() -> void:
 			else:
 				btn.text = str(level_num)
 			btn.add_theme_color_override("font_color", Color.WHITE)
-			btn.add_theme_font_size_override("font_size", 22 if is_boss else 18)
+			if level_num == 50:
+				btn.add_theme_font_size_override("font_size", 36)
+			else:
+				btn.add_theme_font_size_override("font_size", 22 if is_boss else 18)
 			if is_highest:
-				btn.add_theme_stylebox_override("normal", style_current)
-				btn.add_theme_stylebox_override("hover", style_current)
-				btn.add_theme_stylebox_override("pressed", style_current)
-				btn.add_theme_stylebox_override("focus", style_current)
+				var s_curr = style_current.duplicate()
+				s_curr.set_corner_radius_all(btn_size / 2.0 - 2)
+				if boss_count == 3:
+					s_curr.border_color = Color(1.0, 0.2, 0.2, 1.0)
+					s_curr.shadow_color = Color(1.0, 0.0, 0.0, 0.5)
+					s_curr.shadow_size = 14
+					s_curr.border_width_left = 3
+					s_curr.border_width_top = 3
+					s_curr.border_width_right = 3
+					s_curr.border_width_bottom = 3
+				btn.add_theme_stylebox_override("normal", s_curr)
+				btn.add_theme_stylebox_override("hover", s_curr)
+				btn.add_theme_stylebox_override("pressed", s_curr)
+				btn.add_theme_stylebox_override("focus", s_curr)
 			else:
 				var s = style_unlocked_base.duplicate()
 				s.set_corner_radius_all(btn_size / 2.0 - 2)
 				
 				if boss_count == 3:
-					s.border_color = Color(1.0, 0.1, 0.1, 1.0)
-					s.shadow_color = Color(1.0, 0.0, 0.0, 0.8)
-					s.shadow_size = 18
-					s.border_width_left = 5
-					s.border_width_top = 5
-					s.border_width_right = 5
-					s.border_width_bottom = 5
+					s.border_color = Color(1.0, 0.2, 0.2, 1.0)
+					s.shadow_color = Color(1.0, 0.0, 0.0, 0.5)
+					s.shadow_size = 14
+					s.border_width_left = 3
+					s.border_width_top = 3
+					s.border_width_right = 3
+					s.border_width_bottom = 3
 				elif boss_count == 2:
 					s.border_color = Color(1.0, 0.45, 0.0, 1.0)
 					s.shadow_color = Color(1.0, 0.45, 0.0, 0.6)
@@ -1199,11 +1212,11 @@ func render_level_map() -> void:
 		if level_num == 50:
 			var num_label = Label.new()
 			num_label.text = "50"
-			num_label.position = btn.position + Vector2(btn_size / 2.0 - 25, -28)
-			num_label.add_theme_font_size_override("font_size", 16)
-			num_label.add_theme_color_override("font_color", Color.WHITE)
+			num_label.position = btn.position + Vector2(btn_size / 2.0 - 25, -34)
+			num_label.add_theme_font_size_override("font_size", 22)
+			num_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
 			num_label.add_theme_color_override("font_outline_color", Color.BLACK)
-			num_label.add_theme_constant_override("outline_size", 4)
+			num_label.add_theme_constant_override("outline_size", 8)
 			num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			num_label.custom_minimum_size = Vector2(50, 20)
 			map_content.add_child(num_label)
