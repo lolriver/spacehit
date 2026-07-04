@@ -1118,7 +1118,10 @@ func render_level_map() -> void:
 		var is_highest = (level_num == max_unlocked_level)
 
 		if is_unlocked:
-			btn.text = str(level_num)
+			if level_num == 50:
+				btn.text = "50 💀"
+			else:
+				btn.text = str(level_num)
 			btn.add_theme_color_override("font_color", Color.WHITE)
 			btn.add_theme_font_size_override("font_size", 22 if is_boss else 18)
 			if is_highest:
