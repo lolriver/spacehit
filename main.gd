@@ -66,6 +66,14 @@ var boss_health: int = 0
 var boss_max_health: int = 0
 var level_50_phase: int = 0
 
+# Map Briefing & Tactical UI Panel Variables
+var selected_map_level: int = 1
+var briefing_panel: PanelContainer = null
+var briefing_title: Label = null
+var briefing_desc: Label = null
+var briefing_goal: Label = null
+var map_player_ship: Polygon2D = null
+
 var viewport_width: float = 720.0
 var bomb_button: Button = null
 
@@ -937,6 +945,25 @@ func render_level_map() -> void:
 	if not map_content:
 		return
 
+	if %SectorsClearedLabel:
+		%SectorsClearedLabel.visible = false
+	if %MapMenuBackBtn:
+		%MapMenuBackBtn.visible = false
+
+	var scroll_container = map_content.get_parent()
+	if scroll_container is ScrollContainer:
+		scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll_container.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+		
+	var level_map_screen = scroll_container.get_parent().get_parent()
+	if level_map_screen:
+		var planet = level_map_screen.get_node_or_null("Planet")
+		if planet:
+			planet.visible = false
+		var planet_ring = level_map_screen.get_node_or_null("PlanetRing")
+		if planet_ring:
+			planet_ring.visible = false
+
 	for child in map_content.get_children():
 		child.queue_free()
 
@@ -947,50 +974,112 @@ func render_level_map() -> void:
 	var end_y = 100.0
 	var start_y = end_y + (num_levels - 1) * spacing_y
 
-	map_content.custom_minimum_size = Vector2(720, start_y + 150)
+	map_content.custom_minimum_size = Vector2(720, start_y + 450)
+	
+	var grid_lines = Node2D.new()
+	grid_lines.z_index = -2
+	map_content.add_child(grid_lines)
+	
+	for gx in range(0, 721, 90):
+		var line = Line2D.new()
+		line.points = PackedVector2Array([Vector2(gx, 0), Vector2(gx, start_y + 450)])
+		line.width = 1.0
+		line.default_color = Color(0.0, 0.94, 1.0, 0.03)
+		grid_lines.add_child(line)
+		
+	for gy in range(0, int(start_y + 450), 90):
+		var line = Line2D.new()
+		line.points = PackedVector2Array([Vector2(0, gy), Vector2(720, gy)])
+		line.width = 1.0
+		line.default_color = Color(0.0, 0.94, 1.0, 0.03)
+		grid_lines.add_child(line)
+
+	var dust = CPUParticles2D.new()
+	dust.amount = 80
+	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	dust.emission_rect_extents = Vector2(360, (start_y + 450) / 2.0)
+	dust.position = Vector2(360, (start_y + 450) / 2.0)
+	dust.direction = Vector2(0, 1)
+	dust.spread = 180.0
+	dust.gravity = Vector2(0, -10)
+	dust.initial_velocity_min = 5.0
+	dust.initial_velocity_max = 15.0
+	dust.scale_amount_min = 1.0
+	dust.scale_amount_max = 3.0
+	dust.color = Color(0.4, 0.8, 1.0, 0.15)
+	map_content.add_child(dust)
 
 	for i in range(num_levels):
-		var x = 330.0 + sin(i * 1.4) * 170.0
+		var x = 360.0 + sin(i * 1.4) * 160.0
 		var y = start_y - i * spacing_y
 		points.append(Vector2(x, y))
 
-	# Path line
-	var path_line = Line2D.new()
-	path_line.points = points
-	path_line.width = 4.0
-	path_line.default_color = Color(0.0, 0.94, 1.0, 0.3)
-	map_content.add_child(path_line)
+	var sectors = [
+		{"name": "SECTOR I: VANGUARD BORDER", "color": Color(0.0, 0.94, 1.0, 1.0), "start_idx": 0, "end_idx": 9},
+		{"name": "SECTOR II: GOLIATH OUTPOST", "color": Color(0.0, 1.0, 0.5, 1.0), "start_idx": 10, "end_idx": 19},
+		{"name": "SECTOR III: CARRIER NEBULA", "color": Color(0.8, 0.1, 1.0, 1.0), "start_idx": 20, "end_idx": 29},
+		{"name": "SECTOR IV: HYPERION REACH", "color": Color(1.0, 0.6, 0.0, 1.0), "start_idx": 30, "end_idx": 39},
+		{"name": "SECTOR V: THE OMEGA SINGULARITY", "color": Color(1.0, 0.15, 0.3, 1.0), "start_idx": 40, "end_idx": 49}
+	]
 
-	# Glow line
-	var path_glow = Line2D.new()
-	path_glow.points = points
-	path_glow.width = 14.0
-	path_glow.default_color = Color(0.0, 0.94, 1.0, 0.08)
-	map_content.add_child(path_glow)
+	for sec in sectors:
+		var sec_points = PackedVector2Array()
+		for idx in range(sec.start_idx, min(sec.end_idx + 2, num_levels)):
+			sec_points.append(points[idx])
+		
+		if sec_points.size() > 1:
+			var sec_path = Line2D.new()
+			sec_path.points = sec_points
+			sec_path.width = 4.0
+			sec_path.default_color = Color(sec.color.r, sec.color.g, sec.color.b, 0.4)
+			map_content.add_child(sec_path)
+			
+			var sec_glow = Line2D.new()
+			sec_glow.points = sec_points
+			sec_glow.width = 14.0
+			sec_glow.default_color = Color(sec.color.r, sec.color.g, sec.color.b, 0.1)
+			map_content.add_child(sec_glow)
 
-	# Styleboxes
-	var style_unlocked = StyleBoxFlat.new()
-	style_unlocked.bg_color = Color(0.01, 0.15, 0.2, 1.0)
-	style_unlocked.border_width_left = 2
-	style_unlocked.border_width_top = 2
-	style_unlocked.border_width_right = 2
-	style_unlocked.border_width_bottom = 2
-	style_unlocked.border_color = Color(0.0, 0.94, 1.0, 1.0)
-	style_unlocked.shadow_color = Color(0.0, 0.94, 1.0, 0.5)
-	style_unlocked.shadow_size = 8
-	style_unlocked.set_corner_radius_all(22)
+	for s_idx in range(sectors.size()):
+		var sec = sectors[s_idx]
+		var start_pos = points[sec.start_idx]
+		
+		var title_label = Label.new()
+		title_label.text = sec.name
+		title_label.position = Vector2(40.0, start_pos.y + 45.0)
+		title_label.add_theme_font_size_override("font_size", 16)
+		title_label.add_theme_color_override("font_color", sec.color)
+		title_label.add_theme_color_override("font_outline_color", Color(0,0,0,0.85))
+		title_label.add_theme_constant_override("outline_size", 4)
+		map_content.add_child(title_label)
+
+		if s_idx < sectors.size() - 1:
+			var boundary_y = start_pos.y - (spacing_y / 2.0)
+			var boundary_line = Line2D.new()
+			boundary_line.points = PackedVector2Array([Vector2(20, boundary_y), Vector2(700, boundary_y)])
+			boundary_line.width = 2.0
+			boundary_line.default_color = Color(sec.color.r, sec.color.g, sec.color.b, 0.15)
+			map_content.add_child(boundary_line)
+
+	var style_unlocked_base = StyleBoxFlat.new()
+	style_unlocked_base.bg_color = Color(0.01, 0.08, 0.12, 1.0)
+	style_unlocked_base.border_width_left = 2
+	style_unlocked_base.border_width_top = 2
+	style_unlocked_base.border_width_right = 2
+	style_unlocked_base.border_width_bottom = 2
+	style_unlocked_base.set_corner_radius_all(22)
 
 	var style_locked = StyleBoxFlat.new()
-	style_locked.bg_color = Color(0.03, 0.03, 0.05, 0.6)
+	style_locked.bg_color = Color(0.02, 0.02, 0.03, 0.6)
 	style_locked.border_width_left = 2
 	style_locked.border_width_top = 2
 	style_locked.border_width_right = 2
 	style_locked.border_width_bottom = 2
-	style_locked.border_color = Color(0.15, 0.18, 0.22, 0.4)
+	style_locked.border_color = Color(0.12, 0.15, 0.18, 0.35)
 	style_locked.set_corner_radius_all(22)
 
 	var style_current = StyleBoxFlat.new()
-	style_current.bg_color = Color(0.2, 0.02, 0.08, 1.0)
+	style_current.bg_color = Color(0.25, 0.02, 0.08, 1.0)
 	style_current.border_width_left = 3
 	style_current.border_width_top = 3
 	style_current.border_width_right = 3
@@ -1002,10 +1091,18 @@ func render_level_map() -> void:
 
 	for i in range(num_levels):
 		var level_num = i + 1
+		var is_boss = does_level_have_boss(level_num)
+		var sector = sectors[0]
+		for sec in sectors:
+			if level_num - 1 >= sec.start_idx and level_num - 1 <= sec.end_idx:
+				sector = sec
+				break
+
 		var btn = Button.new()
-		btn.custom_minimum_size = Vector2(50, 50)
-		btn.size = Vector2(50, 50)
-		btn.position = points[i] - Vector2(25, 25)
+		var btn_size = 65.0 if is_boss else 50.0
+		btn.custom_minimum_size = Vector2(btn_size, btn_size)
+		btn.size = Vector2(btn_size, btn_size)
+		btn.position = points[i] - (Vector2(btn_size, btn_size) / 2.0)
 
 		var is_unlocked = (level_num <= max_unlocked_level)
 		var is_highest = (level_num == max_unlocked_level)
@@ -1013,43 +1110,190 @@ func render_level_map() -> void:
 		if is_unlocked:
 			btn.text = str(level_num)
 			btn.add_theme_color_override("font_color", Color.WHITE)
-			btn.add_theme_font_size_override("font_size", 18)
+			btn.add_theme_font_size_override("font_size", 22 if is_boss else 18)
 			if is_highest:
 				btn.add_theme_stylebox_override("normal", style_current)
 				btn.add_theme_stylebox_override("hover", style_current)
 				btn.add_theme_stylebox_override("pressed", style_current)
 				btn.add_theme_stylebox_override("focus", style_current)
 			else:
-				btn.add_theme_stylebox_override("normal", style_unlocked)
-				btn.add_theme_stylebox_override("hover", style_unlocked)
-				btn.add_theme_stylebox_override("pressed", style_unlocked)
-				btn.add_theme_stylebox_override("focus", style_unlocked)
+				var s = style_unlocked_base.duplicate()
+				s.border_color = sector.color
+				s.shadow_color = Color(sector.color.r, sector.color.g, sector.color.b, 0.4)
+				s.shadow_size = 12 if is_boss else 8
+				if is_boss:
+					s.border_width_left = 4
+					s.border_width_top = 4
+					s.border_width_right = 4
+					s.border_width_bottom = 4
+				btn.add_theme_stylebox_override("normal", s)
+				btn.add_theme_stylebox_override("hover", s)
+				btn.add_theme_stylebox_override("pressed", s)
+				btn.add_theme_stylebox_override("focus", s)
 
-			btn.pressed.connect(func(): start_game_at_level(level_num))
+			btn.pressed.connect(func(): select_level_on_map(level_num, btn.position + Vector2(btn_size/2.0, -10.0)))
 		else:
 			btn.text = "🔒"
-			btn.add_theme_color_override("font_disabled_color", Color(0.3, 0.35, 0.4, 0.5))
-			btn.add_theme_stylebox_override("disabled", style_locked)
+			btn.add_theme_color_override("font_disabled_color", Color(0.2, 0.25, 0.3, 0.4))
+			var s = style_locked.duplicate()
+			s.border_color = Color(sector.color.r * 0.25, sector.color.g * 0.25, sector.color.b * 0.25, 0.25)
+			if is_boss:
+				s.border_width_left = 3
+				s.border_width_top = 3
+				s.border_width_right = 3
+				s.border_width_bottom = 3
+			btn.add_theme_stylebox_override("disabled", s)
 			btn.disabled = true
 
 		map_content.add_child(btn)
+		
+		if is_highest:
+			map_player_ship = Polygon2D.new()
+			map_player_ship.color = Color(0, 1.0, 0.8)
+			map_player_ship.polygon = PackedVector2Array([
+				Vector2(0, -15), Vector2(-12, 10), Vector2(-6, 6),
+				Vector2(6, 6), Vector2(12, 10)
+			])
+			map_player_ship.position = btn.position + Vector2(btn_size/2.0, -10.0)
+			
+			var tw = create_tween().set_loops()
+			tw.tween_property(map_player_ship, "position", map_player_ship.position + Vector2(0, -8), 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			tw.tween_property(map_player_ship, "position", map_player_ship.position, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			
+			map_content.add_child(map_player_ship)
 
-		# Star rating for completed boss levels
-		if is_unlocked and not is_highest and level_num % 5 == 0:
-			var stars = Label.new()
-			stars.text = "★★★"
-			stars.position = points[i] + Vector2(-20, -30)
-			stars.add_theme_font_size_override("font_size", 14)
-			stars.add_theme_color_override("font_color", Color(1, 0.8, 0, 1))
-			stars.add_theme_color_override("font_outline_color", Color(0.8, 0.6, 0, 0.8))
-			stars.add_theme_constant_override("outline_size", 3)
-			stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			stars.custom_minimum_size = Vector2(50, 20)
-			map_content.add_child(stars)
+	if level_map_screen and (not briefing_panel or not is_instance_valid(briefing_panel)):
+		briefing_panel = PanelContainer.new()
+		var sb = StyleBoxFlat.new()
+		sb.bg_color = Color(0.01, 0.04, 0.08, 0.94)
+		sb.border_width_top = 2
+		sb.border_color = Color(0.0, 0.94, 1.0, 0.5)
+		sb.shadow_color = Color(0.0, 0.94, 1.0, 0.15)
+		sb.shadow_size = 12
+		sb.corner_radius_top_left = 16
+		sb.corner_radius_top_right = 16
+		briefing_panel.add_theme_stylebox_override("panel", sb)
+		
+		briefing_panel.layout_mode = 1
+		briefing_panel.anchors_preset = 12
+		briefing_panel.anchor_top = 0.72
+		briefing_panel.anchor_bottom = 1.0
+		
+		var margin = MarginContainer.new()
+		margin.add_theme_constant_override("margin_left", 20)
+		margin.add_theme_constant_override("margin_right", 20)
+		margin.add_theme_constant_override("margin_top", 16)
+		margin.add_theme_constant_override("margin_bottom", 16)
+		briefing_panel.add_child(margin)
+		
+		var hbox = HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 16)
+		margin.add_child(hbox)
+		
+		var details_vbox = VBoxContainer.new()
+		details_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		details_vbox.add_theme_constant_override("separation", 2)
+		hbox.add_child(details_vbox)
+		
+		briefing_title = Label.new()
+		briefing_title.text = "STAGE -"
+		briefing_title.add_theme_font_size_override("font_size", 20)
+		briefing_title.add_theme_color_override("font_color", Color(0, 0.94, 1.0))
+		briefing_title.add_theme_constant_override("outline_size", 3)
+		details_vbox.add_child(briefing_title)
+		
+		briefing_goal = Label.new()
+		briefing_goal.text = "GOAL: -"
+		briefing_goal.add_theme_font_size_override("font_size", 13)
+		briefing_goal.add_theme_color_override("font_color", Color(1.0, 0.8, 0.0))
+		details_vbox.add_child(briefing_goal)
+		
+		briefing_desc = Label.new()
+		briefing_desc.text = "Select a sector to load mission data..."
+		briefing_desc.add_theme_font_size_override("font_size", 12)
+		briefing_desc.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9, 0.85))
+		briefing_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+		briefing_desc.custom_minimum_size = Vector2(0, 48)
+		details_vbox.add_child(briefing_desc)
+		
+		var controls_vbox = VBoxContainer.new()
+		controls_vbox.custom_minimum_size = Vector2(170, 0)
+		controls_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+		controls_vbox.add_theme_constant_override("separation", 8)
+		hbox.add_child(controls_vbox)
+		
+		var launch_btn = Button.new()
+		launch_btn.text = "LAUNCH"
+		launch_btn.custom_minimum_size = Vector2(0, 46)
+		var sb_launch = StyleBoxFlat.new()
+		sb_launch.bg_color = Color(0.0, 0.25, 0.2, 0.9)
+		sb_launch.border_width_left = 2
+		sb_launch.border_width_top = 2
+		sb_launch.border_width_right = 2
+		sb_launch.border_width_bottom = 2
+		sb_launch.border_color = Color(0.0, 0.94, 1.0, 1.0)
+		sb_launch.set_corner_radius_all(8)
+		launch_btn.add_theme_stylebox_override("normal", sb_launch)
+		launch_btn.pressed.connect(func(): start_game_at_level(selected_map_level))
+		controls_vbox.add_child(launch_btn)
+		
+		var back_btn = Button.new()
+		back_btn.text = "MAIN MENU"
+		back_btn.custom_minimum_size = Vector2(0, 32)
+		var sb_back = StyleBoxFlat.new()
+		sb_back.bg_color = Color(0.02, 0.02, 0.04, 0.8)
+		sb_back.border_width_left = 1
+		sb_back.border_width_top = 1
+		sb_back.border_width_right = 1
+		sb_back.border_width_bottom = 1
+		sb_back.border_color = Color(0.3, 0.35, 0.4, 0.4)
+		back_btn.add_theme_stylebox_override("normal", sb_back)
+		back_btn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
+		controls_vbox.add_child(back_btn)
+		
+		level_map_screen.add_child(briefing_panel)
 
-	var scroll_container = map_content.get_parent()
+	select_level_on_map(max_unlocked_level, points[clampi(max_unlocked_level - 1, 0, num_levels - 1)] - Vector2(0, 10))
+
 	if scroll_container is ScrollContainer:
-		scroll_container.set_deferred("scroll_vertical", int(points[clampi(max_unlocked_level - 1, 0, num_levels - 1)].y - 300))
+		scroll_container.set_deferred("scroll_vertical", int(points[clampi(max_unlocked_level - 1, 0, num_levels - 1)].y - 200))
+
+func select_level_on_map(level_num: int, target_pos: Vector2) -> void:
+	update_map_briefing(level_num)
+	if map_player_ship:
+		var tw = create_tween()
+		tw.tween_property(map_player_ship, "position", target_pos, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+func update_map_briefing(level_num: int) -> void:
+	selected_map_level = level_num
+	var is_boss = does_level_have_boss(level_num)
+	var sector_color = Color(0.0, 0.94, 1.0)
+	if level_num > 40: sector_color = Color(1.0, 0.15, 0.3)
+	elif level_num > 30: sector_color = Color(1.0, 0.6, 0.0)
+	elif level_num > 20: sector_color = Color(0.8, 0.1, 1.0)
+	elif level_num > 10: sector_color = Color(0.0, 1.0, 0.5)
+		
+	if briefing_title:
+		briefing_title.text = "STAGE " + str(level_num) + (" [BOSS]" if is_boss else " [HAZARD]")
+		briefing_title.add_theme_color_override("font_color", Color(1.0, 0.0, 0.47) if is_boss else sector_color)
+	
+	if briefing_goal:
+		if is_boss: briefing_goal.text = "GOAL: ELIMINATE BOSS"
+		else: briefing_goal.text = "GOAL: DESTROY %d METEORS" % (15 + level_num * 5)
+		
+	if briefing_desc:
+		var desc = "Standard hazard mission."
+		if is_boss:
+			if level_num >= 40: desc = "FINAL BOSS: THE OMEGA CORE."
+			elif level_num >= 35: desc = "Boss Fight: Carrier Leviathan fleet support."
+			else: desc = "Boss Fight: Heavy Capital Ship detected."
+		else:
+			match level_num:
+				1: desc = "Clear the outer sector."
+				2: desc = "Avoid ultra-fast meteors."
+				3: desc = "Watch for charging Shooting Stars."
+				4: desc = "Fighter ships in zig-zag patterns."
+		briefing_desc.text = desc
 
 func start_game_at_level(level_num: int) -> void:
 	current_level = level_num
