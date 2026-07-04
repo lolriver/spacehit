@@ -1,8 +1,9 @@
-[gd_scene load_steps=14 format=3 uid="uid://b8s7x6y5z4w3v"]
+[gd_scene load_steps=15 format=3 uid="uid://b8s7x6y5z4w3v"]
 
 [ext_resource type="PackedScene" uid="uid://d1g2y3x4v5u6p" path="res://player.tscn" id="1_player_scene"]
 [ext_resource type="Script" path="res://main.gd" id="2_main_gd"]
 [ext_resource type="PackedScene" path="res://starfield.tscn" id="3_starfield"]
+[ext_resource type="Script" path="res://ship_hangar.gd" id="4_ship_hangar_gd"]
 
 ; ═══════════════════════════════════════════════════════════════════════
 ; STYLE RESOURCES - Production Neon Cyberpunk Theme
@@ -786,191 +787,6 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
 text = "❚❚"
 
-[node name="ObjectivesPanel" type="PanelContainer" parent="UI/HUD"]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 505.0
-offset_top = 210.0
-offset_right = 705.0
-offset_bottom = 410.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_CyanNeon")
-
-[node name="VBox" type="VBoxContainer" parent="UI/HUD/ObjectivesPanel"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Header" type="HBoxContainer" parent="UI/HUD/ObjectivesPanel/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Icon" type="Label" parent="UI/HUD/ObjectivesPanel/VBox/Header"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 14
-text = "◈"
-vertical_alignment = 1
-
-[node name="Title" type="Label" parent="UI/HUD/ObjectivesPanel/VBox/Header"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.8, 1, 0.9)
-theme_override_font_sizes/font_size = 13
-text = "OBJECTIVES"
-vertical_alignment = 1
-
-[node name="Obj1Row" type="HBoxContainer" parent="UI/HUD/ObjectivesPanel/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Obj1Icon" type="Label" parent="UI/HUD/ObjectivesPanel/VBox/Obj1Row"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 12
-text = "⚡"
-
-[node name="Obj1Label" type="Label" parent="UI/HUD/ObjectivesPanel/VBox/Obj1Row"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 13
-text = "DESTROY 15 ENEMIES"
-
-[node name="Obj1Count" type="Label" parent="UI/HUD/ObjectivesPanel/VBox/Obj1Row"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 13
-text = "0/15"
-
-[node name="Obj2Row" type="HBoxContainer" parent="UI/HUD/ObjectivesPanel/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Obj2Icon" type="Label" parent="UI/HUD/ObjectivesPanel/VBox/Obj2Row"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 12
-text = "⚡"
-
-[node name="Obj2Label" type="Label" parent="UI/HUD/ObjectivesPanel/VBox/Obj2Row"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 13
-text = "COLLECT 2 POWERUPS"
-
-[node name="Obj2Count" type="Label" parent="UI/HUD/ObjectivesPanel/VBox/Obj2Row"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 13
-text = "0/2"
-
-[node name="Obj3Row" type="HBoxContainer" parent="UI/HUD/ObjectivesPanel/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Obj3Icon" type="Label" parent="UI/HUD/ObjectivesPanel/VBox/Obj3Row"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 12
-text = "⚡"
-
-[node name="Obj3Label" type="Label" parent="UI/HUD/ObjectivesPanel/VBox/Obj3Row"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 13
-text = "SURVIVE 60 SECONDS"
-
-[node name="Obj3Count" type="Label" parent="UI/HUD/ObjectivesPanel/VBox/Obj3Row"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 13
-text = "0/60"
-
-[node name="PowerupsPanel" type="PanelContainer" parent="UI/HUD"]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 505.0
-offset_top = 430.0
-offset_right = 705.0
-offset_bottom = 540.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_PurpleNeon")
-
-[node name="VBox" type="VBoxContainer" parent="UI/HUD/PowerupsPanel"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Title" type="Label" parent="UI/HUD/PowerupsPanel/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.75, 0.5, 1, 0.9)
-theme_override_font_sizes/font_size = 13
-text = "POWERUPS"
-horizontal_alignment = 1
-
-[node name="Chips" type="HBoxContainer" parent="UI/HUD/PowerupsPanel/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="Shield" type="VBoxContainer" parent="UI/HUD/PowerupsPanel/VBox/Chips"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 0
-
-[node name="Icon" type="Label" parent="UI/HUD/PowerupsPanel/VBox/Chips/Shield"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 24
-text = "🛡"
-horizontal_alignment = 1
-
-[node name="PuShieldLabel" type="Label" parent="UI/HUD/PowerupsPanel/VBox/Chips/Shield"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "1"
-horizontal_alignment = 1
-
-[node name="Boost" type="VBoxContainer" parent="UI/HUD/PowerupsPanel/VBox/Chips"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 0
-
-[node name="Icon" type="Label" parent="UI/HUD/PowerupsPanel/VBox/Chips/Boost"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.85, 0.1, 1)
-theme_override_font_sizes/font_size = 24
-text = "⚡"
-horizontal_alignment = 1
-
-[node name="PuBoostLabel" type="Label" parent="UI/HUD/PowerupsPanel/VBox/Chips/Boost"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "1"
-horizontal_alignment = 1
-
-[node name="Bomb" type="VBoxContainer" parent="UI/HUD/PowerupsPanel/VBox/Chips"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 0
-
-[node name="Icon" type="Label" parent="UI/HUD/PowerupsPanel/VBox/Chips/Bomb"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 24
-text = "🚀"
-horizontal_alignment = 1
-
-[node name="PuBombLabel" type="Label" parent="UI/HUD/PowerupsPanel/VBox/Chips/Bomb"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "1"
-horizontal_alignment = 1
-
 [node name="BossPanel" type="PanelContainer" parent="UI/HUD"]
 unique_name_in_owner = true
 visible = false
@@ -1337,6 +1153,16 @@ layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
 text = ">"
+
+[node name="ShipHangarBtn" type="Button" parent="UI/SettingsPanel/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.235294, 1, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_PurpleNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_PurpleNeon")
+text = "▶ SHIP HANGAR"
 
 [node name="ResetScoresBtn" type="Button" parent="UI/SettingsPanel/VBox"]
 unique_name_in_owner = true
@@ -1992,3 +1818,282 @@ theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
 text = "BACK TO MAIN MENU"
+
+; ─── SHIP HANGAR SCREEN ───────────────────────────────────────────────
+
+[node name="ShipHangarScreen" type="Control" parent="UI"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_ship_hangar_gd")
+
+[node name="Overlay" type="ColorRect" parent="UI/ShipHangarScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.015, 0.04, 0.94)
+
+[node name="VBox" type="VBoxContainer" parent="UI/ShipHangarScreen"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -560.0
+offset_right = 300.0
+offset_bottom = 560.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="Title" type="Label" parent="UI/ShipHangarScreen/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.45, 1, 1)
+theme_override_colors/font_outline_color = Color(0.662745, 0.235294, 1, 0.5)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 40
+text = "SHIP HANGAR"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="UI/ShipHangarScreen/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.941176, 1, 0.9)
+theme_override_font_sizes/font_size = 15
+text = "★ BROWSE & PREVIEW YOUR STARFIGHTER ★"
+horizontal_alignment = 1
+
+[node name="DisplayFrame" type="PanelContainer" parent="UI/ShipHangarScreen/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_PurpleNeon")
+
+[node name="Margin" type="MarginContainer" parent="UI/ShipHangarScreen/VBox/DisplayFrame"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="HangarDisplayWrapper" type="Control" parent="UI/ShipHangarScreen/VBox/DisplayFrame/Margin"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 380)
+layout_mode = 2
+
+[node name="HangarShipName" type="Label" parent="UI/ShipHangarScreen/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.97, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0.7, 1, 0.5)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 28
+text = "NEON FALCON"
+horizontal_alignment = 1
+
+[node name="HangarShipDesc" type="Label" parent="UI/ShipHangarScreen/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.8, 0.9, 0.9)
+theme_override_font_sizes/font_size = 14
+text = "Standard-issue interceptor."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="NavRow" type="HBoxContainer" parent="UI/ShipHangarScreen/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="HangarPrevBtn" type="Button" parent="UI/ShipHangarScreen/VBox/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 54)
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
+text = "◀"
+
+[node name="HangarIndexLabel" type="Label" parent="UI/ShipHangarScreen/VBox/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "1 / 5"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HangarNextBtn" type="Button" parent="UI/ShipHangarScreen/VBox/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 54)
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
+text = "▶"
+
+[node name="PlaygroundBtn" type="Button" parent="UI/ShipHangarScreen/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxFlat_GoldNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_GoldHover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_GoldNeon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_GoldNeon")
+text = "TEST FLIGHT"
+
+[node name="HangarBackBtn" type="Button" parent="UI/ShipHangarScreen/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_MagentaNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
+text = "BACK TO SETTINGS"
+
+; ─── SHIP PLAYGROUND OVERLAY ──────────────────────────────────────────
+
+[node name="PlaygroundOverlay" type="Control" parent="UI"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Overlay" type="ColorRect" parent="UI/PlaygroundOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.01, 0.01, 0.03, 0.85)
+
+[node name="PlaygroundTitle" type="Label" parent="UI/PlaygroundOverlay"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 20.0
+offset_top = 12.0
+offset_right = -20.0
+offset_bottom = 52.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.85, 0, 1)
+theme_override_colors/font_outline_color = Color(0.5, 0.3, 0, 0.6)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 26
+text = "TEST FLIGHT"
+horizontal_alignment = 1
+
+[node name="PlaygroundStats" type="PanelContainer" parent="UI/PlaygroundOverlay"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 0.48
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -195.0
+offset_right = -12.0
+offset_bottom = -12.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_PurpleNeon")
+
+[node name="Margin" type="MarginContainer" parent="UI/PlaygroundOverlay/PlaygroundStats"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="UI/PlaygroundOverlay/PlaygroundStats/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ShipNameLabel" type="Label" parent="UI/PlaygroundOverlay/PlaygroundStats/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0, 1)
+theme_override_font_sizes/font_size = 18
+text = "NEON FALCON"
+
+[node name="LaserLabel" type="Label" parent="UI/PlaygroundOverlay/PlaygroundStats/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.94, 1, 0.9)
+theme_override_font_sizes/font_size = 13
+text = "LASER: TRIPLE"
+
+[node name="FireRateLabel" type="Label" parent="UI/PlaygroundOverlay/PlaygroundStats/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.94, 1, 0.9)
+theme_override_font_sizes/font_size = 13
+text = "FIRE RATE: 0.18s"
+
+[node name="SpeedLabel" type="Label" parent="UI/PlaygroundOverlay/PlaygroundStats/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.94, 1, 0.9)
+theme_override_font_sizes/font_size = 13
+text = "SPEED: 1.0x"
+
+[node name="SpecialLabel" type="Label" parent="UI/PlaygroundOverlay/PlaygroundStats/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.47, 0.7, 1)
+theme_override_font_sizes/font_size = 13
+text = "SPECIAL: FLUX SHIELD"
+
+[node name="SpecialDescLabel" type="Label" parent="UI/PlaygroundOverlay/PlaygroundStats/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.75, 0.8, 0.8)
+theme_override_font_sizes/font_size = 11
+text = "Auto-pulse shield ring every 4s"
+
+[node name="AutoFireLabel" type="Label" parent="UI/PlaygroundOverlay/PlaygroundStats/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.5, 0.9, 0.4, 0.85)
+theme_override_font_sizes/font_size = 12
+text = "AUTO-FIRE ACTIVE"
+
+[node name="PlaygroundBackBtn" type="Button" parent="UI/PlaygroundOverlay"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -90.0
+offset_top = -68.0
+offset_right = 90.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(1, 0, 0.47, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_MagentaNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
+text = "BACK TO HANGAR"
