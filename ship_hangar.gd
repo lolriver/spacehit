@@ -26,32 +26,72 @@ var booster_nodes: Array = []
 @onready var index_label: Label = %HangarIndexLabel
 
 
+var stats_grid: GridContainer
+var bg_overlay: Control
+var time_passed: float = 0.0
+
 func _ready() -> void:
 	_build_ships()
 	pivot = Node2D.new()
-	pivot.position = Vector2(180, 190)
+	pivot.position = Vector2(180, 150) # Moved up to make room for stats
 	display_wrapper.add_child(pivot)
 
+	# Build Stats Grid
+	stats_grid = GridContainer.new()
+	stats_grid.columns = 2
+	stats_grid.add_theme_constant_override("h_separation", 16)
+	stats_grid.add_theme_constant_override("v_separation", 8)
+	var vbox = desc_label.get_parent()
+	vbox.add_child(stats_grid)
+	vbox.move_child(stats_grid, desc_label.get_index() + 1)
+	
+	# Enhance title
+	var title = get_node_or_null("VBox/Title")
+	if title:
+		title.add_theme_font_size_override("font_size", 52)
+		title.add_theme_constant_override("outline_size", 12)
+		
+	# Add dynamic glowing background
+	var overlay_node = get_node_or_null("Overlay")
+	if overlay_node:
+		bg_overlay = Control.new()
+		bg_overlay.set_anchors_preset(PRESET_FULL_RECT)
+		overlay_node.add_child(bg_overlay)
+		bg_overlay.draw.connect(_draw_bg)
+
+func _draw_bg() -> void:
+	if not bg_overlay: return
+	var rect = bg_overlay.get_rect()
+	var d = SHIPS[current_index]
+	var c: Color = d.get("accent", Color(0, 1, 1))
+	
+	# Draw glowing grid lines
+	var step = 60
+	for x in range(0, int(rect.size.x), step):
+		var alpha = 0.15 + sin(time_passed * 2.0 + x * 0.05) * 0.1
+		bg_overlay.draw_line(Vector2(x, 0), Vector2(x, rect.size.y), Color(c.r, c.g, c.b, alpha), 1.0)
+	for y in range(0, int(rect.size.y), step):
+		var alpha = 0.15 + cos(time_passed * 1.5 + y * 0.05) * 0.1
+		bg_overlay.draw_line(Vector2(0, y), Vector2(rect.size.x, y), Color(c.r, c.g, c.b, alpha), 1.0)
+		
+	# Draw glowing orb in center
+	bg_overlay.draw_circle(Vector2(rect.size.x/2, rect.size.y/2 - 100), 300, Color(c.r, c.g, c.b, 0.04 + sin(time_passed)*0.015))
 
 func get_ship_by_index(idx: int) -> Dictionary:
 	idx = clampi(idx, 0, SHIPS.size() - 1)
 	return SHIPS[idx]
 
-
 func enter_hangar() -> void:
 	current_index = clampi(current_index, 0, SHIPS.size() - 1)
 	build_ship(current_index)
-
 
 func prev_ship() -> void:
 	current_index = (current_index - 1 + SHIPS.size()) % SHIPS.size()
 	build_ship(current_index)
 
-
 func next_ship() -> void:
 	current_index = (current_index + 1) % SHIPS.size()
 	build_ship(current_index)
-
 
 func build_ship(idx: int) -> void:
 	for c in pivot.get_children():
@@ -59,6 +99,7 @@ func build_ship(idx: int) -> void:
 	booster_nodes.clear()
 
 	var design: Dictionary = SHIPS[idx]
+	var c_accent: Color = design.get("accent", Color(0,1,1))
 	pivot.scale = Vector2.ONE * design.get("scale", 1.0)
 
 	for poly in design["polygons"]:
@@ -92,17 +133,54 @@ func build_ship(idx: int) -> void:
 		})
 
 	name_label.text = design["name"]
+	name_label.add_theme_color_override("font_color", c_accent)
+	name_label.add_theme_color_override("font_outline_color", c_accent * Color(0.3,0.3,0.3,1))
 	desc_label.text = design["desc"]
 	index_label.text = "%d / %d" % [idx + 1, SHIPS.size()]
-
+	
+	# Update Title Color
+	var title = get_node_or_null("VBox/Title")
+	if title:
+		title.add_theme_color_override("font_color", c_accent * 1.2)
+		title.add_theme_color_override("font_outline_color", c_accent * Color(0.4, 0.4, 0.4, 1.0))
+		
+	# Rebuild stats
+	for child in stats_grid.get_children():
+		child.queue_free()
+		
+	var make_stat = func(lbl: String, val: String, color: Color):
+		var nl = Label.new()
+		nl.text = lbl
+		nl.add_theme_color_override("font_color", Color(0.6, 0.7, 0.8))
+		nl.add_theme_font_size_override("font_size", 14)
+		var vl = Label.new()
+		vl.text = val
+		vl.add_theme_color_override("font_color", color)
+		vl.add_theme_font_size_override("font_size", 14)
+		stats_grid.add_child(nl)
+		stats_grid.add_child(vl)
+		
+	make_stat.call("SPEED", str(design.get("speed_mult", 1.0)) + "x", c_accent)
+	make_stat.call("FIRE RATE", str(design.get("fire_rate", 0.2)) + "s", c_accent)
+	make_stat.call("WEAPON", str(design.get("laser_pattern", "")).to_upper(), design.get("laser_color", c_accent))
+	make_stat.call("SPECIAL", str(design.get("special_name", "")), Color(1, 0.85, 0.3))
+	
+	# Force bg redraw
+	if bg_overlay:
+		bg_overlay.queue_redraw()
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_t += delta
+	time_passed += delta
+	
+	if bg_overlay:
+		bg_overlay.queue_redraw()
+		
 	if pivot:
 		pivot.rotation = sin(_t * 1.2) * 0.12
-		pivot.position = Vector2(180, 190 + sin(_t * 1.5) * 6.0)
+		pivot.position = Vector2(180, 150 + sin(_t * 1.5) * 6.0)
 
 	for b in booster_nodes:
 		var flick := randf_range(0.7, 1.0)
@@ -124,8 +202,6 @@ func _process(delta: float) -> void:
 		b["core"].width = w * 1.2
 		b["core"].default_color = b["core_c"]
 
-
-# ── Design data ─────────────────────────────────────────────────────────
 func _build_ships() -> void:
 	SHIPS = [
 		_falcon(), _viper(), _phantom(), _blaze(), _shard(),
