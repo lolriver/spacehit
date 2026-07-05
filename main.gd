@@ -431,6 +431,16 @@ func spawn_enemy() -> void:
 			for i in range(bosses_to_spawn):
 				var boss = enemy_scene.instantiate()
 				boss.enemy_type = 5
+				
+				# Set boss profile for variety
+				if current_level >= 50:
+					if bosses_to_spawn == 3:
+						# Wave 1: Vanguard (1), Goliath (2), Carrier (3)
+						boss.boss_profile = i + 1
+					else:
+						# Wave 2: Dreadnought (4)
+						boss.boss_profile = 4
+						
 				if bosses_to_spawn == 1:
 					boss.position = Vector2(360.0, -120.0)
 					if current_level >= 50 and level_50_phase == 2:
@@ -647,6 +657,18 @@ var boss_entrance_tween: Tween = null
 
 func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 	if boss_panel and boss_progress_bar:
+		# If the health bar is already visible and we are adding another boss of the same name/stage,
+		# accumulate the max health to show the combined total bar!
+		if boss_panel.visible and boss_name == p_boss_name:
+			boss_max_health += max_hp
+			boss_health += max_hp
+			boss_progress_bar.max_value = boss_max_health
+			boss_progress_bar.value = boss_health
+			var hp_label = get_node_or_null("%BossHPLabel")
+			if hp_label:
+				hp_label.text = "100%"
+			return
+
 		SoundManager.play("boss_entrance")
 		boss_max_health = max_hp
 		boss_health = max_hp
@@ -672,16 +694,38 @@ func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 		boss_entrance_tween.tween_property(boss_panel, "modulate", Color(1, 1, 1, 1), 0.3).set_ease(Tween.EASE_IN)
 
 func update_boss_health(hp: int, max_hp: int) -> void:
-	boss_health = hp
-	if boss_progress_bar:
-		boss_progress_bar.value = hp
+	# Calculate total combined health of all bosses on screen to avoid clashing health updates
+	var total_health = 0
+	var total_max_health = 0
+	
+	var bosses = get_tree().get_nodes_in_group("enemies")
+	for boss in bosses:
+		if boss.get("enemy_type") == 5:
+			total_health += boss.health
+			total_max_health += boss.max_health
+			
+	if total_max_health > 0:
+		boss_health = total_health
+		boss_max_health = total_max_health
+		if boss_progress_bar:
+			boss_progress_bar.max_value = total_max_health
+			boss_progress_bar.value = total_health
+			
+		var hp_label = get_node_or_null("%BossHPLabel")
+		if hp_label:
+			var pct = int(round(float(total_health) / float(total_max_health) * 100.0))
+			hp_label.text = str(pct) + "%"
+	else:
+		# Fallback if no bosses found (already cleared)
+		boss_health = hp
+		if boss_progress_bar:
+			boss_progress_bar.value = hp
+		var hp_label = get_node_or_null("%BossHPLabel")
+		if hp_label:
+			var pct = int(round(float(hp) / float(max_hp) * 100.0))
+			hp_label.text = str(pct) + "%"
 
-	var hp_label = get_node_or_null("%BossHPLabel")
-	if hp_label:
-		var pct = int(round(float(hp) / float(max_hp) * 100.0))
-		hp_label.text = str(pct) + "%"
-
-	var hp_ratio = float(hp) / float(max_hp)
+	var hp_ratio = float(boss_health) / float(boss_max_health) if boss_max_health > 0 else 1.0
 	if style_boss_fill:
 		if hp_ratio <= 0.2:
 			var pulse = abs(sin(Time.get_ticks_msec() * 0.008))
