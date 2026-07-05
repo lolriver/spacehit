@@ -146,6 +146,12 @@ func _falcon() -> Dictionary:
 	var wing_r := PackedVector2Array([
 		Vector2(7, -6), Vector2(34, 10), Vector2(38, 22), Vector2(26, 24), Vector2(8, 14)
 	])
+	var wing_panel_l := PackedVector2Array([
+		Vector2(-12, 4), Vector2(-30, 14), Vector2(-32, 20), Vector2(-22, 20), Vector2(-12, 12)
+	])
+	var wing_panel_r := PackedVector2Array([
+		Vector2(12, 4), Vector2(30, 14), Vector2(32, 20), Vector2(22, 20), Vector2(12, 12)
+	])
 	var pod_l := PackedVector2Array([
 		Vector2(-33, 8), Vector2(-40, 10), Vector2(-39, 22), Vector2(-32, 21)
 	])
@@ -182,15 +188,18 @@ func _falcon() -> Dictionary:
 		"explosion_color": Color(0.0, 0.94, 1.0, 1.0),
 		"accent": accent,
 		"polygons": [
-			{"points": tail_l, "color": Color(0.03, 0.2, 0.24, 1), "z": -2},
-			{"points": tail_r, "color": Color(0.03, 0.2, 0.24, 1), "z": -2},
-			{"points": wing_l, "color": Color(0.02, 0.17, 0.2, 1), "z": -1},
-			{"points": wing_r, "color": Color(0.02, 0.17, 0.2, 1), "z": -1},
+			{"points": tail_l, "color": Color(0.03, 0.15, 0.18, 1), "z": -2},
+			{"points": tail_r, "color": Color(0.03, 0.15, 0.18, 1), "z": -2},
+			{"points": wing_l, "color": Color(0.02, 0.12, 0.15, 1), "z": -1},
+			{"points": wing_r, "color": Color(0.02, 0.12, 0.15, 1), "z": -1},
+			{"points": wing_panel_l, "color": Color(0.03, 0.25, 0.28, 0.8), "z": 0},
+			{"points": wing_panel_r, "color": Color(0.03, 0.25, 0.28, 0.8), "z": 0},
 			{"points": pod_l, "color": Color(0.05, 0.28, 0.32, 1), "z": -1},
 			{"points": pod_r, "color": Color(0.05, 0.28, 0.32, 1), "z": -1},
-			{"points": body, "color": Color(0.03, 0.22, 0.26, 1), "z": 0},
-			{"points": engine, "color": Color(0.01, 0.1, 0.12, 1), "z": 1},
+			{"points": body, "color": Color(0.03, 0.18, 0.22, 1), "z": 0},
+			{"points": engine, "color": Color(0.01, 0.08, 0.1, 1), "z": 1},
 			{"points": PackedVector2Array([Vector2(0, -30), Vector2(-4, -12), Vector2(-3, 2), Vector2(0, 5), Vector2(3, 2), Vector2(4, -12)]), "color": Color(0.4, 1.0, 0.9, 0.55), "z": 2},
+			{"points": PackedVector2Array([Vector2(0, -22), Vector2(-2, -10), Vector2(0, 0), Vector2(2, -10)]), "color": Color(1.0, 1.0, 1.0, 0.4), "z": 3},
 		],
 		"lines": [
 			{"points": body, "color": accent, "width": 2.0, "z": 4},
@@ -198,6 +207,8 @@ func _falcon() -> Dictionary:
 			{"points": wing_r, "color": Color(0, 1, 0.85, 0.8), "width": 1.4, "z": 4},
 			{"points": PackedVector2Array([Vector2(0, -44), Vector2(0, -30)]), "color": Color(1, 1, 1, 0.9), "width": 1.6, "z": 3},
 			{"points": PackedVector2Array([Vector2(0, 6), Vector2(0, 16)]), "color": Color(0, 1, 0.85, 0.5), "width": 1.0, "z": 3},
+			{"points": PackedVector2Array([Vector2(-36, 12), Vector2(-36, 20)]), "color": Color(0, 1, 0.85, 0.9), "width": 1.5, "z": 4},
+			{"points": PackedVector2Array([Vector2(36, 12), Vector2(36, 20)]), "color": Color(0, 1, 0.85, 0.9), "width": 1.5, "z": 4},
 		],
 		"boosters": [
 			{"x": -3.0, "y": 27.0, "w": 2.4},
@@ -226,6 +237,12 @@ func _viper() -> Dictionary:
 	var wing_r := PackedVector2Array([
 		Vector2(8, 6), Vector2(32, -8), Vector2(37, 4), Vector2(28, 16), Vector2(8, 16)
 	])
+	var wing_panel_l := PackedVector2Array([
+		Vector2(-12, 4), Vector2(-28, -4), Vector2(-32, 4), Vector2(-24, 12), Vector2(-12, 12)
+	])
+	var wing_panel_r := PackedVector2Array([
+		Vector2(12, 4), Vector2(28, -4), Vector2(32, 4), Vector2(24, 12), Vector2(12, 12)
+	])
 	var barb_l := PackedVector2Array([
 		Vector2(-28, 16), Vector2(-35, 26), Vector2(-25, 23)
 	])
@@ -253,14 +270,17 @@ func _viper() -> Dictionary:
 		"explosion_color": Color(1.0, 0.15, 0.4, 1.0),
 		"accent": accent,
 		"polygons": [
-			{"points": barb_l, "color": Color(0.16, 0.02, 0.06, 1), "z": -2},
-			{"points": barb_r, "color": Color(0.16, 0.02, 0.06, 1), "z": -2},
-			{"points": wing_l, "color": Color(0.14, 0.02, 0.05, 1), "z": -1},
-			{"points": wing_r, "color": Color(0.14, 0.02, 0.05, 1), "z": -1},
+			{"points": barb_l, "color": Color(0.12, 0.01, 0.03, 1), "z": -2},
+			{"points": barb_r, "color": Color(0.12, 0.01, 0.03, 1), "z": -2},
+			{"points": wing_l, "color": Color(0.1, 0.01, 0.03, 1), "z": -1},
+			{"points": wing_r, "color": Color(0.1, 0.01, 0.03, 1), "z": -1},
+			{"points": wing_panel_l, "color": Color(0.24, 0.02, 0.08, 0.85), "z": 0},
+			{"points": wing_panel_r, "color": Color(0.24, 0.02, 0.08, 0.85), "z": 0},
 			{"points": fang_l, "color": Color(0.24, 0.04, 0.09, 1), "z": 1},
 			{"points": fang_r, "color": Color(0.24, 0.04, 0.09, 1), "z": 1},
-			{"points": body, "color": Color(0.2, 0.03, 0.07, 1), "z": 0},
+			{"points": body, "color": Color(0.18, 0.02, 0.06, 1), "z": 0},
 			{"points": PackedVector2Array([Vector2(0, -12), Vector2(-3, -2), Vector2(0, 5), Vector2(3, -2)]), "color": Color(1.0, 0.35, 0.55, 0.6), "z": 2},
+			{"points": PackedVector2Array([Vector2(0, -8), Vector2(-1.5, -2), Vector2(0, 2), Vector2(1.5, -2)]), "color": Color(1.0, 1.0, 1.0, 0.5), "z": 3},
 		],
 		"lines": [
 			{"points": body, "color": accent, "width": 2.0, "z": 4},
@@ -268,6 +288,8 @@ func _viper() -> Dictionary:
 			{"points": wing_r, "color": accent, "width": 1.3, "z": 4},
 			{"points": PackedVector2Array([Vector2(-16, -40), Vector2(-1, -10)]), "color": Color(1, 0.5, 0.65, 0.9), "width": 1.4, "z": 3},
 			{"points": PackedVector2Array([Vector2(16, -40), Vector2(1, -10)]), "color": Color(1, 0.5, 0.65, 0.9), "width": 1.4, "z": 3},
+			{"points": PackedVector2Array([Vector2(-12, -40), Vector2(-16, -40)]), "color": accent, "width": 1.5, "z": 4},
+			{"points": PackedVector2Array([Vector2(12, -40), Vector2(16, -40)]), "color": accent, "width": 1.5, "z": 4},
 		],
 		"boosters": [
 			{"x": 0.0, "y": 26.0, "w": 3.0},
@@ -292,6 +314,12 @@ func _phantom() -> Dictionary:
 	])
 	var facet_m := PackedVector2Array([
 		Vector2(0, -10), Vector2(-3, 4), Vector2(0, 16), Vector2(3, 4)
+	])
+	var wing_panel_l := PackedVector2Array([
+		Vector2(-16, 0), Vector2(-36, 12), Vector2(-34, 18), Vector2(-16, 15)
+	])
+	var wing_panel_r := PackedVector2Array([
+		Vector2(16, 0), Vector2(36, 12), Vector2(34, 18), Vector2(16, 15)
 	])
 	var wl_l := PackedVector2Array([
 		Vector2(-42, 16), Vector2(-47, 12), Vector2(-45, 24), Vector2(-38, 23)
@@ -320,13 +348,15 @@ func _phantom() -> Dictionary:
 		"explosion_color": Color(0.7, 0.2, 1.0, 1.0),
 		"accent": accent,
 		"polygons": [
-			{"points": wl_l, "color": Color(0.1, 0.05, 0.2, 1), "z": -1},
-			{"points": wl_r, "color": Color(0.1, 0.05, 0.2, 1), "z": -1},
-			{"points": body, "color": Color(0.06, 0.03, 0.12, 1), "z": 0},
-			{"points": facet_l, "color": Color(0.11, 0.06, 0.22, 1), "z": 1},
-			{"points": facet_r, "color": Color(0.08, 0.04, 0.16, 1), "z": 1},
-			{"points": facet_m, "color": Color(0.14, 0.08, 0.26, 1), "z": 1},
-			{"points": PackedVector2Array([Vector2(0, -20), Vector2(-4, -8), Vector2(0, -2), Vector2(4, -8)]), "color": Color(0.65, 0.4, 1.0, 0.55), "z": 2},
+			{"points": wl_l, "color": Color(0.08, 0.03, 0.15, 1), "z": -1},
+			{"points": wl_r, "color": Color(0.08, 0.03, 0.15, 1), "z": -1},
+			{"points": body, "color": Color(0.05, 0.02, 0.1, 1), "z": 0},
+			{"points": wing_panel_l, "color": Color(0.12, 0.05, 0.22, 0.8), "z": 1},
+			{"points": wing_panel_r, "color": Color(0.12, 0.05, 0.22, 0.8), "z": 1},
+			{"points": facet_l, "color": Color(0.11, 0.06, 0.22, 1), "z": 2},
+			{"points": facet_r, "color": Color(0.08, 0.04, 0.16, 1), "z": 2},
+			{"points": facet_m, "color": Color(0.14, 0.08, 0.26, 1), "z": 2},
+			{"points": PackedVector2Array([Vector2(0, -20), Vector2(-4, -8), Vector2(0, -2), Vector2(4, -8)]), "color": Color(0.65, 0.4, 1.0, 0.55), "z": 3},
 		],
 		"lines": [
 			{"points": body, "color": accent, "width": 2.0, "z": 4},
@@ -335,6 +365,7 @@ func _phantom() -> Dictionary:
 			{"points": PackedVector2Array([Vector2(0, -38), Vector2(0, -20)]), "color": Color(1, 1, 1, 0.85), "width": 1.6, "z": 3},
 			{"points": PackedVector2Array([Vector2(-16, 20), Vector2(-42, 16)]), "color": Color(0.66, 0.24, 1.0, 0.5), "width": 1.0, "z": 4},
 			{"points": PackedVector2Array([Vector2(16, 20), Vector2(42, 16)]), "color": Color(0.66, 0.24, 1.0, 0.5), "width": 1.0, "z": 4},
+			{"points": PackedVector2Array([Vector2(-3, 4), Vector2(0, 16), Vector2(3, 4)]), "color": Color(0.85, 0.6, 1.0, 0.8), "width": 1.2, "z": 3},
 		],
 		"boosters": [
 			{"x": -8.0, "y": 22.0, "w": 3.0},
@@ -365,6 +396,12 @@ func _blaze() -> Dictionary:
 	var belt := PackedVector2Array([
 		Vector2(-16, 2), Vector2(16, 2), Vector2(17, 12), Vector2(-17, 12)
 	])
+	var panel_l := PackedVector2Array([
+		Vector2(-14, -6), Vector2(-28, -4), Vector2(-20, 8), Vector2(-14, 6)
+	])
+	var panel_r := PackedVector2Array([
+		Vector2(14, -6), Vector2(28, -4), Vector2(20, 8), Vector2(14, 6)
+	])
 	var accent := Color(1.0, 0.72, 0.1, 1)
 	return {
 		"name": "SOLAR BLAZE",
@@ -386,13 +423,16 @@ func _blaze() -> Dictionary:
 		"explosion_color": Color(1.0, 0.85, 0.0, 1.0),
 		"accent": accent,
 		"polygons": [
-			{"points": pod_l, "color": Color(0.12, 0.08, 0.02, 1), "z": -1},
-			{"points": pod_r, "color": Color(0.12, 0.08, 0.02, 1), "z": -1},
+			{"points": pod_l, "color": Color(0.1, 0.06, 0.01, 1), "z": -1},
+			{"points": pod_r, "color": Color(0.1, 0.06, 0.01, 1), "z": -1},
 			{"points": cannon_l, "color": Color(0.1, 0.07, 0.02, 1), "z": 1},
 			{"points": cannon_r, "color": Color(0.1, 0.07, 0.02, 1), "z": 1},
-			{"points": body, "color": Color(0.16, 0.11, 0.02, 1), "z": 0},
+			{"points": body, "color": Color(0.14, 0.09, 0.02, 1), "z": 0},
+			{"points": panel_l, "color": Color(0.24, 0.16, 0.03, 0.7), "z": 1},
+			{"points": panel_r, "color": Color(0.24, 0.16, 0.03, 0.7), "z": 1},
 			{"points": belt, "color": Color(0.24, 0.16, 0.03, 1), "z": 1},
 			{"points": PackedVector2Array([Vector2(0, -14), Vector2(-5, -4), Vector2(0, 2), Vector2(5, -4)]), "color": Color(1.0, 0.85, 0.3, 0.6), "z": 2},
+			{"points": PackedVector2Array([Vector2(0, -10), Vector2(-2, -4), Vector2(0, 0), Vector2(2, -4)]), "color": Color(1, 1, 1, 0.5), "z": 3},
 		],
 		"lines": [
 			{"points": body, "color": accent, "width": 2.2, "z": 4},
@@ -401,6 +441,8 @@ func _blaze() -> Dictionary:
 			{"points": belt, "color": Color(1, 0.85, 0.3, 0.6), "width": 1.0, "z": 4},
 			{"points": PackedVector2Array([Vector2(-10, -40), Vector2(-10, -16)]), "color": Color(1, 0.95, 0.5, 0.9), "width": 1.8, "z": 3},
 			{"points": PackedVector2Array([Vector2(10, -40), Vector2(10, -16)]), "color": Color(1, 0.95, 0.5, 0.9), "width": 1.8, "z": 3},
+			{"points": PackedVector2Array([Vector2(-31, 0), Vector2(-31, 8)]), "color": Color(1, 0.85, 0.1, 0.8), "width": 1.2, "z": 4},
+			{"points": PackedVector2Array([Vector2(31, 0), Vector2(31, 8)]), "color": Color(1, 0.85, 0.1, 0.8), "width": 1.2, "z": 4},
 		],
 		"boosters": [
 			{"x": 0.0, "y": 25.0, "w": 2.8},
@@ -419,6 +461,12 @@ func _shard() -> Dictionary:
 	])
 	var diamond := PackedVector2Array([
 		Vector2(0, -16), Vector2(-6, 2), Vector2(0, 16), Vector2(6, 2)
+	])
+	var crystal_l := PackedVector2Array([
+		Vector2(-4, -16), Vector2(-14, -6), Vector2(-4, 2)
+	])
+	var crystal_r := PackedVector2Array([
+		Vector2(4, -16), Vector2(14, -6), Vector2(4, 2)
 	])
 	var fin_l := PackedVector2Array([
 		Vector2(-4, 4), Vector2(-19, 16), Vector2(-13, 21), Vector2(-4, 14)
@@ -447,17 +495,21 @@ func _shard() -> Dictionary:
 		"explosion_color": Color(0.6, 0.95, 1.0, 1.0),
 		"accent": accent,
 		"polygons": [
-			{"points": fin_l, "color": Color(0.07, 0.2, 0.25, 1), "z": -1},
-			{"points": fin_r, "color": Color(0.07, 0.2, 0.25, 1), "z": -1},
-			{"points": body, "color": Color(0.06, 0.18, 0.23, 1), "z": 0},
-			{"points": diamond, "color": Color(0.2, 0.4, 0.5, 1), "z": 1},
-			{"points": PackedVector2Array([Vector2(0, -34), Vector2(-2, -18), Vector2(0, -12), Vector2(2, -18)]), "color": Color(0.85, 0.98, 1.0, 0.6), "z": 2},
+			{"points": fin_l, "color": Color(0.05, 0.14, 0.18, 1), "z": -1},
+			{"points": fin_r, "color": Color(0.05, 0.14, 0.18, 1), "z": -1},
+			{"points": body, "color": Color(0.04, 0.13, 0.17, 1), "z": 0},
+			{"points": crystal_l, "color": Color(0.12, 0.32, 0.42, 0.7), "z": 1},
+			{"points": crystal_r, "color": Color(0.12, 0.32, 0.42, 0.7), "z": 1},
+			{"points": diamond, "color": Color(0.2, 0.4, 0.5, 1), "z": 2},
+			{"points": PackedVector2Array([Vector2(0, -34), Vector2(-2, -18), Vector2(0, -12), Vector2(2, -18)]), "color": Color(0.85, 0.98, 1.0, 0.6), "z": 3},
 		],
 		"lines": [
 			{"points": body, "color": accent, "width": 1.8, "z": 4},
 			{"points": fin_l, "color": Color(0.75, 0.95, 1.0, 0.75), "width": 1.1, "z": 4},
 			{"points": fin_r, "color": Color(0.75, 0.95, 1.0, 0.75), "width": 1.1, "z": 4},
 			{"points": diamond, "color": Color(0.9, 1.0, 1.0, 0.7), "width": 1.0, "z": 3},
+			{"points": crystal_l, "color": Color(0.75, 0.95, 1.0, 0.6), "width": 1.0, "z": 3},
+			{"points": crystal_r, "color": Color(0.75, 0.95, 1.0, 0.6), "width": 1.0, "z": 3},
 			{"points": PackedVector2Array([Vector2(0, -46), Vector2(0, -34)]), "color": Color(1, 1, 1, 0.95), "width": 1.5, "z": 3},
 		],
 		"boosters": [
@@ -482,11 +534,23 @@ func _wasp() -> Dictionary:
 	var wing_r := PackedVector2Array([
 		Vector2(6, -2), Vector2(26, 4), Vector2(24, 12), Vector2(6, 10)
 	])
+	var wing_vein_l := PackedVector2Array([
+		Vector2(-6, 4), Vector2(-24, 8)
+	])
+	var wing_vein_r := PackedVector2Array([
+		Vector2(6, 4), Vector2(24, 8)
+	])
 	var mand_l := PackedVector2Array([
 		Vector2(-3, -14), Vector2(-9, -28), Vector2(-5, -28), Vector2(-1, -16)
 	])
 	var mand_r := PackedVector2Array([
 		Vector2(3, -14), Vector2(9, -28), Vector2(5, -28), Vector2(1, -16)
+	])
+	var stripe1 := PackedVector2Array([
+		Vector2(-6, -2), Vector2(6, -2), Vector2(5, 1), Vector2(-5, 1)
+	])
+	var stripe2 := PackedVector2Array([
+		Vector2(-5, 6), Vector2(5, 6), Vector2(4, 9), Vector2(-4, 9)
 	])
 	var accent := Color(0.3, 1.0, 0.35, 1)
 	return {
@@ -509,18 +573,22 @@ func _wasp() -> Dictionary:
 		"explosion_color": Color(0.35, 1.0, 0.4, 1.0),
 		"accent": accent,
 		"polygons": [
-			{"points": stinger, "color": Color(0.04, 0.2, 0.06, 1), "z": -2},
-			{"points": wing_l, "color": Color(0.03, 0.16, 0.05, 1), "z": -1},
-			{"points": wing_r, "color": Color(0.03, 0.16, 0.05, 1), "z": -1},
+			{"points": stinger, "color": Color(0.03, 0.15, 0.05, 1), "z": -2},
+			{"points": wing_l, "color": Color(0.02, 0.12, 0.04, 1), "z": -1},
+			{"points": wing_r, "color": Color(0.02, 0.12, 0.04, 1), "z": -1},
 			{"points": mand_l, "color": Color(0.05, 0.22, 0.07, 1), "z": 1},
 			{"points": mand_r, "color": Color(0.05, 0.22, 0.07, 1), "z": 1},
-			{"points": body, "color": Color(0.03, 0.14, 0.04, 1), "z": 0},
+			{"points": body, "color": Color(0.02, 0.1, 0.03, 1), "z": 0},
+			{"points": stripe1, "color": Color(1.0, 0.85, 0.0, 0.8), "z": 1},
+			{"points": stripe2, "color": Color(1.0, 0.85, 0.0, 0.8), "z": 1},
 			{"points": PackedVector2Array([Vector2(0, -14), Vector2(-3, -6), Vector2(0, -1), Vector2(3, -6)]), "color": Color(0.6, 1.0, 0.6, 0.6), "z": 2},
 		],
 		"lines": [
 			{"points": body, "color": accent, "width": 1.8, "z": 4},
 			{"points": wing_l, "color": accent, "width": 1.0, "z": 4},
 			{"points": wing_r, "color": accent, "width": 1.0, "z": 4},
+			{"points": wing_vein_l, "color": Color(0.5, 1.0, 0.6, 0.7), "width": 1.0, "z": 4},
+			{"points": wing_vein_r, "color": Color(0.5, 1.0, 0.6, 0.7), "width": 1.0, "z": 4},
 			{"points": PackedVector2Array([Vector2(-6, 2), Vector2(6, 2)]), "color": Color(0.3, 1.0, 0.35, 0.55), "width": 1.0, "z": 3},
 			{"points": PackedVector2Array([Vector2(-5, 12), Vector2(5, 12)]), "color": Color(0.3, 1.0, 0.35, 0.55), "width": 1.0, "z": 3},
 			{"points": PackedVector2Array([Vector2(0, 24), Vector2(0, 40)]), "color": Color(0.7, 1.0, 0.5, 0.9), "width": 1.4, "z": 3},
@@ -545,10 +613,16 @@ func _titan() -> Dictionary:
 	var bank_r := PackedVector2Array([
 		Vector2(20, -8), Vector2(40, -6), Vector2(42, 10), Vector2(34, 22), Vector2(19, 16)
 	])
-	var gun_l1 := PackedVector2Array([Vector2(-40, -4), Vector2(-45, -4), Vector2(-45, 3), Vector2(-40, 3)])
-	var gun_l2 := PackedVector2Array([Vector2(-40, 8), Vector2(-45, 8), Vector2(-45, 15), Vector2(-40, 15)])
-	var gun_r1 := PackedVector2Array([Vector2(40, -4), Vector2(45, -4), Vector2(45, 3), Vector2(40, 3)])
-	var gun_r2 := PackedVector2Array([Vector2(40, 8), Vector2(45, 8), Vector2(45, 15), Vector2(40, 15)])
+	var sub_panel_l := PackedVector2Array([
+		Vector2(-23, -2), Vector2(-37, -1), Vector2(-38, 8), Vector2(-23, 11)
+	])
+	var sub_panel_r := PackedVector2Array([
+		Vector2(23, -2), Vector2(37, -1), Vector2(38, 8), Vector2(23, 11)
+	])
+	var gun_l1 := PackedVector2Array([Vector2(-40, -4), Vector2(-47, -4), Vector2(-47, 0), Vector2(-40, 0)])
+	var gun_l2 := PackedVector2Array([Vector2(-40, 8), Vector2(-47, 8), Vector2(-47, 12), Vector2(-40, 12)])
+	var gun_r1 := PackedVector2Array([Vector2(40, -4), Vector2(47, -4), Vector2(47, 0), Vector2(40, 0)])
+	var gun_r2 := PackedVector2Array([Vector2(40, 8), Vector2(47, 8), Vector2(47, 12), Vector2(40, 12)])
 	var prow := PackedVector2Array([Vector2(-4, -24), Vector2(0, -42), Vector2(4, -24)])
 	var hexpanel := PackedVector2Array([
 		Vector2(0, -14), Vector2(-9, -2), Vector2(-7, 14), Vector2(0, 20), Vector2(7, 14), Vector2(9, -2)
@@ -578,12 +652,15 @@ func _titan() -> Dictionary:
 			{"points": gun_l2, "color": Color(0.16, 0.03, 0.13, 1), "z": -2},
 			{"points": gun_r1, "color": Color(0.16, 0.03, 0.13, 1), "z": -2},
 			{"points": gun_r2, "color": Color(0.16, 0.03, 0.13, 1), "z": -2},
-			{"points": bank_l, "color": Color(0.12, 0.02, 0.1, 1), "z": -1},
-			{"points": bank_r, "color": Color(0.12, 0.02, 0.1, 1), "z": -1},
+			{"points": bank_l, "color": Color(0.1, 0.01, 0.08, 1), "z": -1},
+			{"points": bank_r, "color": Color(0.1, 0.01, 0.08, 1), "z": -1},
+			{"points": sub_panel_l, "color": Color(0.24, 0.04, 0.2, 0.8), "z": 0},
+			{"points": sub_panel_r, "color": Color(0.24, 0.04, 0.2, 0.8), "z": 0},
 			{"points": prow, "color": Color(0.18, 0.03, 0.15, 1), "z": 1},
-			{"points": body, "color": Color(0.14, 0.02, 0.12, 1), "z": 0},
-			{"points": hexpanel, "color": Color(0.24, 0.04, 0.2, 1), "z": 1},
+			{"points": body, "color": Color(0.12, 0.01, 0.1, 1), "z": 0},
+			{"points": hexpanel, "color": Color(0.2, 0.03, 0.17, 1), "z": 1},
 			{"points": PackedVector2Array([Vector2(0, -8), Vector2(-6, 2), Vector2(0, 10), Vector2(6, 2)]), "color": Color(1.0, 0.5, 0.9, 0.6), "z": 2},
+			{"points": PackedVector2Array([Vector2(0, -4), Vector2(-3, 1), Vector2(0, 5), Vector2(3, 1)]), "color": Color(1, 1, 1, 0.5), "z": 3},
 		],
 		"lines": [
 			{"points": body, "color": accent, "width": 2.4, "z": 4},
@@ -591,6 +668,8 @@ func _titan() -> Dictionary:
 			{"points": bank_r, "color": accent, "width": 1.4, "z": 4},
 			{"points": hexpanel, "color": Color(1.0, 0.4, 0.9, 0.6), "width": 1.2, "z": 3},
 			{"points": PackedVector2Array([Vector2(0, -42), Vector2(0, -24)]), "color": Color(1, 0.8, 0.95, 0.95), "width": 1.8, "z": 3},
+			{"points": PackedVector2Array([Vector2(-40, -2), Vector2(-47, -2)]), "color": Color(1, 0.5, 0.9, 0.9), "width": 1.2, "z": 4},
+			{"points": PackedVector2Array([Vector2(40, -2), Vector2(47, -2)]), "color": Color(1, 0.5, 0.9, 0.9), "width": 1.2, "z": 4},
 		],
 		"boosters": [
 			{"x": 0.0, "y": 28.0, "w": 3.4},
@@ -614,6 +693,12 @@ func _raptor() -> Dictionary:
 	var talon_r := PackedVector2Array([
 		Vector2(8, -6), Vector2(22, -16), Vector2(31, -10), Vector2(25, -2),
 		Vector2(34, 2), Vector2(24, 7), Vector2(31, 14), Vector2(18, 13), Vector2(9, 7)
+	])
+	var talon_panel_l := PackedVector2Array([
+		Vector2(-14, -8), Vector2(-24, -14), Vector2(-28, -8), Vector2(-22, 0), Vector2(-14, 0)
+	])
+	var talon_panel_r := PackedVector2Array([
+		Vector2(14, -8), Vector2(24, -14), Vector2(28, -8), Vector2(22, 0), Vector2(14, 0)
 	])
 	var beak := PackedVector2Array([
 		Vector2(0, -34), Vector2(-3, -22), Vector2(3, -22)
@@ -639,17 +724,22 @@ func _raptor() -> Dictionary:
 		"explosion_color": Color(0.3, 0.8, 1.0, 1.0),
 		"accent": accent,
 		"polygons": [
-			{"points": talon_l, "color": Color(0.04, 0.12, 0.2, 1), "z": -1},
-			{"points": talon_r, "color": Color(0.04, 0.12, 0.2, 1), "z": -1},
+			{"points": talon_l, "color": Color(0.03, 0.1, 0.16, 1), "z": -1},
+			{"points": talon_r, "color": Color(0.03, 0.1, 0.16, 1), "z": -1},
+			{"points": talon_panel_l, "color": Color(0.05, 0.18, 0.26, 0.8), "z": 0},
+			{"points": talon_panel_r, "color": Color(0.05, 0.18, 0.26, 0.8), "z": 0},
 			{"points": beak, "color": Color(0.06, 0.16, 0.26, 1), "z": 1},
-			{"points": body, "color": Color(0.03, 0.09, 0.15, 1), "z": 0},
+			{"points": body, "color": Color(0.03, 0.08, 0.13, 1), "z": 0},
 			{"points": PackedVector2Array([Vector2(0, -18), Vector2(-4, -6), Vector2(0, 0), Vector2(4, -6)]), "color": Color(0.6, 0.9, 1.0, 0.6), "z": 2},
+			{"points": PackedVector2Array([Vector2(0, -14), Vector2(-2, -6), Vector2(0, -2), Vector2(2, -6)]), "color": Color(1, 1, 1, 0.5), "z": 3},
 		],
 		"lines": [
 			{"points": body, "color": accent, "width": 2.0, "z": 4},
 			{"points": talon_l, "color": Color(1.0, 0.95, 0.4, 0.75), "width": 1.2, "z": 4},
 			{"points": talon_r, "color": Color(1.0, 0.95, 0.4, 0.75), "width": 1.2, "z": 4},
 			{"points": PackedVector2Array([Vector2(0, -34), Vector2(0, -18)]), "color": Color(0.8, 0.95, 1.0, 0.95), "width": 1.6, "z": 3},
+			{"points": PackedVector2Array([Vector2(-24, -14), Vector2(-31, -10), Vector2(-25, -2)]), "color": Color(0.3, 0.85, 1.0, 0.9), "width": 1.2, "z": 4},
+			{"points": PackedVector2Array([Vector2(24, -14), Vector2(31, -10), Vector2(25, -2)]), "color": Color(0.3, 0.85, 1.0, 0.9), "width": 1.2, "z": 4},
 		],
 		"boosters": [
 			{"x": 0.0, "y": 27.0, "w": 2.8},
@@ -673,6 +763,12 @@ func _reaper() -> Dictionary:
 	var blade_r := PackedVector2Array([
 		Vector2(8, -4), Vector2(24, -14), Vector2(38, -8), Vector2(42, 4),
 		Vector2(36, 2), Vector2(30, 9), Vector2(20, 7), Vector2(8, 11)
+	])
+	var blade_panel_l := PackedVector2Array([
+		Vector2(-16, -6), Vector2(-32, -10), Vector2(-34, 0), Vector2(-20, 4)
+	])
+	var blade_panel_r := PackedVector2Array([
+		Vector2(16, -6), Vector2(32, -10), Vector2(34, 0), Vector2(20, 4)
 	])
 	var prow := PackedVector2Array([
 		Vector2(0, -32), Vector2(-2, -22), Vector2(2, -22)
@@ -698,17 +794,22 @@ func _reaper() -> Dictionary:
 		"explosion_color": Color(0.9, 0.1, 0.15, 1.0),
 		"accent": accent,
 		"polygons": [
-			{"points": blade_l, "color": Color(0.05, 0.02, 0.03, 1), "z": -1},
-			{"points": blade_r, "color": Color(0.05, 0.02, 0.03, 1), "z": -1},
+			{"points": blade_l, "color": Color(0.04, 0.01, 0.02, 1), "z": -1},
+			{"points": blade_r, "color": Color(0.04, 0.01, 0.02, 1), "z": -1},
+			{"points": blade_panel_l, "color": Color(0.14, 0.02, 0.04, 0.85), "z": 0},
+			{"points": blade_panel_r, "color": Color(0.14, 0.02, 0.04, 0.85), "z": 0},
 			{"points": prow, "color": Color(0.08, 0.03, 0.04, 1), "z": 1},
-			{"points": body, "color": Color(0.03, 0.02, 0.03, 1), "z": 0},
+			{"points": body, "color": Color(0.02, 0.01, 0.02, 1), "z": 0},
 			{"points": PackedVector2Array([Vector2(0, -16), Vector2(-4, -4), Vector2(0, 8), Vector2(4, -4)]), "color": Color(1.0, 0.2, 0.15, 0.6), "z": 2},
+			{"points": PackedVector2Array([Vector2(0, -10), Vector2(-2, -4), Vector2(0, 0), Vector2(2, -4)]), "color": Color(1, 1, 1, 0.5), "z": 3},
 		],
 		"lines": [
 			{"points": body, "color": accent, "width": 2.0, "z": 4},
 			{"points": blade_l, "color": Color(0.95, 0.15, 0.2, 0.85), "width": 1.4, "z": 4},
 			{"points": blade_r, "color": Color(0.95, 0.15, 0.2, 0.85), "width": 1.4, "z": 4},
 			{"points": PackedVector2Array([Vector2(0, -32), Vector2(0, -16)]), "color": Color(1, 0.4, 0.35, 0.9), "width": 1.6, "z": 3},
+			{"points": PackedVector2Array([Vector2(-38, -8), Vector2(-42, 4), Vector2(-36, 2)]), "color": Color(1.0, 0.3, 0.35, 0.9), "width": 1.2, "z": 4},
+			{"points": PackedVector2Array([Vector2(38, -8), Vector2(42, 4), Vector2(36, 2)]), "color": Color(1.0, 0.3, 0.35, 0.9), "width": 1.2, "z": 4},
 		],
 		"boosters": [
 			{"x": 0.0, "y": 23.0, "w": 3.0},
@@ -740,6 +841,12 @@ func _drifter() -> Dictionary:
 	var wing_r := PackedVector2Array([
 		Vector2(8, 0), Vector2(28, 8), Vector2(30, 16), Vector2(20, 18), Vector2(8, 12)
 	])
+	var crystal_l1 := PackedVector2Array([
+		Vector2(-12, 2), Vector2(-24, 7), Vector2(-14, 10)
+	])
+	var crystal_r1 := PackedVector2Array([
+		Vector2(12, 2), Vector2(24, 7), Vector2(14, 10)
+	])
 	var accent := Color(0.9, 0.95, 1.0, 1)
 	return {
 		"name": "AURORA DRIFTER",
@@ -761,12 +868,14 @@ func _drifter() -> Dictionary:
 		"explosion_color": Color(0.85, 0.7, 1.0, 1.0),
 		"accent": accent,
 		"polygons": [
-			{"points": wing_l, "color": Color(0.1, 0.08, 0.2, 1), "z": -1},
-			{"points": wing_r, "color": Color(0.1, 0.08, 0.2, 1), "z": -1},
-			{"points": body, "color": Color(0.08, 0.06, 0.14, 1), "z": 0},
+			{"points": wing_l, "color": Color(0.08, 0.05, 0.16, 1), "z": -1},
+			{"points": wing_r, "color": Color(0.08, 0.05, 0.16, 1), "z": -1},
+			{"points": body, "color": Color(0.06, 0.04, 0.12, 1), "z": 0},
 			{"points": facet_l, "color": Color(0.6, 0.3, 1.0, 0.55), "z": 1},
 			{"points": facet_r, "color": Color(0.3, 0.9, 1.0, 0.55), "z": 1},
 			{"points": facet_low, "color": Color(1.0, 0.5, 0.9, 0.5), "z": 1},
+			{"points": crystal_l1, "color": Color(0.3, 0.9, 1.0, 0.45), "z": 2},
+			{"points": crystal_r1, "color": Color(0.6, 0.3, 1.0, 0.45), "z": 2},
 		],
 		"lines": [
 			{"points": body, "color": accent, "width": 1.8, "z": 4},
@@ -775,6 +884,8 @@ func _drifter() -> Dictionary:
 			{"points": PackedVector2Array([Vector2(0, -40), Vector2(0, 18)]), "color": Color(1, 1, 1, 0.5), "width": 1.0, "z": 3},
 			{"points": PackedVector2Array([Vector2(0, -40), Vector2(-2, 6)]), "color": Color(0.9, 0.6, 1.0, 0.6), "width": 1.0, "z": 3},
 			{"points": PackedVector2Array([Vector2(0, -40), Vector2(2, 6)]), "color": Color(0.6, 0.95, 1.0, 0.6), "width": 1.0, "z": 3},
+			{"points": PackedVector2Array([Vector2(-28, 8), Vector2(-30, 16), Vector2(-20, 18)]), "color": Color(0.7, 0.5, 1.0, 0.85), "width": 1.1, "z": 4},
+			{"points": PackedVector2Array([Vector2(28, 8), Vector2(30, 16), Vector2(20, 18)]), "color": Color(0.5, 0.8, 1.0, 0.85), "width": 1.1, "z": 4},
 		],
 		"boosters": [
 			{"x": 0.0, "y": 25.0, "w": 2.6},
