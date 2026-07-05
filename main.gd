@@ -34,10 +34,12 @@ enum GameState {
 	STATE_MISSION_PANEL = 9,
 	STATE_LEVEL_MAP = 10,
 	STATE_SHIP_HANGAR = 11,
-	STATE_SHIP_PLAYGROUND = 12
+	STATE_SHIP_PLAYGROUND = 12,
+	STATE_BOSS_TEST_SELECT = 13
 }
 
 var current_state: int = GameState.STATE_MAIN_MENU
+var is_boss_test_mode: bool = false
 
 const LASER_STYLES = ["sine_chirp", "galaga_retro", "mario_jump", "pac_waka"]
 const LASER_STYLE_NAMES = {
@@ -155,6 +157,10 @@ func _ready() -> void:
 	%NextSoundBtn.pressed.connect(func(): cycle_laser_style(1))
 	%ResetScoresBtn.pressed.connect(reset_high_scores)
 	%SettingsBackBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
+	if %BossTestSelectBtn:
+		%BossTestSelectBtn.pressed.connect(func(): set_state(GameState.STATE_BOSS_TEST_SELECT))
+	if %BossTestBackBtn:
+		%BossTestBackBtn.pressed.connect(func(): set_state(GameState.STATE_SETTINGS_PANEL))
 
 	# Ship Hangar
 	%ShipHangarBtn.pressed.connect(func(): set_state(GameState.STATE_SHIP_HANGAR))
@@ -170,8 +176,20 @@ func _ready() -> void:
 
 	%SubmitScoreBtn.pressed.connect(submit_high_score)
 	%NextLevelBtn.pressed.connect(advance_level)
-	%LevelCompleteMapBtn.pressed.connect(func(): set_state(GameState.STATE_LEVEL_MAP))
-	%VictoryBackBtn.pressed.connect(func(): set_state(GameState.STATE_LEVEL_MAP))
+	%LevelCompleteMapBtn.pressed.connect(func(): 
+		if is_boss_test_mode:
+			is_boss_test_mode = false
+			set_state(GameState.STATE_SETTINGS_PANEL)
+		else:
+			set_state(GameState.STATE_LEVEL_MAP)
+	)
+	%VictoryBackBtn.pressed.connect(func(): 
+		if is_boss_test_mode:
+			is_boss_test_mode = false
+			set_state(GameState.STATE_SETTINGS_PANEL)
+		else:
+			set_state(GameState.STATE_LEVEL_MAP)
+	)
 
 	set_state(GameState.STATE_MAIN_MENU)
 
@@ -280,6 +298,7 @@ func set_state(new_state: int) -> void:
 	%LevelMapScreen.visible = (new_state == GameState.STATE_LEVEL_MAP)
 	%ShipHangarScreen.visible = (new_state == GameState.STATE_SHIP_HANGAR)
 	%PlaygroundOverlay.visible = (new_state == GameState.STATE_SHIP_PLAYGROUND)
+	%BossTestSelectScreen.visible = (new_state == GameState.STATE_BOSS_TEST_SELECT)
 
 	if new_state == GameState.STATE_MAIN_MENU:
 		clear_game_entities()
@@ -331,11 +350,20 @@ func set_state(new_state: int) -> void:
 			player.set_process(false)
 			if player.has_node("ShootTimer"):
 				player.get_node("ShootTimer").stop()
+		if %NextLevelBtn:
+			%NextLevelBtn.visible = not is_boss_test_mode
+		if %LevelCompleteMapBtn:
+			if is_boss_test_mode:
+				%LevelCompleteMapBtn.text = "BACK TO TEST SELECTION"
+			else:
+				%LevelCompleteMapBtn.text = "MAP" 
 	elif new_state == GameState.STATE_SHIP_HANGAR:
 		if ship_hangar and ship_hangar.has_method("enter_hangar"):
 			ship_hangar.enter_hangar()
 	elif new_state == GameState.STATE_SHIP_PLAYGROUND:
 		enter_playground()
+	elif new_state == GameState.STATE_BOSS_TEST_SELECT:
+		populate_boss_test_list()
 
 func _update_sectors_cleared_label() -> void:
 	var label = %SectorsClearedLabel
@@ -414,6 +442,8 @@ func spawn_enemy() -> void:
 				boss.speed = 70.0
 				add_child(boss)
 		else:
+			if is_boss_test_mode:
+				return
 			if randf() < 0.15:
 				var meteor = enemy_scene.instantiate()
 				meteor.enemy_type = 1
@@ -963,9 +993,17 @@ func _input(event: InputEvent) -> void:
 	var is_tap = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)
 	if is_tap:
 		if current_state == GameState.STATE_GAME_OVER:
-			set_state(GameState.STATE_LEVEL_MAP)
+			if is_boss_test_mode:
+				is_boss_test_mode = false
+				set_state(GameState.STATE_SETTINGS_PANEL)
+			else:
+				set_state(GameState.STATE_LEVEL_MAP)
 		elif current_state == GameState.STATE_VICTORY:
-			set_state(GameState.STATE_LEVEL_MAP)
+			if is_boss_test_mode:
+				is_boss_test_mode = false
+				set_state(GameState.STATE_SETTINGS_PANEL)
+			else:
+				set_state(GameState.STATE_LEVEL_MAP)
 
 func render_level_map() -> void:
 	var map_content = %MapContent
@@ -2116,3 +2154,125 @@ func _special_prism_beam() -> void:
 				explosion.scale = Vector2(0.6, 0.6)
 				add_child(explosion)
 				t.queue_free()
+
+
+# ── Boss Battle Test Mode ──────────────────────────────────────────────
+
+const BOSS_TEST_LEVELS = [5, 10, 15, 18, 20, 21, 24, 25, 26, 28, 30, 32, 34, 35, 40, 45, 50]
+
+func get_boss_info_for_level(lvl: int) -> Dictionary:
+	var name = "Vanguard Outpost"
+	var count = get_boss_count(lvl)
+	var profile = 1
+	
+	if lvl % 20 == 5:
+		name = "Vanguard"
+		profile = 1
+	elif lvl % 20 == 10:
+		name = "Goliath"
+		profile = 2
+	elif lvl % 20 == 15:
+		name = "Carrier"
+		profile = 3
+	elif lvl % 20 == 0:
+		name = "Dreadnought"
+		profile = 4
+	else:
+		name = "Vanguard"
+		profile = 1
+		
+	var desc = "%s" % [name]
+	if count > 1:
+		desc += " (x%d)" % count
+	if lvl == 50:
+		desc = "Final Showdown (Sequential)"
+		
+	var color = Color(1.0, 0.0, 0.47) # Vanguard (Pink)
+	if profile == 2:
+		color = Color(1.0, 0.6, 0.0) # Goliath (Orange)
+	elif profile == 3:
+		color = Color(0.0, 1.0, 0.8) # Carrier (Cyan)
+	elif profile == 4:
+		color = Color(0.66, 0.23, 1.0) # Dreadnought (Purple)
+		
+	return {
+		"name": name,
+		"desc": desc,
+		"color": color,
+		"profile": profile
+	}
+
+func populate_boss_test_list() -> void:
+	var list = %BossList
+	if not list:
+		return
+		
+	for child in list.get_children():
+		child.queue_free()
+		
+	for lvl in BOSS_TEST_LEVELS:
+		var info = get_boss_info_for_level(lvl)
+		
+		var btn = Button.new()
+		btn.custom_minimum_size = Vector2(0, 60)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		
+		var style = StyleBoxFlat.new()
+		style.bg_color = Color(0.03, 0.03, 0.08, 0.7)
+		style.border_width_left = 3
+		style.border_color = info.color
+		style.shadow_color = Color(info.color.r, info.color.g, info.color.b, 0.1)
+		style.shadow_size = 4
+		style.set_corner_radius_all(4)
+		
+		btn.add_theme_stylebox_override("normal", style)
+		btn.add_theme_stylebox_override("hover", style)
+		btn.add_theme_stylebox_override("pressed", style)
+		
+		var hbox = HBoxContainer.new()
+		hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		
+		var spacer = Control.new()
+		spacer.custom_minimum_size = Vector2(12, 0)
+		hbox.add_child(spacer)
+		
+		var stage_lbl = Label.new()
+		stage_lbl.text = "STAGE " + str(lvl)
+		stage_lbl.add_theme_font_size_override("font_size", 18)
+		stage_lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
+		hbox.add_child(stage_lbl)
+		
+		var desc_lbl = Label.new()
+		desc_lbl.text = " - " + info.desc
+		desc_lbl.add_theme_font_size_override("font_size", 14)
+		desc_lbl.add_theme_color_override("font_color", info.color)
+		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hbox.add_child(desc_lbl)
+		
+		var action_lbl = Label.new()
+		action_lbl.text = "FIGHT ▶ "
+		action_lbl.add_theme_font_size_override("font_size", 14)
+		action_lbl.add_theme_color_override("font_color", Color(1, 0.85, 0, 0.9))
+		hbox.add_child(action_lbl)
+		
+		var spacer2 = Control.new()
+		spacer2.custom_minimum_size = Vector2(16, 0)
+		hbox.add_child(spacer2)
+		
+		btn.add_child(hbox)
+		btn.pressed.connect(func(): start_boss_test(lvl))
+		list.add_child(btn)
+
+func start_boss_test(lvl: int) -> void:
+	is_boss_test_mode = true
+	start_game_at_level(lvl)
+	
+	# Bypass normal enemy wave objectives
+	level_goal_kills = 0
+	level_current_kills = 0
+	
+	# Instantiate and spawn the boss immediately
+	spawn_enemy()

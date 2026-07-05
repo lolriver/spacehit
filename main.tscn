@@ -1170,6 +1170,16 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_PurpleNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_PurpleNeon")
 text = "▶ SHIP HANGAR"
 
+[node name="BossTestSelectBtn" type="Button" parent="UI/SettingsPanel/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+theme_override_colors/font_color = Color(1.0, 0.0, 0.47, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_MagentaNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
+text = "▶ BOSS BATTLE TEST"
+
 [node name="ResetScoresBtn" type="Button" parent="UI/SettingsPanel/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 54)
@@ -2111,3 +2121,74 @@ theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("StyleBoxFlat_MagentaNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
 text = "BACK TO HANGAR"
+
+
+[node name="BossTestSelectScreen" type="Control" parent="UI"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Overlay" type="ColorRect" parent="UI/BossTestSelectScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.015, 0.04, 0.95)
+
+[node name="VBox" type="VBoxContainer" parent="UI/BossTestSelectScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 40.0
+offset_top = 80.0
+offset_right = -40.0
+offset_bottom = -40.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 20
+
+[node name="Title" type="Label" parent="UI/BossTestSelectScreen/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0, 0.47, 1)
+theme_override_colors/font_outline_color = Color(1, 0, 0.3, 0.3)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 32
+text = "BOSS BATTLE TEST"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="UI/BossTestSelectScreen/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.65, 0.7, 0.8)
+theme_override_font_sizes/font_size = 14
+text = "Fight and test any sector boss directly. Reentry is free."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="UI/BossTestSelectScreen/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BossList" type="VBoxContainer" parent="UI/BossTestSelectScreen/VBox/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="BossTestBackBtn" type="Button" parent="UI/BossTestSelectScreen/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
+text = "BACK TO SETTINGS"
