@@ -10,8 +10,32 @@ var max_health: int = 1
 var velocity: Vector2 = Vector2.ZERO
 
 # Boss profiles configurations
-var boss_profile: int = 1 # 1: Vanguard (Stg 5), 2: Goliath (Stg 10), 3: Carrier (Stg 15), 4: Dreadnought (Stg 20)
+var boss_profile: int = 0 # 1: Vanguard (Stg 5), 2: Goliath (Stg 10), 3: Carrier (Stg 15), 4: Dreadnought (Stg 20)
 var is_boss_shielded: bool = false
+var boss_target_y: float = 290.0
+var is_boss_arrived: bool = false
+var boss_hover_timer: float = 0.0
+var damage_flash_timer: float = 0.0
+
+# Static caches to prevent runtime disk I/O hitches during boss fights
+static var _cached_enemy_scene: PackedScene = null
+static var _cached_beam_scene: PackedScene = null
+static var _cached_pickup_scene: PackedScene = null
+
+static func _get_enemy_scene() -> PackedScene:
+	if not _cached_enemy_scene:
+		_cached_enemy_scene = load("res://enemy.tscn")
+	return _cached_enemy_scene
+
+static func _get_beam_scene() -> PackedScene:
+	if not _cached_beam_scene:
+		_cached_beam_scene = load("res://boss_beam.tscn")
+	return _cached_beam_scene
+
+static func _get_pickup_scene() -> PackedScene:
+	if not _cached_pickup_scene:
+		_cached_pickup_scene = load("res://pickup.tscn")
+	return _cached_pickup_scene
 
 # Movement & Action States
 var time_elapsed: float = 0.0
@@ -29,8 +53,8 @@ func _ready() -> void:
 	
 	spawn_x = position.x
 	
-	# Determine Boss Profile based on Stage Number
-	if enemy_type == 5:
+	# Determine Boss Profile based on Stage Number if not already customized
+	if enemy_type == 5 and boss_profile == 0:
 		var main_scene = get_tree().current_scene
 		var stage = main_scene.current_level if main_scene and "current_level" in main_scene else 5
 		if stage % 20 == 5: boss_profile = 1
@@ -299,6 +323,10 @@ func setup_boss_profile() -> void:
 
 func _physics_process(delta: float) -> void:
 	time_elapsed += delta
+	if damage_flash_timer > 0.0:
+		damage_flash_timer -= delta
+		if damage_flash_timer <= 0.0 and enemy_type != 3 and enemy_type != 6:
+			modulate = Color.WHITE
 	
 	match enemy_type:
 		3: # Kamikaze
@@ -330,10 +358,15 @@ func _physics_process(delta: float) -> void:
 				var player_x = player_node.global_position.x
 				position.x = lerp(position.x, player_x, 1.5 * delta)
 		5: # Boss Movement Control
-			if position.y < 180.0:
+			if not is_boss_arrived:
 				position.y += speed * delta
+				if position.y >= boss_target_y:
+					position.y = boss_target_y
+					is_boss_arrived = true
+					boss_hover_timer = 0.0
 			else:
-				position.y = 180.0
+				boss_hover_timer += delta
+				position.y = boss_target_y + sin(boss_hover_timer * 1.5) * 10.0
 				# Goliath swings faster, Leviathan slower, Dreadnought swings in wider margins
 				var swing_speed = 1.2
 				var swing_width = 200.0
@@ -350,7 +383,7 @@ func _physics_process(delta: float) -> void:
 				if current_active >= 2:
 					swing_width *= 0.4
 					
-				position.x = spawn_x + sin(time_elapsed * swing_speed) * swing_width
+				position.x = spawn_x + sin(boss_hover_timer * swing_speed) * swing_width
 		_: # Normal, Fast, Heavy
 			if velocity != Vector2.ZERO:
 				position += velocity * delta
@@ -399,7 +432,7 @@ func boss_shoot() -> void:
 
 func boss_spawn_meteor() -> void:
 	if get_parent() and get_tree().paused == false:
-		var meteor = load("res://enemy.tscn").instantiate()
+		var meteor = _get_enemy_scene().instantiate()
 		meteor.enemy_type = 1 # TYPE_FAST
 		meteor.position = global_position + Vector2(randf_range(-80.0, 80.0), 30)
 		meteor.speed = randf_range(300.0, 450.0)
@@ -436,7 +469,7 @@ func toggle_goliath_shield() -> void:
 
 func carrier_spawn_fighter() -> void:
 	if get_parent() and get_tree().paused == false:
-		var f = load("res://enemy.tscn").instantiate()
+		var f = _get_enemy_scene().instantiate()
 		f.enemy_type = 4 # TYPE_FIGHTER
 		f.position = global_position + Vector2(randf_range(-100.0, 100.0), 30)
 		f.speed = randf_range(160.0, 220.0)
@@ -456,7 +489,7 @@ func carrier_shoot_homing() -> void:
 
 func dreadnought_shoot_beam() -> void:
 	if get_parent() and get_tree().paused == false:
-		var beam_scene = load("res://boss_beam.tscn")
+		var beam_scene = _get_beam_scene()
 		if beam_scene:
 			var b = beam_scene.instantiate()
 			b.position = Vector2(position.x, position.y + 40.0)
@@ -485,7 +518,7 @@ func _on_area_entered(area: Area2D) -> void:
 		if enemy_type == 5 and is_boss_shielded:
 			area.call_deferred("queue_free")
 			modulate = Color(0.0, 3.0, 3.0, 1.0)
-			get_tree().create_timer(0.08).timeout.connect(func(): modulate = Color.WHITE)
+			damage_flash_timer = 0.08
 			return
 			
 		area.call_deferred("queue_free")
@@ -505,7 +538,7 @@ func take_damage(amount: int = 1) -> void:
 	
 	# Impact white flashing
 	modulate = Color(3.0, 3.0, 3.0, 1.0)
-	get_tree().create_timer(0.08).timeout.connect(func(): modulate = Color.WHITE)
+	damage_flash_timer = 0.08
 	
 	# Sync Boss HP
 	if enemy_type == 5:
@@ -590,7 +623,7 @@ func take_damage(amount: int = 1) -> void:
 
 func spawn_fragments() -> void:
 	for i in range(2):
-		var frag = load("res://enemy.tscn").instantiate()
+		var frag = _get_enemy_scene().instantiate()
 		frag.enemy_type = 0 # TYPE_NORMAL
 		frag.position = position
 		var side_dir = -1.0 if i == 0 else 1.0
@@ -622,7 +655,7 @@ func check_spawn_pickup() -> void:
 		spawn_chance = 1.0 # 100% chance on bosses
 	
 	if roll < spawn_chance:
-		var pickup_scene = load("res://pickup.tscn")
+		var pickup_scene = _get_pickup_scene()
 		if pickup_scene:
 			var pickup = pickup_scene.instantiate()
 			pickup.global_position = global_position

@@ -24,7 +24,11 @@ func _ready() -> void:
 	_generate_all_sounds()
 
 func _setup_buses() -> void:
-	# Create dedicated SFX bus with space-themed effects
+	# Create dedicated SFX bus if not already present
+	var existing = AudioServer.get_bus_index("SFX")
+	if existing != -1:
+		return
+		
 	var idx = AudioServer.bus_count
 	AudioServer.add_bus(idx)
 	AudioServer.set_bus_name(idx, "SFX")

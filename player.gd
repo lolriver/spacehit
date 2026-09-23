@@ -5,9 +5,15 @@ extends Area2D
 @onready var shoot_timer: Timer = $ShootTimer
 @onready var laser_spawn: Marker2D = $LaserSpawn
 @onready var booster: Line2D = $Booster
+@onready var booster_left: Line2D = get_node_or_null("BoosterLeft")
+@onready var booster_right: Line2D = get_node_or_null("BoosterRight")
+@onready var booster_core: Line2D = get_node_or_null("BoosterCore")
+@onready var booster_left_core: Line2D = get_node_or_null("BoosterLeftCore")
+@onready var booster_right_core: Line2D = get_node_or_null("BoosterRightCore")
 
 # Gameplay stats
 var lives: int = 3
+var max_lives: int = 3
 var shield: int = 5
 var max_shield: int = 5
 var boost: float = 4.0
@@ -45,8 +51,7 @@ func reset_player_stats(level: int = 1) -> void:
 	var bonus = (level - 1) / 10
 	max_shield = 5 + bonus
 	max_boost = 4.0 + float(bonus)
-	var max_lives = 3 + bonus
-	
+	max_lives = 3 + bonus
 	lives = max_lives
 	shield = max_shield
 	boost = max_boost
@@ -172,11 +177,11 @@ func _process(delta: float) -> void:
 
 	# 5. Triple Booster Visual Flame Animation (center + wing-tips)
 	if booster:
-		var bl = get_node_or_null("BoosterLeft")
-		var br = get_node_or_null("BoosterRight")
-		var bc = get_node_or_null("BoosterCore")
-		var blc = get_node_or_null("BoosterLeftCore")
-		var brc = get_node_or_null("BoosterRightCore")
+		var bl = booster_left
+		var br = booster_right
+		var bc = booster_core
+		var blc = booster_left_core
+		var brc = booster_right_core
 		
 		if is_boosting:
 			# Center flame - big and magenta

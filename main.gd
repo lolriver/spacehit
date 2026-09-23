@@ -443,12 +443,15 @@ func spawn_enemy() -> void:
 						
 				if bosses_to_spawn == 1:
 					boss.position = Vector2(360.0, -120.0)
+					boss.boss_target_y = 290.0
 					if current_level >= 50 and level_50_phase == 2:
 						boss.add_to_group("final_boss")
 				elif bosses_to_spawn == 2:
 					boss.position = Vector2(200.0 + i * 320.0, -120.0 - (i % 2) * 40.0)
+					boss.boss_target_y = 280.0 + (i % 2) * 50.0
 				elif bosses_to_spawn == 3:
 					boss.position = Vector2(120.0 + i * 240.0, -120.0 - (i % 2) * 60.0)
+					boss.boss_target_y = 270.0 if i == 1 else 320.0
 				boss.speed = 70.0
 				add_child(boss)
 		else:
@@ -657,16 +660,19 @@ var boss_entrance_tween: Tween = null
 
 func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 	if boss_panel and boss_progress_bar:
-		# If the health bar is already visible and we are adding another boss of the same name/stage,
+		# If the health bar is already visible (multi-boss wave),
 		# accumulate the max health to show the combined total bar!
-		if boss_panel.visible and boss_name == p_boss_name:
+		if boss_panel.visible:
 			boss_max_health += max_hp
 			boss_health += max_hp
 			boss_progress_bar.max_value = boss_max_health
 			boss_progress_bar.value = boss_health
-			var hp_label = get_node_or_null("%BossHPLabel")
-			if hp_label:
-				hp_label.text = "100%"
+			var name_lbl = get_node_or_null("%BossNameLabel")
+			if name_lbl and boss_name != p_boss_name:
+				name_lbl.text = "SECTOR ARMADA FLEET"
+			var hp_lbl = get_node_or_null("%BossHPLabel")
+			if hp_lbl:
+				hp_lbl.text = "100%"
 			return
 
 		SoundManager.play("boss_entrance")
@@ -1503,6 +1509,8 @@ func start_game_at_level(level_num: int) -> void:
 	level_goal_kills = 15 + current_level * 5
 	level_current_kills = 0
 	is_boss_active = false
+	active_bosses = 0
+	level_50_phase = 0
 	survival_timer = 0.0
 	if boss_panel:
 		boss_panel.hide()

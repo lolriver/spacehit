@@ -121,7 +121,6 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 func _on_area_entered(area: Area2D) -> void:
-	print("[Pickup] Area entered: ", area.name, " (groups: ", area.get_groups(), ")")
 	if area.is_in_group("player"):
 		apply_pickup(area)
 		# Spawn a small flash effect
@@ -129,16 +128,16 @@ func _on_area_entered(area: Area2D) -> void:
 		queue_free()
 
 func apply_pickup(player: Area2D) -> void:
-	print("[Pickup] Applying pickup type: ", pickup_type, " to player. Current lives: ", player.lives, ", shield: ", player.shield)
 	match pickup_type:
 		PickupType.SHIELD:
-			# Increase shield by 1, capped at maximum (5)
+			# Increase shield by 1, capped at maximum
 			player.shield = min(player.max_shield, player.shield + 1)
 			player.update_hud()
 			SoundManager.play("pickup_shield")
 		PickupType.HEART:
-			# Increase lives by 1, capped at maximum (3)
-			player.lives = min(3, player.lives + 1)
+			# Increase lives by 1, capped at player's scaled maximum
+			var max_l = player.get("max_lives") if "max_lives" in player else 3
+			player.lives = min(max_l, player.lives + 1)
 			player.update_hud()
 			SoundManager.play("pickup_heart")
 		PickupType.WEAPON:
@@ -150,8 +149,6 @@ func apply_pickup(player: Area2D) -> void:
 				player.bombs = min(3, player.bombs + 1)
 				player.update_hud()
 				SoundManager.play("pickup_shield") # Placeholder sound
-			
-	print("[Pickup] After applying - lives: ", player.lives, ", shield: ", player.shield)
 
 func _spawn_pickup_flash() -> void:
 	var flash_node = Node2D.new()

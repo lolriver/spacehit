@@ -52,31 +52,25 @@ func _build_stars() -> void:
 			var x := randf_range(0.0, SCREEN_W)
 			var y := randf_range(WRAP_TOP, SCREEN_H)
 
-			# Two-point vertical streak (top → bottom)
-			star.add_point(Vector2(x, y))
-			star.add_point(Vector2(x, y + streak))
+			# Two-point vertical streak at local origin (triangulated once)
+			star.add_point(Vector2.ZERO)
+			star.add_point(Vector2(0, streak))
+			star.position = Vector2(x, y)
 
 			add_child(star)
-			_stars.append({ "node": star, "speed": speed, "streak": streak })
+			_stars.append({ "node": star, "speed": speed })
 
 
 func _move_stars(delta: float) -> void:
 	for s in _stars:
 		var star: Line2D = s["node"]
 		var speed: float = s["speed"]
-		var streak: float = s["streak"]
-		var dy := speed * delta
-
-		var p0 := star.get_point_position(0)
-		p0.y += dy
+		star.position.y += speed * delta
 
 		# Wrap when the top of the streak passes the bottom threshold
-		if p0.y > WRAP_BOTTOM:
-			p0.y = WRAP_TOP
-			p0.x = randf_range(0.0, SCREEN_W)
-
-		star.set_point_position(0, p0)
-		star.set_point_position(1, Vector2(p0.x, p0.y + streak))
+		if star.position.y > WRAP_BOTTOM:
+			star.position.y = WRAP_TOP
+			star.position.x = randf_range(0.0, SCREEN_W)
 
 # -----------------------------------------------------------------------
 #  NEBULA GLOW

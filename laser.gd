@@ -15,6 +15,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	# Move along velocity
 	position += velocity * delta
+	if position.y < -100.0 or position.y > 1400.0 or position.x < -100.0 or position.x > 820.0:
+		queue_free()
 
 func _on_screen_exited() -> void:
 	queue_free()

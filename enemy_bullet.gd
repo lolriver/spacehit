@@ -22,6 +22,9 @@ func _physics_process(delta: float) -> void:
 		position += velocity * delta
 	else:
 		position.y += speed * delta
+		
+	if position.y > 1380.0 or position.y < -150.0 or position.x < -150.0 or position.x > 870.0:
+		queue_free()
 
 func _on_area_entered(area: Area2D) -> void:
 	if area.is_in_group("player"):
