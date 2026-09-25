@@ -21,6 +21,16 @@ var max_boost: float = 4.0
 var weapon_level: int = 1
 var bombs: int = 1
 
+# Custom Ship Configuration
+var speed_multiplier: float = 1.0
+var custom_fire_rate: float = 0.2
+var custom_laser_color: Color = Color.TRANSPARENT
+var custom_laser_pattern: String = "single"
+var custom_bullet_shape: String = "bolt"
+var custom_bullet_width: float = 3.0
+var custom_bullet_glow_width: float = 10.0
+var custom_boosters: Array = []
+
 # Sensitivity control
 var sensitivity: float = 1.6 # Can be adjusted (1.0 to 3.0) via Settings
 
@@ -41,6 +51,21 @@ var double_tap_threshold: float = 0.3 # 300ms window
 
 var viewport_width: float = 720.0
 var half_width: float = 30.0
+
+func _get_main() -> Node:
+	var p = get_parent()
+	if p and "current_level" in p:
+		return p
+	if is_inside_tree() and get_tree() and get_tree().current_scene:
+		return get_tree().current_scene
+	return null
+
+func trigger_haptic(ms: int = 50) -> void:
+	var main_scene = _get_main()
+	if main_scene and main_scene.has_method("trigger_haptic"):
+		main_scene.trigger_haptic(ms)
+	elif Input.has_method("vibrate_handheld"):
+		Input.vibrate_handheld(ms)
 
 func _ready() -> void:
 	viewport_width = get_viewport_rect().size.x
@@ -78,13 +103,18 @@ func _input(event: InputEvent) -> void:
 	var is_tap = (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed)
 	if is_tap:
 		var ignore = false
-		var main_scene = get_tree().current_scene
+		var main_scene = _get_main()
 		if main_scene:
 			var boost_btn = main_scene.get_node_or_null("%BoostButton")
 			if boost_btn and boost_btn.is_visible_in_tree() and boost_btn.get_global_rect().has_point(event.position):
 				ignore = true
 			var pause_btn = main_scene.get_node_or_null("%PauseButton")
 			if pause_btn and pause_btn.is_visible_in_tree() and pause_btn.get_global_rect().has_point(event.position):
+				ignore = true
+			var bomb_btn = main_scene.get_node_or_null("%BombButton")
+			if not bomb_btn and "bomb_button" in main_scene:
+				bomb_btn = main_scene.bomb_button
+			if bomb_btn and bomb_btn.is_visible_in_tree() and bomb_btn.get_global_rect().has_point(event.position):
 				ignore = true
 				
 		if not ignore:
@@ -100,7 +130,7 @@ func _process(delta: float) -> void:
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		var mouse_pos = get_global_mouse_position()
 		var ignore_click = false
-		var main_scene = get_tree().current_scene
+		var main_scene = _get_main()
 		
 		if main_scene:
 			# Check Boost Overdrive Button
@@ -112,10 +142,17 @@ func _process(delta: float) -> void:
 			var pause_btn = main_scene.get_node_or_null("%PauseButton")
 			if pause_btn and pause_btn.is_visible_in_tree() and pause_btn.get_global_rect().has_point(mouse_pos):
 				ignore_click = true
+
+			# Check HUD Bomb Button
+			var bomb_btn = main_scene.get_node_or_null("%BombButton")
+			if not bomb_btn and "bomb_button" in main_scene:
+				bomb_btn = main_scene.bomb_button
+			if bomb_btn and bomb_btn.is_visible_in_tree() and bomb_btn.get_global_rect().has_point(mouse_pos):
+				ignore_click = true
 					
 		if not ignore_click:
 			var target_x = clamp(mouse_pos.x, half_width, viewport_width - half_width)
-			var actual_speed = sensitivity * 15.0
+			var actual_speed = sensitivity * 15.0 * speed_multiplier
 			if is_boosting:
 				actual_speed *= 1.8 # 80% faster movement slide when boosting!
 			position.x = lerp(position.x, target_x, actual_speed * delta)
@@ -144,12 +181,14 @@ func _process(delta: float) -> void:
 
 	# 3. Boost Overdrive Firing Speed Handler
 	var want_boost = is_boost_button_pressed or is_double_tap_boosting
+	var base_rate = custom_fire_rate if custom_fire_rate > 0.0 else 0.2
 	if want_boost and boost > 0.0:
 		if not is_boosting:
 			is_boosting = true
-			shoot_timer.wait_time = 0.1 # Double firing rate
+			shoot_timer.wait_time = base_rate * 0.5 # Double firing rate
 			shoot_timer.start()
 			SoundManager.play("boost")
+			trigger_haptic(40)
 		boost -= delta * 1.5 # Drains in ~2.7 seconds
 		if boost < 0.0:
 			boost = 0.0
@@ -157,7 +196,7 @@ func _process(delta: float) -> void:
 	else:
 		if is_boosting:
 			is_boosting = false
-			shoot_timer.wait_time = 0.2 # Normal firing rate
+			shoot_timer.wait_time = base_rate # Normal firing rate
 			shoot_timer.start()
 		if boost < max_boost:
 			boost += delta * 0.5 # Recharges in 8 seconds
@@ -175,8 +214,31 @@ func _process(delta: float) -> void:
 		if shield >= max_shield:
 			shield_recharge_timer = 0.0
 
-	# 5. Triple Booster Visual Flame Animation (center + wing-tips)
-	if booster:
+	# 5. Booster Visual Flame Animation (Custom Hangar Ship or Falcon Default)
+	if custom_boosters.size() > 0:
+		for b in custom_boosters:
+			if not is_instance_valid(b["main"]) or not is_instance_valid(b["core"]):
+				continue
+			var flick := randf_range(0.7, 1.0)
+			var mult: float = 1.6 if is_boosting else 1.0
+			var x: float = b["x"]
+			var y: float = b["y"]
+			var w: float = b["w"]
+			var flame_len = (randf_range(14.0, 22.0) if not is_boosting else randf_range(26.0, 38.0)) * flick
+			b["main"].points = PackedVector2Array([
+				Vector2(x - w * mult, y),
+				Vector2(x, y + flame_len),
+				Vector2(x + w * mult, y)
+			])
+			b["main"].width = w * 2.2 * mult
+			b["main"].default_color = Color(1.0, 0.0, 0.47, 0.9) if is_boosting else b["base"]
+			b["core"].points = PackedVector2Array([
+				Vector2(x - w * 0.5 * mult, y),
+				Vector2(x, y + flame_len * 0.7),
+				Vector2(x + w * 0.5 * mult, y)
+			])
+			b["core"].default_color = Color(1.0, 0.7, 0.9, 0.95) if is_boosting else b["core_c"]
+	elif booster:
 		var bl = booster_left
 		var br = booster_right
 		var bc = booster_core
@@ -239,7 +301,7 @@ func take_damage() -> void:
 		return
 	
 	# Trigger screen shake or hit visual in main if possible
-	var main_scene = get_tree().current_scene
+	var main_scene = _get_main()
 	if main_scene and main_scene.has_method("spawn_player_hit_effect"):
 		main_scene.spawn_player_hit_effect(global_position)
 	
@@ -247,11 +309,13 @@ func take_damage() -> void:
 		shield -= 1
 		print("[Damage] Shield hit! Current shield: ", shield)
 		SoundManager.play("shield_hit")
+		trigger_haptic(100)
 		make_invulnerable(1.0) # Brief invulnerability
 	else:
 		lives -= 1
 		print("[Damage] Life lost! Current lives: ", lives)
 		SoundManager.play("explosion", -4.0)
+		trigger_haptic(250)
 		make_invulnerable(1.8) # Longer invulnerability for life loss
 		
 	# Lose weapon level on hit as penalty
@@ -270,7 +334,7 @@ func make_invulnerable(duration: float) -> void:
 	flash_timer = 0.0
 
 func update_hud() -> void:
-	var main_scene = get_tree().current_scene
+	var main_scene = _get_main()
 	if main_scene and main_scene.has_method("update_player_stats"):
 		main_scene.update_player_stats(lives, shield, boost, bombs)
 		
@@ -280,6 +344,7 @@ func use_bomb() -> void:
 	bombs -= 1
 	update_hud()
 	SoundManager.play("explosion")
+	trigger_haptic(350)
 	
 	# Create a visual shockwave from the ship
 	var shockwave = Polygon2D.new()
@@ -299,7 +364,7 @@ func use_bomb() -> void:
 	tween.tween_callback(shockwave.queue_free)
 	
 	# Massive screen shake
-	var main_scene = get_tree().current_scene
+	var main_scene = _get_main()
 	if main_scene and "shake_intensity" in main_scene:
 		main_scene.shake_intensity = 40.0
 		
@@ -327,7 +392,7 @@ func shoot_laser() -> void:
 		return
 	if laser_scene:
 		var effective_level = weapon_level
-		var main = get_tree().current_scene
+		var main = _get_main()
 		if main and "current_level" in main:
 			var lvl = main.current_level
 			if lvl < 15:
@@ -339,23 +404,60 @@ func shoot_laser() -> void:
 			else:
 				effective_level = min(effective_level, 4)
 				
-		match effective_level:
-			1:
-				_spawn_single_laser(0.0, 0.0)
-			2:
-				_spawn_single_laser(-12.0, 0.0)
-				_spawn_single_laser(12.0, 0.0)
-			3:
-				_spawn_single_laser(0.0, 0.0)
-				_spawn_single_laser(-15.0, -10.0)
-				_spawn_single_laser(15.0, 10.0)
-			4:
-				_spawn_single_laser(-6.0, 0.0)
-				_spawn_single_laser(6.0, 0.0)
-				_spawn_single_laser(-20.0, -15.0)
-				_spawn_single_laser(20.0, 15.0)
+		if custom_laser_pattern != "single":
+			_spawn_custom_pattern_lasers(effective_level)
+		else:
+			match effective_level:
+				1:
+					_spawn_single_laser(0.0, 0.0)
+				2:
+					_spawn_single_laser(-12.0, 0.0)
+					_spawn_single_laser(12.0, 0.0)
+				3:
+					_spawn_single_laser(0.0, 0.0)
+					_spawn_single_laser(-15.0, -10.0)
+					_spawn_single_laser(15.0, 10.0)
+				4:
+					_spawn_single_laser(-6.0, 0.0)
+					_spawn_single_laser(6.0, 0.0)
+					_spawn_single_laser(-20.0, -15.0)
+					_spawn_single_laser(20.0, 15.0)
 				
 		SoundManager.play("laser", -8.0) # Quieter since it fires rapidly
+
+func _spawn_custom_pattern_lasers(effective_level: int) -> void:
+	match custom_laser_pattern:
+		"triple":
+			_spawn_single_laser(0.0, 0.0)
+			_spawn_single_laser(-14.0, 0.0)
+			_spawn_single_laser(14.0, 0.0)
+			if effective_level >= 3:
+				_spawn_single_laser(-24.0, -12.0)
+				_spawn_single_laser(24.0, 12.0)
+		"spread":
+			_spawn_single_laser(0.0, 0.0)
+			_spawn_single_laser(-10.0, -12.0)
+			_spawn_single_laser(10.0, 12.0)
+			if effective_level >= 2:
+				_spawn_single_laser(-18.0, -22.0)
+				_spawn_single_laser(18.0, 22.0)
+		"burst":
+			_spawn_single_laser(-8.0, 0.0)
+			_spawn_single_laser(8.0, 0.0)
+			if effective_level >= 2:
+				_spawn_single_laser(-18.0, 0.0)
+				_spawn_single_laser(18.0, 0.0)
+		"wave":
+			var t = Time.get_ticks_msec() / 1000.0
+			var angle = sin(t * 8.0) * 12.0
+			_spawn_single_laser(0.0, angle)
+			_spawn_single_laser(-12.0, -angle)
+			_spawn_single_laser(12.0, angle)
+			if effective_level >= 3:
+				_spawn_single_laser(-20.0, -angle * 1.5)
+				_spawn_single_laser(20.0, angle * 1.5)
+		_:
+			_spawn_single_laser(0.0, 0.0)
 
 func _spawn_single_laser(offset_x: float, rotation_deg: float) -> void:
 	var laser = laser_scene.instantiate()
@@ -364,4 +466,7 @@ func _spawn_single_laser(offset_x: float, rotation_deg: float) -> void:
 	# Adjust velocity vector based on rotation so it flies outward
 	var rad = deg_to_rad(rotation_deg)
 	laser.velocity = Vector2(sin(rad), -cos(rad)) * laser.speed
+	if custom_laser_color != Color.TRANSPARENT:
+		if laser.has_method("set_style"):
+			laser.set_style(custom_laser_color, custom_bullet_width, custom_bullet_glow_width, custom_bullet_shape)
 	get_parent().add_child(laser)
