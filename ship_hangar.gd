@@ -59,6 +59,10 @@ func _ready() -> void:
 		overlay_node.add_child(bg_overlay)
 		bg_overlay.draw.connect(_draw_bg)
 
+	var equip_btn = get_node_or_null("%EquipShipBtn")
+	if equip_btn:
+		equip_btn.pressed.connect(_on_equip_btn_pressed)
+
 func _draw_bg() -> void:
 	if not bg_overlay: return
 	var rect = bg_overlay.get_rect()
@@ -77,12 +81,37 @@ func _draw_bg() -> void:
 	# Draw glowing orb in center
 	bg_overlay.draw_circle(Vector2(rect.size.x/2, rect.size.y/2 - 100), 300, Color(c.r, c.g, c.b, 0.04 + sin(time_passed)*0.015))
 
+const UNLOCK_LEVELS = [1, 5, 10, 15, 20, 25, 30, 35, 40, 45]
+
+func _get_main() -> Node:
+	var n = get_parent()
+	while n:
+		if "max_unlocked_level" in n:
+			return n
+		n = n.get_parent()
+	if is_inside_tree() and get_tree() and get_tree().current_scene:
+		return get_tree().current_scene
+	return null
+
+func is_ship_unlocked(idx: int) -> bool:
+	if idx < 0 or idx >= UNLOCK_LEVELS.size():
+		return false
+	var main_scene = _get_main()
+	var player_max = main_scene.max_unlocked_level if main_scene and "max_unlocked_level" in main_scene else 1
+	return player_max >= UNLOCK_LEVELS[idx]
+
 func get_ship_by_index(idx: int) -> Dictionary:
+	if SHIPS.is_empty():
+		_build_ships()
 	idx = clampi(idx, 0, SHIPS.size() - 1)
 	return SHIPS[idx]
 
 func enter_hangar() -> void:
-	current_index = clampi(current_index, 0, SHIPS.size() - 1)
+	var main_scene = _get_main()
+	if main_scene and "equipped_ship_index" in main_scene:
+		current_index = clampi(main_scene.equipped_ship_index, 0, SHIPS.size() - 1)
+	else:
+		current_index = clampi(current_index, 0, SHIPS.size() - 1)
 	build_ship(current_index)
 
 func prev_ship() -> void:
@@ -92,6 +121,13 @@ func prev_ship() -> void:
 func next_ship() -> void:
 	current_index = (current_index + 1) % SHIPS.size()
 	build_ship(current_index)
+
+func _on_equip_btn_pressed() -> void:
+	var main_scene = _get_main()
+	if main_scene and main_scene.has_method("equip_ship"):
+		main_scene.equip_ship(current_index)
+		SoundManager.play("pickup_shield")
+		build_ship(current_index)
 
 func build_ship(idx: int) -> void:
 	for c in pivot.get_children():
@@ -164,6 +200,27 @@ func build_ship(idx: int) -> void:
 	make_stat.call("FIRE RATE", str(design.get("fire_rate", 0.2)) + "s", c_accent)
 	make_stat.call("WEAPON", str(design.get("laser_pattern", "")).to_upper(), design.get("laser_color", c_accent))
 	make_stat.call("SPECIAL", str(design.get("special_name", "")), Color(1, 0.85, 0.3))
+
+	# Update Equip Button State
+	var equip_btn = get_node_or_null("%EquipShipBtn")
+	if equip_btn:
+		var main_scene = _get_main()
+		var player_max = main_scene.max_unlocked_level if main_scene and "max_unlocked_level" in main_scene else 1
+		var equipped_idx = main_scene.equipped_ship_index if main_scene and "equipped_ship_index" in main_scene else 0
+		var req_lvl = UNLOCK_LEVELS[idx]
+		
+		if player_max < req_lvl:
+			equip_btn.text = "🔒 UNLOCKS AT SECTOR %d" % req_lvl
+			equip_btn.disabled = true
+			equip_btn.add_theme_color_override("font_color", Color(0.7, 0.4, 0.4, 0.8))
+		elif idx == equipped_idx:
+			equip_btn.text = "✓ EQUIPPED"
+			equip_btn.disabled = true
+			equip_btn.add_theme_color_override("font_color", Color(0.2, 1.0, 0.5, 1.0))
+		else:
+			equip_btn.text = "EQUIP SHIP"
+			equip_btn.disabled = false
+			equip_btn.add_theme_color_override("font_color", c_accent)
 	
 	# Force bg redraw
 	if bg_overlay:
