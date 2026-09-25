@@ -72,7 +72,8 @@ var briefing_panel: PanelContainer = null
 var briefing_title: Label = null
 var briefing_desc: Label = null
 var briefing_goal: Label = null
-var map_player_ship: Polygon2D = null
+var map_player_ship: Node2D = null
+var map_ship_tween: Tween = null
 
 var viewport_width: float = 720.0
 var bomb_button: Button = null
@@ -101,6 +102,12 @@ var playground_explosion_color: Color = Color.WHITE
 var playground_ship_art: Node2D = null
 var playground_ship_boosters: Array = []
 var _playground_hidden_player_children: Array = []
+
+var equipped_ship_index: int = 0
+var haptics_enabled: bool = true
+var campaign_ship_art: Node2D = null
+var campaign_ship_boosters: Array = []
+var _campaign_hidden_player_children: Array = []
 
 var shake_intensity: float = 0.0
 var shake_decay: float = 5.0
@@ -134,6 +141,7 @@ func _ready() -> void:
 
 	bomb_button = Button.new()
 	bomb_button.name = "BombButton"
+	bomb_button.unique_name_in_owner = true
 	bomb_button.text = "BOMB (1)"
 	bomb_button.add_theme_font_size_override("font_size", 28)
 	bomb_button.add_theme_color_override("font_color", Color(1, 0.8, 0.1))
@@ -155,6 +163,15 @@ func _ready() -> void:
 	%SensMoreBtn.pressed.connect(func(): adjust_sensitivity(0.2))
 	%PrevSoundBtn.pressed.connect(func(): cycle_laser_style(-1))
 	%NextSoundBtn.pressed.connect(func(): cycle_laser_style(1))
+	if has_node("%VolLessBtn"):
+		%VolLessBtn.pressed.connect(func(): adjust_volume(-0.1))
+	if has_node("%VolMoreBtn"):
+		%VolMoreBtn.pressed.connect(func(): adjust_volume(0.1))
+	if has_node("%MuteBtn"):
+		%MuteBtn.pressed.connect(toggle_mute)
+	if has_node("%HapticsToggleBtn"):
+		%HapticsToggleBtn.pressed.connect(toggle_haptics)
+
 	%ResetScoresBtn.pressed.connect(reset_high_scores)
 	%SettingsBackBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
 	if %BossTestSelectBtn:
@@ -248,6 +265,41 @@ func init_bar_styles() -> void:
 		boss_progress_bar.add_theme_stylebox_override("background", style_boss_bg)
 		boss_progress_bar.add_theme_stylebox_override("fill", style_boss_fill)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_handle_android_back_button()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_handle_android_pause()
+
+func _handle_android_back_button() -> void:
+	match current_state:
+		GameState.STATE_PLAYING:
+			toggle_pause()
+		GameState.STATE_PAUSED:
+			toggle_pause()
+		GameState.STATE_SETTINGS_PANEL, GameState.STATE_LEADERBOARD_PANEL, GameState.STATE_MISSION_PANEL, GameState.STATE_LEVEL_MAP:
+			set_state(GameState.STATE_MAIN_MENU)
+		GameState.STATE_SHIP_PLAYGROUND:
+			set_state(GameState.STATE_SHIP_HANGAR)
+		GameState.STATE_SHIP_HANGAR:
+			set_state(GameState.STATE_SETTINGS_PANEL)
+		GameState.STATE_BOSS_TEST_SELECT:
+			set_state(GameState.STATE_SETTINGS_PANEL)
+		GameState.STATE_LEVEL_COMPLETE, GameState.STATE_VICTORY, GameState.STATE_GAME_OVER:
+			if is_boss_test_mode:
+				is_boss_test_mode = false
+				set_state(GameState.STATE_SETTINGS_PANEL)
+			else:
+				set_state(GameState.STATE_LEVEL_MAP)
+		GameState.STATE_NAME_ENTRY:
+			set_state(GameState.STATE_GAME_OVER)
+		GameState.STATE_MAIN_MENU:
+			get_tree().quit()
+
+func _handle_android_pause() -> void:
+	if current_state == GameState.STATE_PLAYING:
+		set_state(GameState.STATE_PAUSED)
+
 func _process(delta: float) -> void:
 	# Playground processing
 	if current_state == GameState.STATE_SHIP_PLAYGROUND:
@@ -325,6 +377,8 @@ func set_state(new_state: int) -> void:
 		render_level_map()
 		_update_sectors_cleared_label()
 	elif new_state == GameState.STATE_PLAYING:
+		if old_state != GameState.STATE_PAUSED:
+			_apply_equipped_ship_to_player()
 		if spawn_timer.is_stopped():
 			spawn_timer.start()
 		if player:
@@ -364,6 +418,16 @@ func set_state(new_state: int) -> void:
 		enter_playground()
 	elif new_state == GameState.STATE_BOSS_TEST_SELECT:
 		populate_boss_test_list()
+	elif new_state == GameState.STATE_GAME_OVER or new_state == GameState.STATE_VICTORY:
+		clear_game_entities()
+		is_boss_active = false
+		if boss_panel:
+			boss_panel.hide()
+		if player:
+			player.hide()
+			player.set_process(false)
+			if player.has_node("ShootTimer"):
+				player.get_node("ShootTimer").stop()
 
 func _update_sectors_cleared_label() -> void:
 	var label = %SectorsClearedLabel
@@ -371,6 +435,9 @@ func _update_sectors_cleared_label() -> void:
 		label.text = "SECTORS CLEARED: " + str(max_unlocked_level - 1) + " / 50"
 
 func clear_game_entities() -> void:
+	if spawn_timer and current_state != GameState.STATE_PLAYING:
+		spawn_timer.stop()
+	_clear_campaign_ship_art()
 	for child in get_children():
 		if child.is_in_group("enemies") or child.is_in_group("lasers") or child.is_in_group("enemy_bullets") or child.is_in_group("pickups") or child is CPUParticles2D:
 			child.queue_free()
@@ -749,6 +816,8 @@ func on_boss_defeated() -> void:
 	if active_bosses > 0:
 		return
 
+	trigger_haptic(200)
+
 	is_boss_active = false
 	if boss_panel:
 		var tween = create_tween()
@@ -800,6 +869,15 @@ func advance_level() -> void:
 
 	if %Sub:
 		%Sub.text = "STAGE " + str(current_level)
+
+	if player:
+		var bonus = (current_level - 1) / 10
+		player.max_shield = 5 + bonus
+		player.max_boost = 4.0 + float(bonus)
+		player.max_lives = 3 + bonus
+		player.shield = player.max_shield
+		player.boost = player.max_boost
+		player.update_hud()
 
 	set_state(GameState.STATE_PLAYING)
 
@@ -865,15 +943,16 @@ func close_sub_panel() -> void:
 func load_high_scores() -> void:
 	if FileAccess.file_exists("user://high_scores.json"):
 		var file = FileAccess.open("user://high_scores.json", FileAccess.READ)
-		var json_string = file.get_as_text()
-		file.close()
+		if file:
+			var json_string = file.get_as_text()
+			file.close()
 
-		var json = JSON.new()
-		var parse_err = json.parse(json_string)
-		if parse_err == OK:
-			if json.data is Array:
-				high_scores = json.data
-				return
+			var json = JSON.new()
+			var parse_err = json.parse(json_string)
+			if parse_err == OK:
+				if json.data is Array:
+					high_scores = json.data
+					return
 
 	high_scores = [
 		{"name": "COMMANDER", "score": 1000},
@@ -886,43 +965,107 @@ func load_high_scores() -> void:
 
 func save_high_scores() -> void:
 	var file = FileAccess.open("user://high_scores.json", FileAccess.WRITE)
-	var json_string = JSON.stringify(high_scores)
-	file.store_string(json_string)
-	file.close()
+	if file:
+		var json_string = JSON.stringify(high_scores)
+		file.store_string(json_string)
+		file.close()
 
 func load_settings() -> void:
 	if FileAccess.file_exists("user://settings.json"):
 		var file = FileAccess.open("user://settings.json", FileAccess.READ)
-		var json_string = file.get_as_text()
-		file.close()
+		if file:
+			var json_string = file.get_as_text()
+			file.close()
 
-		var json = JSON.new()
-		var parse_err = json.parse(json_string)
-		if parse_err == OK:
-			if json.data is Dictionary:
-				sensitivity = json.data.get("sensitivity", 1.6)
-				%SensValueLabel.text = "%.1f" % sensitivity
-				if SoundManager and json.data.has("laser_style"):
-					SoundManager.laser_style = json.data.get("laser_style")
-				if json.data.has("max_unlocked_level"):
-					max_unlocked_level = int(json.data.get("max_unlocked_level", 1))
-				_update_sound_label()
-				return
+			var json = JSON.new()
+			var parse_err = json.parse(json_string)
+			if parse_err == OK:
+				if json.data is Dictionary:
+					sensitivity = json.data.get("sensitivity", 1.6)
+					%SensValueLabel.text = "%.1f" % sensitivity
+					if SoundManager and json.data.has("laser_style"):
+						SoundManager.laser_style = json.data.get("laser_style")
+					if json.data.has("max_unlocked_level"):
+						max_unlocked_level = int(json.data.get("max_unlocked_level", 1))
+					if json.data.has("equipped_ship"):
+						equipped_ship_index = int(json.data.get("equipped_ship", 0))
+					if json.data.has("haptics_enabled"):
+						haptics_enabled = bool(json.data.get("haptics_enabled", true))
+					if SoundManager:
+						if json.data.has("master_volume"):
+							SoundManager.set_volume(float(json.data.get("master_volume", 0.8)))
+						if json.data.has("is_muted"):
+							SoundManager.set_mute(bool(json.data.get("is_muted", false)))
+					_update_sound_label()
+					_update_volume_label()
+					_update_haptics_label()
+					return
 
 	sensitivity = 1.6
 	%SensValueLabel.text = "%.1f" % sensitivity
 	_update_sound_label()
+	_update_volume_label()
+	_update_haptics_label()
 
 func save_settings() -> void:
 	var file = FileAccess.open("user://settings.json", FileAccess.WRITE)
-	var settings_data = {
-		"sensitivity": sensitivity,
-		"laser_style": SoundManager.laser_style if SoundManager else "sine_chirp",
-		"max_unlocked_level": max_unlocked_level
-	}
-	var json_string = JSON.stringify(settings_data)
-	file.store_string(json_string)
-	file.close()
+	if file:
+		var settings_data = {
+			"sensitivity": sensitivity,
+			"laser_style": SoundManager.laser_style if SoundManager else "sine_chirp",
+			"max_unlocked_level": max_unlocked_level,
+			"equipped_ship": equipped_ship_index,
+			"haptics_enabled": haptics_enabled,
+			"master_volume": SoundManager.master_volume if SoundManager else 0.8,
+			"is_muted": SoundManager.is_muted if SoundManager else false
+		}
+		var json_string = JSON.stringify(settings_data)
+		file.store_string(json_string)
+		file.close()
+
+func adjust_volume(delta: float) -> void:
+	if not SoundManager: return
+	SoundManager.set_volume(SoundManager.master_volume + delta)
+	SoundManager.set_mute(false)
+	_update_volume_label()
+	save_settings()
+
+func toggle_mute() -> void:
+	if not SoundManager: return
+	SoundManager.toggle_mute()
+	_update_volume_label()
+	save_settings()
+
+func _update_volume_label() -> void:
+	if not SoundManager: return
+	if has_node("%VolValueLabel"):
+		var pct = int(round(SoundManager.master_volume * 100.0))
+		%VolValueLabel.text = str(pct) + "%"
+	if has_node("%MuteBtn"):
+		%MuteBtn.text = "UNMUTE" if SoundManager.is_muted else "MUTE"
+		%MuteBtn.add_theme_color_override("font_color", Color(1, 0.4, 0.4) if SoundManager.is_muted else Color(0, 0.94, 1))
+
+func toggle_haptics() -> void:
+	haptics_enabled = not haptics_enabled
+	_update_haptics_label()
+	if haptics_enabled:
+		trigger_haptic(80)
+	save_settings()
+
+func _update_haptics_label() -> void:
+	if has_node("%HapticsToggleBtn"):
+		%HapticsToggleBtn.text = "ON" if haptics_enabled else "OFF"
+		%HapticsToggleBtn.add_theme_color_override("font_color", Color(0, 0.94, 1) if haptics_enabled else Color(0.6, 0.6, 0.6))
+
+func trigger_haptic(duration_ms: int = 50) -> void:
+	if not haptics_enabled:
+		return
+	if Input.has_method("vibrate_handheld"):
+		Input.vibrate_handheld(duration_ms)
+
+func equip_ship(idx: int) -> void:
+	equipped_ship_index = idx
+	save_settings()
 
 func cycle_laser_style(direction: int) -> void:
 	if not SoundManager:
@@ -1059,6 +1202,11 @@ func render_level_map() -> void:
 	var map_content = %MapContent
 	if not map_content:
 		return
+
+	if map_ship_tween and map_ship_tween.is_valid():
+		map_ship_tween.kill()
+	map_ship_tween = null
+	map_player_ship = null
 
 	if %SectorsClearedLabel:
 		%SectorsClearedLabel.visible = false
@@ -1311,8 +1459,12 @@ func render_level_map() -> void:
 				btn.add_theme_stylebox_override("focus", s)
 
 			# Highlight & select level details on press, instead of starting instantly
-			var target_ship_pos = btn.position + Vector2(btn_size/2.0, -10.0)
-			btn.pressed.connect(func(): select_level_on_map(level_num, target_ship_pos))
+			var target_ship_pos = Vector2(points[i].x, points[i].y - (btn_size / 2.0) - 22.0)
+			btn.pressed.connect(func():
+				SoundManager.play("pickup_shield")
+				trigger_haptic(30)
+				select_level_on_map(level_num, target_ship_pos)
+			)
 		else:
 			btn.text = "🔒"
 			btn.add_theme_color_override("font_disabled_color", Color(0.2, 0.25, 0.3, 0.4))
@@ -1354,21 +1506,6 @@ func render_level_map() -> void:
 			num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			num_label.custom_minimum_size = Vector2(50, 20)
 			map_content.add_child(num_label)
-
-		if is_highest:
-			map_player_ship = Polygon2D.new()
-			map_player_ship.color = Color(0, 1.0, 0.8)
-			map_player_ship.polygon = PackedVector2Array([
-				Vector2(0, -15), Vector2(-12, 10), Vector2(-6, 6),
-				Vector2(6, 6), Vector2(12, 10)
-			])
-			map_player_ship.position = btn.position + Vector2(btn_size/2.0, -10.0)
-			
-			var tw = create_tween().set_loops()
-			tw.tween_property(map_player_ship, "position", map_player_ship.position + Vector2(0, -8), 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			tw.tween_property(map_player_ship, "position", map_player_ship.position, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			
-			map_content.add_child(map_player_ship)
 
 	if level_map_screen and (not briefing_panel or not is_instance_valid(briefing_panel)):
 		briefing_panel = PanelContainer.new()
@@ -1461,16 +1598,111 @@ func render_level_map() -> void:
 		
 		level_map_screen.add_child(briefing_panel)
 
-	select_level_on_map(max_unlocked_level, points[clampi(max_unlocked_level - 1, 0, num_levels - 1)] - Vector2(0, 10))
+	# Create selector marker representing the player's starfighter on the campaign map
+	map_player_ship = _create_map_selector_marker()
+	map_content.add_child(map_player_ship)
+
+	var init_level = clampi(max_unlocked_level, 1, num_levels)
+	var init_idx = init_level - 1
+	var init_btn_size = 50.0
+	var init_boss_count = get_boss_count(init_level)
+	if init_boss_count == 3: init_btn_size = 80.0
+	elif init_boss_count == 2: init_btn_size = 68.0
+	elif init_boss_count == 1: init_btn_size = 58.0
+
+	var init_pos = Vector2(points[init_idx].x, points[init_idx].y - (init_btn_size / 2.0) - 22.0)
+	map_player_ship.position = init_pos
+	select_level_on_map(init_level, init_pos)
 
 	if scroll_container is ScrollContainer:
-		scroll_container.set_deferred("scroll_vertical", int(points[clampi(max_unlocked_level - 1, 0, num_levels - 1)].y - 200))
+		scroll_container.set_deferred("scroll_vertical", int(points[init_idx].y - 200))
+
+func _create_map_selector_marker() -> Node2D:
+	var root_node = Node2D.new()
+	root_node.name = "MapSelectorMarker"
+	root_node.z_index = 10
+
+	var visual_container = Node2D.new()
+	visual_container.name = "VisualContainer"
+	root_node.add_child(visual_container)
+
+	var accent_color = Color(0.0, 1.0, 0.85, 1.0)
+	if equipped_ship_index > 0 and ship_hangar and ship_hangar.has_method("get_ship_by_index"):
+		var ship_data = ship_hangar.get_ship_by_index(equipped_ship_index)
+		accent_color = ship_data.get("accent", accent_color)
+
+	# 1. Glowing outer bloom
+	var glow = Line2D.new()
+	glow.points = PackedVector2Array([
+		Vector2(0, -18), Vector2(-13, 8), Vector2(-6, 5),
+		Vector2(0, 7), Vector2(6, 5), Vector2(13, 8), Vector2(0, -18)
+	])
+	glow.width = 6.0
+	glow.default_color = Color(accent_color.r, accent_color.g, accent_color.b, 0.3)
+	visual_container.add_child(glow)
+
+	# 2. Crisp outer neon outline
+	var outline = Line2D.new()
+	outline.points = PackedVector2Array([
+		Vector2(0, -18), Vector2(-13, 8), Vector2(-6, 5),
+		Vector2(0, 7), Vector2(6, 5), Vector2(13, 8), Vector2(0, -18)
+	])
+	outline.width = 2.0
+	outline.default_color = accent_color
+	visual_container.add_child(outline)
+
+	# 3. Main ship fuselage polygon
+	var fuselage = Polygon2D.new()
+	fuselage.polygon = PackedVector2Array([
+		Vector2(0, -18), Vector2(-13, 8), Vector2(-6, 5),
+		Vector2(0, 7), Vector2(6, 5), Vector2(13, 8)
+	])
+	fuselage.color = Color(0.02, 0.16, 0.22, 0.95)
+	visual_container.add_child(fuselage)
+
+	# 4. Cockpit neon canopy
+	var cockpit = Polygon2D.new()
+	cockpit.polygon = PackedVector2Array([
+		Vector2(0, -12), Vector2(-3, -3), Vector2(0, 0), Vector2(3, -3)
+	])
+	cockpit.color = Color(lerp(accent_color.r, 1.0, 0.6), lerp(accent_color.g, 1.0, 0.6), lerp(accent_color.b, 1.0, 0.6), 0.95)
+	visual_container.add_child(cockpit)
+
+	# 5. Mini Booster Flame
+	var flame = Line2D.new()
+	flame.points = PackedVector2Array([
+		Vector2(0, 7), Vector2(0, 15)
+	])
+	flame.width = 3.0
+	flame.default_color = Color(1.0, 0.55, 0.1, 0.9)
+	visual_container.add_child(flame)
+
+	var flame_core = Line2D.new()
+	flame_core.points = PackedVector2Array([
+		Vector2(0, 7), Vector2(0, 12)
+	])
+	flame_core.width = 1.5
+	flame_core.default_color = Color(1.0, 0.95, 0.5, 0.95)
+	visual_container.add_child(flame_core)
+
+	# 6. Local hover bobbing tween (ONLY modulates visual_container local Y position)
+	var bob_tw = visual_container.create_tween().set_loops()
+	bob_tw.tween_property(visual_container, "position:y", -5.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob_tw.tween_property(visual_container, "position:y", 0.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+	var flame_tw = flame.create_tween().set_loops()
+	flame_tw.tween_property(flame, "scale:y", 1.35, 0.18).set_trans(Tween.TRANS_SINE)
+	flame_tw.tween_property(flame, "scale:y", 0.85, 0.18).set_trans(Tween.TRANS_SINE)
+
+	return root_node
 
 func select_level_on_map(level_num: int, target_pos: Vector2) -> void:
 	update_map_briefing(level_num)
-	if map_player_ship:
-		var tw = create_tween()
-		tw.tween_property(map_player_ship, "position", target_pos, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if map_player_ship and is_instance_valid(map_player_ship):
+		if map_ship_tween and map_ship_tween.is_valid():
+			map_ship_tween.kill()
+		map_ship_tween = create_tween()
+		map_ship_tween.tween_property(map_player_ship, "position", target_pos, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 func update_map_briefing(level_num: int) -> void:
 	selected_map_level = level_num
@@ -1522,7 +1754,8 @@ func start_game_at_level(level_num: int) -> void:
 		player.reset_player_stats(current_level)
 		player.sensitivity = sensitivity
 
-	spawn_timer.wait_time = max(0.18, 1.2 - (current_level * 0.05))
+	if spawn_timer:
+		spawn_timer.wait_time = max(0.18, 1.2 - (current_level * 0.05))
 
 	if %Sub:
 		%Sub.text = "STAGE " + str(current_level)
@@ -1718,6 +1951,99 @@ func _clear_playground_ship_art() -> void:
 		if is_instance_valid(child):
 			child.visible = true
 	_playground_hidden_player_children.clear()
+
+func _apply_equipped_ship_to_player() -> void:
+	if not player:
+		return
+
+	_clear_campaign_ship_art()
+
+	if equipped_ship_index <= 0 or not ship_hangar:
+		# Classic Neon Falcon (Default player ship)
+		player.speed_multiplier = 1.0
+		player.custom_fire_rate = 0.2
+		player.custom_laser_color = Color.TRANSPARENT
+		player.custom_laser_pattern = "single"
+		player.custom_bullet_shape = "bolt"
+		player.custom_bullet_width = 3.0
+		player.custom_bullet_glow_width = 10.0
+		player.custom_boosters = []
+		if player.has_node("ShootTimer"):
+			player.get_node("ShootTimer").wait_time = 0.2
+		return
+
+	var ship_data: Dictionary = ship_hangar.get_ship_by_index(equipped_ship_index)
+	if ship_data.is_empty():
+		return
+
+	# Hide default player art nodes
+	_campaign_hidden_player_children.clear()
+	for child in player.get_children():
+		if child is Polygon2D or child is Line2D:
+			child.visible = false
+			_campaign_hidden_player_children.append(child)
+
+	campaign_ship_art = Node2D.new()
+	campaign_ship_art.name = "CampaignShipArt"
+	campaign_ship_art.scale = Vector2.ONE * float(ship_data.get("scale", 1.0))
+	player.add_child(campaign_ship_art)
+
+	for poly in ship_data["polygons"]:
+		var p := Polygon2D.new()
+		p.polygon = poly["points"]
+		p.color = poly["color"]
+		p.z_index = int(poly["z"])
+		campaign_ship_art.add_child(p)
+
+	for ln in ship_data["lines"]:
+		var l := Line2D.new()
+		l.points = ln["points"]
+		l.default_color = ln["color"]
+		l.width = float(ln["width"])
+		l.z_index = int(ln["z"])
+		campaign_ship_art.add_child(l)
+
+	campaign_ship_boosters.clear()
+	var flame_base: Color = ship_data.get("flame_base", Color(1, 0.45, 0))
+	var flame_core: Color = ship_data.get("flame_core", Color(1, 0.9, 0.4))
+	for b in ship_data["boosters"]:
+		var main := Line2D.new()
+		main.z_index = 5
+		campaign_ship_art.add_child(main)
+		var core := Line2D.new()
+		core.z_index = 6
+		campaign_ship_art.add_child(core)
+		campaign_ship_boosters.append({
+			"main": main, "core": core,
+			"x": float(b["x"]), "y": float(b["y"]), "w": float(b["w"]),
+			"base": flame_base, "core_c": flame_core
+		})
+
+	player.custom_boosters = campaign_ship_boosters
+	player.speed_multiplier = float(ship_data.get("speed_mult", 1.0))
+	player.custom_fire_rate = float(ship_data.get("fire_rate", 0.2))
+	player.custom_laser_color = ship_data.get("laser_color", Color(0, 0.94, 1))
+	player.custom_laser_pattern = String(ship_data.get("laser_pattern", "single"))
+	player.custom_bullet_shape = String(ship_data.get("bullet_shape", "bolt"))
+	player.custom_bullet_width = float(ship_data.get("bullet_width", 3.0))
+	player.custom_bullet_glow_width = float(ship_data.get("bullet_glow_width", 10.0))
+
+	if player.has_node("ShootTimer"):
+		player.get_node("ShootTimer").wait_time = player.custom_fire_rate
+
+func _clear_campaign_ship_art() -> void:
+	if campaign_ship_art and is_instance_valid(campaign_ship_art):
+		campaign_ship_art.queue_free()
+	campaign_ship_art = null
+	campaign_ship_boosters.clear()
+
+	if player:
+		player.custom_boosters = []
+
+	for child in _campaign_hidden_player_children:
+		if is_instance_valid(child):
+			child.visible = true
+	_campaign_hidden_player_children.clear()
 
 func _playground_fire() -> void:
 	if not playground_active or not player or not player.is_visible_in_tree():
