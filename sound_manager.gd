@@ -12,6 +12,7 @@ var sounds: Dictionary = {}
 
 # Master volume control (0.0 to 1.0)
 var master_volume: float = 0.8
+var is_muted: bool = false
 
 # Selected laser style
 var laser_style: String = "sine_chirp"
@@ -22,6 +23,30 @@ func _ready() -> void:
 	_setup_buses()
 	_setup_player()
 	_generate_all_sounds()
+	apply_volume()
+
+func _exit_tree() -> void:
+	sfx_playback = null
+
+func set_volume(val: float) -> void:
+	master_volume = clampf(val, 0.0, 1.0)
+	apply_volume()
+
+func toggle_mute() -> bool:
+	is_muted = not is_muted
+	apply_volume()
+	return is_muted
+
+func set_mute(muted: bool) -> void:
+	is_muted = muted
+	apply_volume()
+
+func apply_volume() -> void:
+	var master_idx = AudioServer.get_bus_index("Master")
+	if master_idx != -1:
+		AudioServer.set_bus_mute(master_idx, is_muted or master_volume <= 0.001)
+		var db = linear_to_db(master_volume) if master_volume > 0.001 else -80.0
+		AudioServer.set_bus_volume_db(master_idx, db)
 
 func _setup_buses() -> void:
 	# Create dedicated SFX bus if not already present
