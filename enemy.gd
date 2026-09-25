@@ -47,6 +47,14 @@ var charge_direction: Vector2 = Vector2.ZERO
 var stealth_fade_timer: float = 0.0
 var stealth_is_fading_in: bool = false
 
+func _get_main() -> Node:
+	var p = get_parent()
+	if p and "current_level" in p:
+		return p
+	if is_inside_tree() and get_tree() and get_tree().current_scene:
+		return get_tree().current_scene
+	return null
+
 func _ready() -> void:
 	area_entered.connect(_on_area_entered)
 	$VisibleOnScreenNotifier2D.screen_exited.connect(_on_screen_exited)
@@ -55,7 +63,7 @@ func _ready() -> void:
 	
 	# Determine Boss Profile based on Stage Number if not already customized
 	if enemy_type == 5 and boss_profile == 0:
-		var main_scene = get_tree().current_scene
+		var main_scene = _get_main()
 		var stage = main_scene.current_level if main_scene and "current_level" in main_scene else 5
 		if stage % 20 == 5: boss_profile = 1
 		elif stage % 20 == 10: boss_profile = 2
@@ -67,7 +75,7 @@ func _ready() -> void:
 	setup_type_properties()
 
 func setup_type_properties() -> void:
-	var main_scene = get_tree().current_scene
+	var main_scene = _get_main()
 	var lvl = main_scene.current_level if main_scene and "current_level" in main_scene else 1
 	var hp_bonus = 0
 	if lvl >= 15:
@@ -76,7 +84,7 @@ func setup_type_properties() -> void:
 	match enemy_type:
 		0: # TYPE_NORMAL
 			max_health = 1 + hp_bonus
-			health = 1
+			health = 1 + hp_bonus
 			$Polygon2D.scale = Vector2(1, 1)
 			$Outline.scale = Vector2(1, 1)
 			$Outline.default_color = Color(1.0, 0.5, 0.2, 1.0) # Orange
@@ -111,7 +119,7 @@ func setup_type_properties() -> void:
 			_apply_glow(Color(0.0, 1.0, 0.8, 0.15), Vector2(0.7, 1.3))
 			_apply_cracks(Color(0.0, 1.0, 0.8, 0.3), Vector2(0.7, 1.3))
 			charge_timer = 0.5
-			var player_node = get_tree().current_scene.get_node_or_null("Player")
+			var player_node = main_scene.get_node_or_null("Player") if main_scene else null
 			var target_x = player_node.global_position.x if player_node else spawn_x
 			charge_direction = Vector2(target_x - position.x, 1000.0).normalized()
 		4: # TYPE_FIGHTER
@@ -207,7 +215,7 @@ func _hide_cracks() -> void:
 	if c2: c2.visible = false
 
 func setup_boss_profile() -> void:
-	var main_scene = get_tree().current_scene
+	var main_scene = _get_main()
 	
 	match boss_profile:
 		1: # VANGUARD OUTPOST
@@ -353,7 +361,8 @@ func _physics_process(delta: float) -> void:
 			position.y += speed * delta
 		8: # Hunter Drone (Tracks player X, slides down)
 			position.y += speed * delta
-			var player_node = get_tree().current_scene.get_node_or_null("Player")
+			var drone_main = _get_main()
+			var player_node = drone_main.get_node_or_null("Player") if drone_main else null
 			if player_node:
 				var player_x = player_node.global_position.x
 				position.x = lerp(position.x, player_x, 1.5 * delta)
@@ -375,10 +384,10 @@ func _physics_process(delta: float) -> void:
 				elif boss_profile == 4: swing_width = 220.0
 				
 				# Adjust swing width if multiple bosses are present to keep them in lanes
-				var main_scene = get_tree().current_scene
+				var boss_main = _get_main()
 				var current_active = 1
-				if main_scene and "active_bosses" in main_scene:
-					current_active = main_scene.active_bosses
+				if boss_main and "active_bosses" in boss_main:
+					current_active = boss_main.active_bosses
 					
 				if current_active >= 2:
 					swing_width *= 0.4
@@ -535,6 +544,7 @@ func take_damage(amount: int = 1) -> void:
 		return # Already dead
 		
 	health -= amount
+	var main_scene = _get_main()
 	
 	# Impact white flashing
 	modulate = Color(3.0, 3.0, 3.0, 1.0)
@@ -542,7 +552,6 @@ func take_damage(amount: int = 1) -> void:
 	
 	# Sync Boss HP
 	if enemy_type == 5:
-		var main_scene = get_tree().current_scene
 		if main_scene and main_scene.has_method("update_boss_health"):
 			main_scene.update_boss_health(health, max_health)
 			
@@ -565,7 +574,6 @@ func take_damage(amount: int = 1) -> void:
 				main_scene.shake_intensity = 15.0
 				
 	if health <= 0:
-		var main_scene = get_tree().current_scene
 		if main_scene and main_scene.has_method("add_score"):
 			var pts = 10
 			match enemy_type:
@@ -644,7 +652,7 @@ func trigger_mine_explosion() -> void:
 			get_parent().call_deferred("add_child", b)
 
 func check_spawn_pickup() -> void:
-	var main_scene = get_tree().current_scene
+	var main_scene = _get_main()
 	var current_level = main_scene.current_level if main_scene and "current_level" in main_scene else 1
 	
 	var roll = randf()

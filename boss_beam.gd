@@ -49,7 +49,9 @@ func _process(delta: float) -> void:
 			move_child(glow, 0)
 			
 			# Trigger screen shake
-			var main = get_tree().current_scene
+			var main = get_tree().current_scene if (is_inside_tree() and get_tree()) else null
+			if not main and get_parent() and "shake_intensity" in get_parent():
+				main = get_parent()
 			if main and "shake_intensity" in main:
 				main.shake_intensity = 20.0
 	else:

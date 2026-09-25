@@ -12,7 +12,10 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	# Homing tracking logic
 	if is_homing:
-		var player_node = get_tree().current_scene.get_node_or_null("Player")
+		var scene = get_tree().current_scene if (is_inside_tree() and get_tree()) else null
+		if not scene and get_parent():
+			scene = get_parent()
+		var player_node = scene.get_node_or_null("Player") if scene else null
 		if player_node:
 			var target_x = player_node.global_position.x
 			position.x = lerp(position.x, target_x, 1.8 * delta)

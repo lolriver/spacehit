@@ -153,7 +153,14 @@ func apply_pickup(player: Area2D) -> void:
 func _spawn_pickup_flash() -> void:
 	var flash_node = Node2D.new()
 	flash_node.global_position = global_position
-	get_tree().current_scene.add_child(flash_node)
+	var parent_node = get_parent()
+	if parent_node:
+		parent_node.add_child(flash_node)
+	elif is_inside_tree() and get_tree() and get_tree().current_scene:
+		get_tree().current_scene.add_child(flash_node)
+	else:
+		flash_node.queue_free()
+		return
 	
 	var flash = Polygon2D.new()
 	var points: PackedVector2Array = PackedVector2Array()
@@ -167,6 +174,10 @@ func _spawn_pickup_flash() -> void:
 			flash.color = Color(0.0, 0.94, 1.0, 0.8)
 		PickupType.HEART:
 			flash.color = Color(1.0, 0.0, 0.47, 0.8)
+		PickupType.WEAPON:
+			flash.color = Color(1.0, 0.8, 0.0, 0.8)
+		PickupType.BOMB:
+			flash.color = Color(1.0, 0.8, 0.1, 0.8)
 	
 	flash_node.add_child(flash)
 	
