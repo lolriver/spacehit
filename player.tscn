@@ -1,6 +1,9 @@
-[gd_scene load_steps=3 format=3 uid="uid://d1g2y3x4v5u6p"]
+[gd_scene load_steps=4 format=3 uid="uid://d1g2y3x4v5u6p"]
 
 [ext_resource type="Script" path="res://player.gd" id="1_player_gd"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_1"]
 radius = 20.0
@@ -13,9 +16,10 @@ script = ExtResource("1_player_gd")
 ; ── GLOW OUTLINE (wide, low-alpha bloom behind everything) ──────────────
 [node name="GlowOutline" type="Line2D" parent="."]
 z_index = -2
+material = SubResource("CanvasItemMaterial_add")
 points = PackedVector2Array(0, -30, -6, -18, -10, -10, -14, -4, -26, 8, -28, 14, -22, 16, -16, 12, -10, 14, -6, 18, 0, 20, 6, 18, 10, 14, 16, 12, 22, 16, 28, 14, 26, 8, 14, -4, 10, -10, 6, -18, 0, -30)
-width = 8.0
-default_color = Color(0, 1, 0.8, 0.15)
+width = 10.0
+default_color = Color(0, 1, 0.8, 0.35)
 
 ; ── MAIN BODY (dark teal fuselage) ──────────────────────────────────────
 [node name="Polygon2D" type="Polygon2D" parent="."]
@@ -134,12 +138,14 @@ default_color = Color(0, 1, 0.8, 0.7)
 ; ── CENTER BOOSTER FLAME ───────────────────────────────────────────────
 [node name="Booster" type="Line2D" parent="."]
 z_index = 5
+material = SubResource("CanvasItemMaterial_add")
 points = PackedVector2Array(-3, 18, 0, 32, 3, 18)
 width = 3.5
 default_color = Color(1, 0.45, 0, 0.85)
 
 [node name="BoosterCore" type="Line2D" parent="."]
 z_index = 6
+material = SubResource("CanvasItemMaterial_add")
 points = PackedVector2Array(-1.5, 18, 0, 28, 1.5, 18)
 width = 2.0
 default_color = Color(1, 0.9, 0.4, 0.9)
@@ -147,12 +153,14 @@ default_color = Color(1, 0.9, 0.4, 0.9)
 ; ── LEFT WING-TIP BOOSTER FLAME ────────────────────────────────────────
 [node name="BoosterLeft" type="Line2D" parent="."]
 z_index = 5
+material = SubResource("CanvasItemMaterial_add")
 points = PackedVector2Array(-22, 17, -21, 26, -19, 17)
 width = 2.5
 default_color = Color(1, 0.4, 0, 0.75)
 
 [node name="BoosterLeftCore" type="Line2D" parent="."]
 z_index = 6
+material = SubResource("CanvasItemMaterial_add")
 points = PackedVector2Array(-21.5, 17, -21, 23, -20, 17)
 width = 1.5
 default_color = Color(1, 0.85, 0.35, 0.85)
@@ -160,12 +168,14 @@ default_color = Color(1, 0.85, 0.35, 0.85)
 ; ── RIGHT WING-TIP BOOSTER FLAME ───────────────────────────────────────
 [node name="BoosterRight" type="Line2D" parent="."]
 z_index = 5
+material = SubResource("CanvasItemMaterial_add")
 points = PackedVector2Array(22, 17, 21, 26, 19, 17)
 width = 2.5
 default_color = Color(1, 0.4, 0, 0.75)
 
 [node name="BoosterRightCore" type="Line2D" parent="."]
 z_index = 6
+material = SubResource("CanvasItemMaterial_add")
 points = PackedVector2Array(21.5, 17, 21, 23, 20, 17)
 width = 1.5
 default_color = Color(1, 0.85, 0.35, 0.85)

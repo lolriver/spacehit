@@ -58,6 +58,20 @@ var booster_flicker_timer: float = 0.0
 var viewport_width: float = 720.0
 var half_width: float = 30.0
 
+# Procedural VFX Overlay (kept under Node2D container so Hangar ship hiding leaves it intact)
+var _vfx_overlay: Node2D = null
+var _shield_ring: Line2D = null
+var _shield_pulse: float = 0.0
+var _muzzle_flash: Polygon2D = null
+var _muzzle_timer: float = 0.0
+var _trail_left: Line2D = null
+var _trail_right: Line2D = null
+var _trail_pts_l: PackedVector2Array = PackedVector2Array()
+var _trail_pts_r: PackedVector2Array = PackedVector2Array()
+var _trail_timer: float = 0.0
+var _vfx_time: float = 0.0
+var _add_mat: CanvasItemMaterial = null
+
 func _get_main() -> Node:
 	var p = get_parent()
 	if p and "current_level" in p:
@@ -77,7 +91,68 @@ func _ready() -> void:
 	viewport_width = get_viewport_rect().size.x
 	shoot_timer.timeout.connect(_on_shoot_timer_timeout)
 	visibility_changed.connect(_on_visibility_changed)
+	_init_vfx_overlay()
 	reset_player_stats()
+
+func _init_vfx_overlay() -> void:
+	_add_mat = CanvasItemMaterial.new()
+	_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
+	_vfx_overlay = Node2D.new()
+	_vfx_overlay.name = "VFXOverlay"
+	add_child(_vfx_overlay)
+
+	# Translucent hexagonal energy shield aura
+	_shield_ring = Line2D.new()
+	_shield_ring.closed = true
+	_shield_ring.width = 2.0
+	_shield_ring.material = _add_mat
+	_shield_ring.default_color = Color(0.0, 0.94, 1.0, 0.35)
+	var s_pts := PackedVector2Array()
+	for i in 6:
+		var a := TAU * i / 6.0 - PI * 0.5
+		s_pts.append(Vector2(cos(a), sin(a)) * 34.0)
+	_shield_ring.points = s_pts
+	_vfx_overlay.add_child(_shield_ring)
+
+	# Additive muzzle flash star at weapon tip
+	_muzzle_flash = Polygon2D.new()
+	_muzzle_flash.material = _add_mat
+	_muzzle_flash.color = Color(1.0, 0.9, 1.0, 0.95)
+	_muzzle_flash.polygon = PackedVector2Array([
+		Vector2(0, -14), Vector2(3.5, -3.5), Vector2(12, 0), Vector2(3.5, 3.5),
+		Vector2(0, 10), Vector2(-3.5, 3.5), Vector2(-12, 0), Vector2(-3.5, -3.5)
+	])
+	_muzzle_flash.position = laser_spawn.position if laser_spawn else Vector2(0, -25)
+	_muzzle_flash.visible = false
+	_vfx_overlay.add_child(_muzzle_flash)
+
+	# Dual additive wingtip ribbon trails (world space via top_level = true)
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 1.0])
+	grad.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.75)])
+
+	_trail_left = Line2D.new()
+	_trail_left.top_level = true
+	_trail_left.z_index = -1
+	_trail_left.width = 3.0
+	_trail_left.material = _add_mat
+	_trail_left.default_color = Color(0.0, 0.95, 1.0, 0.5)
+	_trail_left.gradient = grad
+	_trail_left.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	_trail_left.end_cap_mode = Line2D.LINE_CAP_ROUND
+	_vfx_overlay.add_child(_trail_left)
+
+	_trail_right = Line2D.new()
+	_trail_right.top_level = true
+	_trail_right.z_index = -1
+	_trail_right.width = 3.0
+	_trail_right.material = _add_mat
+	_trail_right.default_color = Color(0.0, 0.95, 1.0, 0.5)
+	_trail_right.gradient = grad
+	_trail_right.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	_trail_right.end_cap_mode = Line2D.LINE_CAP_ROUND
+	_vfx_overlay.add_child(_trail_right)
 
 func _is_player_active() -> bool:
 	if not is_processing():
@@ -98,12 +173,21 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_reset_input_state()
 
+func _clear_trails() -> void:
+	_trail_pts_l.clear()
+	_trail_pts_r.clear()
+	if _trail_left:
+		_trail_left.clear_points()
+	if _trail_right:
+		_trail_right.clear_points()
+
 func _reset_input_state() -> void:
 	_active_taps.clear()
 	_active_drag_key = -999
 	_is_dragging = false
 	last_clean_tap_time = 0.0
 	last_clean_tap_pos = Vector2.ZERO
+	_clear_trails()
 
 func _is_over_hud_button(pos: Vector2) -> bool:
 	var main_scene = _get_main()
@@ -134,6 +218,8 @@ func reset_player_stats(level: int = 1) -> void:
 	is_invulnerable = false
 	is_boosting = false
 	is_double_tap_boosting = false
+	rotation = 0.0
+	scale = Vector2.ONE
 	_reset_input_state()
 	visible = true
 	set_process(true)
@@ -234,7 +320,10 @@ func _input(event: InputEvent) -> void:
 				last_clean_tap_time = 0.0
 
 func _process(delta: float) -> void:
-	# 1. Movement: Smooth frame-rate-independent steering toward pointer X
+	_vfx_time = fmod(_vfx_time + delta, 100.0)
+
+	# 1. Movement + Ship Banking & Perspective Lean
+	var prev_x: float = position.x
 	if _is_dragging:
 		var target_x: float = clampf(_drag_target_x, half_width, viewport_width - half_width)
 		var actual_speed: float = sensitivity * 15.0 * speed_multiplier
@@ -242,6 +331,13 @@ func _process(delta: float) -> void:
 			actual_speed *= 1.8 # 80% faster movement slide when boosting!
 		var weight: float = 1.0 - exp(-actual_speed * delta)
 		position.x = lerpf(position.x, target_x, weight)
+
+	var vel_x: float = (position.x - prev_x) / maxf(delta, 0.0001)
+	var target_rot: float = clampf(vel_x * 0.00038, -0.22, 0.22)
+	rotation = lerpf(rotation, target_rot, minf(delta * 15.0, 1.0))
+	var target_scale_x: float = 1.0 - absf(rotation) * 0.52
+	scale.x = lerpf(scale.x, target_scale_x, minf(delta * 15.0, 1.0))
+	scale.y = lerpf(scale.y, 1.0, minf(delta * 18.0, 1.0))
 
 	# Bomb continuous clearing
 	if bomb_active_timer > 0.0:
@@ -268,6 +364,7 @@ func _process(delta: float) -> void:
 	# 3. Boost Overdrive Firing Speed Handler
 	var main_scene = _get_main()
 	var in_playground: bool = main_scene != null and bool(main_scene.get("playground_active"))
+	var vfx = main_scene.get("vfx_manager") if main_scene else null
 	var want_boost = is_double_tap_boosting
 	var base_rate = custom_fire_rate if custom_fire_rate > 0.0 else 0.2
 	if want_boost and boost > 0.0:
@@ -278,6 +375,12 @@ func _process(delta: float) -> void:
 				shoot_timer.start()
 			SoundManager.play("boost")
 			trigger_haptic(40)
+			if vfx:
+				vfx.set_boost_visual(true)
+				vfx.spawn_floating_text(global_position + Vector2(0, -45), "OVERDRIVE!", Color(1.0, 0.2, 0.65), 1.15)
+				vfx.spawn_expanding_ring(global_position, Color(1.0, 0.15, 0.58, 0.9), 18.0, 3.2, 0.25, 2.5)
+			if main_scene and main_scene.has_method("sync_environment_vfx"):
+				main_scene.sync_environment_vfx()
 		boost -= delta * 1.5 # Drains in ~2.7 seconds
 		if boost < 0.0:
 			boost = 0.0
@@ -288,6 +391,10 @@ func _process(delta: float) -> void:
 			shoot_timer.wait_time = base_rate # Normal firing rate
 			if not in_playground:
 				shoot_timer.start()
+			if vfx:
+				vfx.set_boost_visual(false)
+			if main_scene and main_scene.has_method("sync_environment_vfx"):
+				main_scene.sync_environment_vfx()
 		if boost < max_boost:
 			boost += delta * 0.5 # Recharges in 8 seconds
 			if boost > max_boost:
@@ -299,10 +406,14 @@ func _process(delta: float) -> void:
 		if shield_recharge_timer >= 12.0:
 			shield += 1
 			shield_recharge_timer = 0.0
+			_shield_pulse = 1.0
 			update_hud()
 	else:
 		if shield >= max_shield:
 			shield_recharge_timer = 0.0
+
+	# 4b. Update Shield Aura, Muzzle Flash & Wingtip Ribbon Trails
+	_update_vfx_overlay(delta, vfx)
 
 	# 5. Booster Visual Flame Animation (Throttled to 30Hz for optimal mobile performance)
 	booster_flicker_timer += delta
@@ -389,26 +500,98 @@ func _process(delta: float) -> void:
 	if want_boost or boost < max_boost or is_invulnerable:
 		update_hud()
 
+func _update_vfx_overlay(delta: float, vfx: Node) -> void:
+	# Hexagonal energy shield aura
+	if _shield_ring:
+		if shield > 0:
+			_shield_ring.visible = true
+			_shield_pulse = maxf(_shield_pulse - delta * 2.5, 0.0)
+			var breath := 0.96 + 0.04 * sin(_vfx_time * 3.5)
+			var s := breath + _shield_pulse * 0.25
+			_shield_ring.scale = Vector2(s, s)
+			_shield_ring.rotation = _vfx_time * 0.45
+			var base_a := 0.20 + _shield_pulse * 0.65
+			var col := Color(0.0, 0.94, 1.0, base_a)
+			if custom_laser_color != Color.TRANSPARENT:
+				col = Color(custom_laser_color.r, custom_laser_color.g, custom_laser_color.b, base_a)
+			_shield_ring.default_color = col
+			_shield_ring.width = 1.8 + _shield_pulse * 2.5
+		else:
+			_shield_ring.visible = false
+
+	# Rapid muzzle flash decay
+	if _muzzle_flash and _muzzle_flash.visible:
+		_muzzle_timer -= delta
+		if _muzzle_timer <= 0.0:
+			_muzzle_flash.visible = false
+		else:
+			var t := _muzzle_timer / 0.055
+			_muzzle_flash.scale = Vector2(0.8 + (1.0 - t) * 0.5, 0.8 + (1.0 - t) * 0.5)
+			_muzzle_flash.color.a = t
+
+	# Wingtip contrails (lightweight 8-point additive ribbons)
+	var show_trails: bool = vfx == null or bool(vfx.high_vfx_enabled)
+	if _trail_left and _trail_right:
+		_trail_left.visible = show_trails and visible
+		_trail_right.visible = show_trails and visible
+		if show_trails:
+			var trail_flow := 340.0 if is_boosting else 210.0
+			for i in _trail_pts_l.size():
+				_trail_pts_l[i].y += trail_flow * delta
+			for i in _trail_pts_r.size():
+				_trail_pts_r[i].y += trail_flow * delta
+
+			_trail_timer += delta
+			if _trail_timer >= 0.025:
+				_trail_timer = 0.0
+				_trail_pts_l.append(to_global(Vector2(-23, 16)))
+				_trail_pts_r.append(to_global(Vector2(23, 16)))
+				if _trail_pts_l.size() > 8:
+					_trail_pts_l.remove_at(0)
+				if _trail_pts_r.size() > 8:
+					_trail_pts_r.remove_at(0)
+
+			var trail_col := Color(1.0, 0.08, 0.55, 0.72) if is_boosting else (
+				Color(custom_laser_color.r, custom_laser_color.g, custom_laser_color.b, 0.35) if custom_laser_color != Color.TRANSPARENT else Color(0.0, 0.94, 1.0, 0.35)
+			)
+			_trail_left.default_color = trail_col
+			_trail_right.default_color = trail_col
+			_trail_left.width = 4.2 if is_boosting else 2.2
+			_trail_right.width = 4.2 if is_boosting else 2.2
+			_trail_left.points = _trail_pts_l
+			_trail_right.points = _trail_pts_r
+
 func take_damage() -> void:
 	if is_invulnerable:
 		return
 	
-	# Trigger screen shake or hit visual in main if possible
+	# Trigger screen shake, vignette flash, hit-stop, and hit burst
 	var main_scene = _get_main()
+	var vfx = main_scene.get("vfx_manager") if main_scene else null
 	if main_scene and main_scene.has_method("spawn_player_hit_effect"):
 		main_scene.spawn_player_hit_effect(global_position)
+	if vfx:
+		vfx.trigger_damage_flash()
+		vfx.hit_stop(0.055, 0.08)
 	
 	if shield > 0:
 		shield -= 1
+		_shield_pulse = 1.0
 		print("[Damage] Shield hit! Current shield: ", shield)
 		SoundManager.play("shield_hit")
 		trigger_haptic(100)
+		if vfx:
+			vfx.spawn_expanding_ring(global_position, Color(0.0, 0.95, 1.0, 0.95), 22.0, 3.2, 0.25, 3.0)
+			vfx.spawn_floating_text(global_position + Vector2(0, -45), "SHIELD HIT", Color(0.2, 0.92, 1.0), 0.95)
 		make_invulnerable(1.0) # Brief invulnerability
 	else:
 		lives -= 1
 		print("[Damage] Life lost! Current lives: ", lives)
 		SoundManager.play("explosion", -4.0)
 		trigger_haptic(250)
+		if vfx:
+			vfx.spawn_expanding_ring(global_position, Color(1.0, 0.15, 0.25, 0.95), 20.0, 3.8, 0.3, 3.5)
+			vfx.spawn_floating_text(global_position + Vector2(0, -45), "HULL HIT!", Color(1.0, 0.25, 0.3), 1.1)
 		make_invulnerable(1.8) # Longer invulnerability for life loss
 		
 	# Lose weapon level on hit as penalty
@@ -439,7 +622,7 @@ func use_bomb() -> void:
 	SoundManager.play("explosion")
 	trigger_haptic(350)
 	
-	# Create a visual shockwave from the ship
+	# Create an additive visual shockwave from the ship
 	var shockwave = Polygon2D.new()
 	var points = PackedVector2Array()
 	var num_points = 32
@@ -447,18 +630,27 @@ func use_bomb() -> void:
 		var angle = (i / float(num_points)) * TAU
 		points.append(Vector2(cos(angle), sin(angle)) * 20.0)
 	shockwave.polygon = points
-	shockwave.color = Color(1.0, 0.8, 0.2, 0.7)
+	shockwave.material = _add_mat
+	shockwave.color = Color(1.0, 0.85, 0.25, 0.78)
 	shockwave.global_position = global_position
 	get_parent().add_child(shockwave)
 	
 	var tween = create_tween()
-	tween.tween_property(shockwave, "scale", Vector2(100.0, 100.0), 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tween.parallel().tween_property(shockwave, "color", Color(1.0, 0.1, 0.1, 0.0), 0.6)
+	tween.set_ignore_time_scale(true)
+	tween.tween_property(shockwave, "scale", Vector2(95.0, 95.0), 0.58).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.parallel().tween_property(shockwave, "color", Color(1.0, 0.2, 0.4, 0.0), 0.58)
 	tween.tween_callback(shockwave.queue_free)
 	
-	# Massive screen shake
+	# Massive screen shake, chromatic shockwave, hit-stop & callout
 	var main_scene = _get_main()
-	if main_scene and "shake_intensity" in main_scene:
+	var vfx = main_scene.get("vfx_manager") if main_scene else null
+	if vfx:
+		vfx.add_trauma(0.92)
+		vfx.hit_stop(0.08, 0.05)
+		vfx.spawn_shockwave(global_position, 0.045, 1.15)
+		vfx.spawn_expanding_ring(global_position, Color(1.0, 0.85, 0.2, 0.95), 24.0, 14.0, 0.42, 4.0)
+		vfx.spawn_floating_text(global_position + Vector2(0, -55), "EMP NOVA!", Color(1.0, 0.88, 0.25), 1.3)
+	elif main_scene and "shake_intensity" in main_scene:
 		main_scene.shake_intensity = 40.0
 		
 	# Determine base bomb damage for bosses (scaled so it hurts but doesn't one-shot)
@@ -480,8 +672,17 @@ func use_bomb() -> void:
 func _on_shoot_timer_timeout() -> void:
 	shoot_laser()
 
+func _trigger_muzzle_flash() -> void:
+	if _muzzle_flash:
+		_muzzle_flash.visible = true
+		_muzzle_timer = 0.055
+		_muzzle_flash.rotation = randf_range(-0.35, 0.35)
+		var col := custom_laser_color if custom_laser_color != Color.TRANSPARENT else Color(1.0, 0.45, 0.55, 1.0)
+		_muzzle_flash.color = Color(lerpf(col.r, 1.0, 0.55), lerpf(col.g, 1.0, 0.55), lerpf(col.b, 1.0, 0.55), 0.95)
+	scale.y = 0.94
+
 func shoot_laser() -> void:
-	if not is_visible_in_tree():
+	if not _is_player_active():
 		return
 	if laser_scene:
 		var effective_level = weapon_level
@@ -516,6 +717,7 @@ func shoot_laser() -> void:
 					_spawn_single_laser(-20.0, -15.0)
 					_spawn_single_laser(20.0, 15.0)
 				
+		_trigger_muzzle_flash()
 		SoundManager.play("laser", -8.0) # Quieter since it fires rapidly
 
 func _spawn_custom_pattern_lasers(effective_level: int) -> void:
