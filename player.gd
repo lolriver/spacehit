@@ -220,6 +220,7 @@ func reset_player_stats(level: int = 1) -> void:
 	is_double_tap_boosting = false
 	rotation = 0.0
 	scale = Vector2.ONE
+	modulate = Color.WHITE
 	_reset_input_state()
 	visible = true
 	set_process(true)
@@ -305,7 +306,7 @@ func _input(event: InputEvent) -> void:
 			# A clean tap must be released quickly without dragging (<0.25s and <45px)
 			if duration <= 0.25 and dist <= 45.0:
 				var since_last: float = now - last_clean_tap_time
-				if since_last >= 0.04 and since_last <= double_tap_threshold and tap_pos.distance_to(last_clean_tap_pos) <= 110.0:
+				if since_last >= 0.015 and since_last <= double_tap_threshold and tap_pos.distance_to(last_clean_tap_pos) <= 110.0:
 					# Double tap confirmed! Toggle boost overdrive
 					if boost > 0.0 or is_double_tap_boosting:
 						is_double_tap_boosting = not is_double_tap_boosting
@@ -350,15 +351,13 @@ func _process(delta: float) -> void:
 			if enemy.has_method("take_damage") and enemy.get("enemy_type") != 5:
 				enemy.take_damage(9999)
 
-	# 2. Invulnerability Flash Handler
+	# 2. Invulnerability Flash Handler (smooth alpha pulse so ship/trails stay intact)
 	if is_invulnerable:
 		invun_timer -= delta
-		flash_timer += delta
-		if flash_timer >= 0.08:
-			flash_timer = 0.0
-			visible = not visible
+		modulate.a = 0.25 if (int(invun_timer * 14.0) % 2 == 0) else 0.92
 		if invun_timer <= 0.0:
 			is_invulnerable = false
+			modulate.a = 1.0
 			visible = true
 
 	# 3. Boost Overdrive Firing Speed Handler
@@ -532,20 +531,26 @@ func _update_vfx_overlay(delta: float, vfx: Node) -> void:
 	# Wingtip contrails (lightweight 8-point additive ribbons)
 	var show_trails: bool = vfx == null or bool(vfx.high_vfx_enabled)
 	if _trail_left and _trail_right:
-		_trail_left.visible = show_trails and visible
-		_trail_right.visible = show_trails and visible
-		if show_trails:
+		if not show_trails or not visible:
+			_trail_left.visible = false
+			_trail_right.visible = false
+		else:
 			var trail_flow := 340.0 if is_boosting else 210.0
 			for i in _trail_pts_l.size():
 				_trail_pts_l[i].y += trail_flow * delta
 			for i in _trail_pts_r.size():
 				_trail_pts_r[i].y += trail_flow * delta
 
+			var tip_l := to_global(Vector2(-23, 16))
+			var tip_r := to_global(Vector2(23, 16))
+			if _trail_pts_l.size() > 0 and _trail_pts_l[-1].distance_to(tip_l) > 120.0:
+				_clear_trails()
+
 			_trail_timer += delta
-			if _trail_timer >= 0.025:
+			if _trail_timer >= 0.025 or _trail_pts_l.is_empty():
 				_trail_timer = 0.0
-				_trail_pts_l.append(to_global(Vector2(-23, 16)))
-				_trail_pts_r.append(to_global(Vector2(23, 16)))
+				_trail_pts_l.append(tip_l)
+				_trail_pts_r.append(tip_r)
 				if _trail_pts_l.size() > 8:
 					_trail_pts_l.remove_at(0)
 				if _trail_pts_r.size() > 8:
@@ -560,6 +565,9 @@ func _update_vfx_overlay(delta: float, vfx: Node) -> void:
 			_trail_right.width = 4.2 if is_boosting else 2.2
 			_trail_left.points = _trail_pts_l
 			_trail_right.points = _trail_pts_r
+			var has_ribbon := _trail_pts_l.size() >= 2
+			_trail_left.visible = has_ribbon
+			_trail_right.visible = has_ribbon
 
 func take_damage() -> void:
 	if is_invulnerable:

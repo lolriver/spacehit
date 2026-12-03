@@ -5,6 +5,7 @@ enum PickupType { SHIELD, HEART, WEAPON, BOMB }
 @export var pickup_type: int = PickupType.SHIELD
 var speed: float = 120.0
 var time_elapsed: float = 0.0
+var _collected: bool = false
 
 func _ready() -> void:
 	setup_visual()
@@ -121,10 +122,15 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 func _on_area_entered(area: Area2D) -> void:
+	if _collected:
+		return
 	if area.is_in_group("player"):
+		_collected = true
+		set_deferred("monitoring", false)
+		set_deferred("monitorable", false)
 		apply_pickup(area)
 		_spawn_pickup_flash()
-		queue_free()
+		call_deferred("queue_free")
 
 func apply_pickup(player_node: Area2D) -> void:
 	var main_scene = get_tree().current_scene if (is_inside_tree() and get_tree()) else get_parent()
