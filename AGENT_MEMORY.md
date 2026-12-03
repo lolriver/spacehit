@@ -53,18 +53,16 @@
   3. **Texture Compression & Signing:** Enabled `textures/vram_compression/import_etc2_astc=true` in `project.godot` and `package/signed=true` in `export_presets.cfg`.
   4. **APK Generation & Verification:** Built `NeonStarfighter.apk` (~30 MB) with portrait orientation, arm64-v8a architecture, and verified cryptographic signature (v2/v3 schemes) with `apksigner`.
 * **Low-End Mobile Performance Optimization & Boost Overdrive Double-Tap Overhaul:**
-  1. **Fire Rate / Boost Overdrive Double-Tap Discrimination:**
-     - *Issue:* Touching or dragging on screen unexpectedly triggered Boost Overdrive (rapid fire mode) instantly, exhausting boost power and confusing players.
-     - *Root Cause 1 (Invisible HUD Button):* `%BoostButton` in `main.tscn` was an invisible flat button occupying a 230x75px touch zone in the lower-right corner. When dragging the ship towards the right, the player's thumb entered the button, triggering `button_down` and locking `is_boost_button_pressed = true`.
-     - *Root Cause 2 (Touch/Mouse Duplicate Event Race):* Godot's `emulate_mouse_from_touch = true` emitted both `InputEventScreenTouch` and `InputEventMouseButton` within 0ms for every touch. Input handlers checking both events mistook the emulated mouse event for a second tap immediately upon touching the screen.
-     - *Root Cause 3 (Lack of Drag Discrimination):* Tap counter was recording taps on touch-down without checking if the touch was actually held or dragged.
-     - *Resolution:* Removed `%BoostButton` from `main.tscn` and disconnected legacy button signals in `main.gd`. In `player.gd`, filtered out emulated input via `InputEvent.DEVICE_ID_EMULATION`. Replaced touch-down triggering with release-validated tap detection: a tap is only recorded on touch release if duration was `<= 0.25s` and movement was `<= 45px`. Two validated taps within `0.40s` and `110px` distance toggle boost overdrive. Ship movement dragging never accidentally activates boost.
+  1. **Fire Rate / Boost Overdrive Double-Tap Discrimination & Player Input Fix:**
+     - *Issue 1 (Boost trigger on touch):* Touching or dragging unexpectedly triggered Boost Overdrive instantly.
+     - *Root Causes:* Hidden `%BoostButton` hitbox, duplicate events from `emulate_mouse_from_touch=true`, and tap counting on touch-down.
+     - *Issue 2 (Player input error & blocked steering):* An invalid `event.is_emulated()` call in `player.gd::_input()` caused a runtime crash (`Nonexistent function 'is_emulated' in base 'InputEventMouseButton'`) whenever mouse/emulated touch input arrived, breaking player input. Additionally, gating `_input()` on `is_visible_in_tree()` interrupted steering during invulnerability flashes, and un-clamped `lerp(x, target, speed * delta)` could overshoot at low FPS.
+     - *Resolution:* Removed `%BoostButton` from `main.tscn`/`main.gd`. Replaced `event.is_emulated()` with `event.device == InputEvent.DEVICE_ID_EMULATION`. Added `_is_player_active()` (respecting gameplay/playground states even mid-invulnerability blink), pointer-keyed drag + multi-touch tap tracking (`_active_taps`), `%PlaygroundBackBtn` exclusion, exponential smoothing (`1.0 - exp(-actual_speed * delta)`), `NOTIFICATION_PAUSED` input reset, and verified mouse/touch/drag/double-tap passes via headless Godot test suite.
   2. **Starfield CanvasItem Batching (`starfield.gd`):**
      - Replaced 110 individual `Line2D` child nodes and 4 `ColorRect` child nodes with batched CanvasItem `_draw()` rendering using `draw_multiline()` and `draw_rect()`.
      - Reduced scene tree child nodes from 114 to 0, and cut draw calls from 110+ down to exactly 7 per frame.
-  3. **Audio DSP Thread Optimization (`sound_manager.gd`):**
-     - Removed real-time software `AudioEffectReverb` and `AudioEffectDistortion` from the `"SFX"` bus.
-     - Reduced polyphonic voices from 16 to 12. Eliminates audio DSP thread starvation and buffer underruns during rapid laser fire.
+  3. **Audio DSP & Cleanup (`sound_manager.gd`):**
+     - Removed real-time software `AudioEffectReverb` and `AudioEffectDistortion` from the `"SFX"` bus and reduced polyphonic voices to 12. Added `sfx_player.stop()` and stream clear in `_exit_tree()`.
   4. **Explosion Particles & Memory Churn (`explosion.tscn`, `explosion.gd`):**
      - Reduced particle `amount` from 35 to 20 in `explosion.tscn` (43% reduction in CPU particle physics per asteroid destroy).
      - In `explosion.gd`, replaced `get_tree().create_timer()` with delta timer in `_process(delta)` to eliminate SceneTree timer allocations.
@@ -73,6 +71,10 @@
   6. **Configuration Polish (`project.godot`):**
      - Updated `config/features` tag to `"GL Compatibility"`.
      - Set `window/stretch/aspect="keep"` to guarantee proper letterboxing/pillarboxing across all phone screen aspect ratios without visual distortion.
+* **AAA Visual & Juice Overhaul:**
+  1. **VFX Manager (`vfx_manager.gd`):** Added a reusable `VFXManager` with trauma-based `Camera2D` shake and zoom punch, stack-safe hit-stop, combo scoring, pooled floating text, hit sparks, expanding rings, screen-space chromatic shockwaves, overdrive speed-lines, and a damage vignette. Gameplay code resolves it through `main.vfx_manager` and degrades gracefully when absent.
+  2. **Procedural Shader Environment (`shaders/`):** Replaced the flat nebula rectangles with a GPU FBM nebula (`space_nebula.gdshader`) and a spinning, ringed exoplanet (`planet.gdshader`) inside `starfield.gd`. Sector themes shift the palette, boss fights intensify it, and Boost Overdrive warps stars and nebula energy. Added `shockwave.gdshader` and `overdrive_fx.gdshader` for screen-space effects.
+  3. **Gameplay Integration:** Added additive projectile cores/glows, tinted explosions with expanding rings, enemy facets/thrusters/spin/squash reactions, telegraphed boss beams, player banking with shield aura, wingtip trails and muzzle flashes, pickup callouts, and a persisted **VFX GRAPHICS: HIGH / LITE** settings toggle. Lite mode keeps combat readable on low-end devices by dropping planets, trails, and screen-space shockwaves.
 
 ## 3. Active Tasks / Known Issues (TODO)
 * [x] Mobile touch emulation and aspect ratio protection configured.
@@ -80,15 +82,18 @@
 * [x] Level map sector indicator repositioning bug fixed with independent visual container.
 * [x] Full null-safety pass across all entities.
 * [x] Low-end device performance optimizations (batched starfield, lightweight audio DSP, CPU particle throttling, flame allocation throttling).
-* [x] Double-tap fire rate overdrive input discrimination completely fixed (drag-proof, emulated-touch filtered).
+* [x] Double-tap fire rate overdrive & player input runtime error completely fixed and verified.
 * [x] Android export templates installed and build toolchain configured.
 * [x] Signed Android APK generated and cryptographically verified (`NeonStarfighter.apk`).
-* [ ] Optional: Generate release keystore and export signed AAB when submitting to Google Play Console.
+* [ ] Re-export updated `NeonStarfighter.apk` after visual overhaul / or on demand for latest player input fix.
+* [x] Visual & Juice Overhaul implemented (VFX manager, shaders, procedural environment, combat/player feedback, VFX quality toggle).
 
 ## 4. Current Architecture Details
 * `main.tscn` / `main.gd` - Handles the Game State Machine (Menu, Map, Playing, Game Over, Victory, Settings, Ship Hangar, Ship Playground) and UI rendering. Do NOT modify the scene tree layout unless absolutely necessary; use the Unique Name (`%`) references for UI elements.
 * `player.tscn` / `player.gd` - Player logic, input, bomb mechanics, and shooting timer.
 * `enemy.tscn` / `enemy.gd` - Handles both normal asteroids and boss ships based on assigned parameters.
 * `ship_hangar.gd` - Attached to `%ShipHangarScreen`. Defines 10 ship designs as data dictionaries with gameplay + visual properties (laser_color, laser_pattern, fire_rate, speed_mult, special_name, scale, bullet_shape, bullet_width, bullet_glow_width, explosion_color). Handles procedural rendering, rotation/booster animation, and prev/next navigation. `get_ship_by_index()` returns ship data for playground mode. `build_ship()` applies `design.scale` to the preview pivot.
+* `vfx_manager.gd` - `VFXManager` node created by `main.gd`. Owns the gameplay `GameCamera`, camera trauma/hit-stop, floating text, hit sparks/rings, combo scoring, chromatic shockwaves, overdrive speed-lines, and damage vignette. Respects the `vfx_quality_high` setting.
+* `shaders/` - Shader assets for the procedural nebula, exoplanet, chromatic shockwave, and overdrive/damage overlay. `starfield.gd` drives the environment shader parameters per sector and boost state.
 
 *(Agent Note: Update this file continually as architecture evolves and new major features are shipped!)*
