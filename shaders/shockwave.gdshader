@@ -2,7 +2,7 @@ shader_type canvas_item;
 
 // Screen-space chromatic shockwave distortion (derived from godot-effects-lab MIT pattern).
 // Only active when visible; zero screen-texture overhead when idle.
-uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear;
 // xy = center in screen UV, z = elapsed age (seconds), w = active (1.0) or idle (0.0)
 uniform vec4 waves[4];
 uniform float speed = 0.85;
@@ -34,8 +34,11 @@ void fragment() {
 		shine += (1.0 - abs(x)) * step(abs(x), 0.999) * fade;
 	}
 
-	float r = texture(screen_texture, uv - offset * (1.0 + chroma)).r;
-	float g = texture(screen_texture, uv - offset).g;
-	float b = texture(screen_texture, uv - offset * (1.0 - chroma)).b;
+	vec2 uv_r = clamp(uv - offset * (1.0 + chroma), vec2(0.001), vec2(0.999));
+	vec2 uv_g = clamp(uv - offset, vec2(0.001), vec2(0.999));
+	vec2 uv_b = clamp(uv - offset * (1.0 - chroma), vec2(0.001), vec2(0.999));
+	float r = texture(screen_texture, uv_r).r;
+	float g = texture(screen_texture, uv_g).g;
+	float b = texture(screen_texture, uv_b).b;
 	COLOR = vec4(vec3(r, g, b) + vec3(0.18, 0.65, 1.0) * shine * 0.09, 1.0);
 }

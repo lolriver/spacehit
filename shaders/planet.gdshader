@@ -34,8 +34,8 @@ void fragment() {
 	vec3 out_col = vec3(0.0);
 	float out_alpha = 0.0;
 
-	// Outer atmospheric halo
-	float halo = exp(-max(r - 0.55, 0.0) * 5.2) * 0.38;
+	// Outer atmospheric halo (fades cleanly to zero before quad edge)
+	float halo = exp(-max(r - 0.55, 0.0) * 5.2) * 0.38 * (1.0 - smoothstep(0.85, 1.15, r));
 	out_col += atmosphere_color.rgb * halo;
 	out_alpha = max(out_alpha, halo);
 

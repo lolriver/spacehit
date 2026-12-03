@@ -116,6 +116,7 @@ func set_vfx_quality(high: bool) -> void:
 		clear_screen_fx()
 
 func clear_screen_fx() -> void:
+	_hit_stop_id += 1
 	for i in range(4):
 		_waves[i] = Vector4.ZERO
 	_wave_active = false
@@ -134,6 +135,13 @@ func clear_screen_fx() -> void:
 		camera.zoom = Vector2.ONE
 	combo_count = 0
 	combo_timer = 0.0
+	_active_popups = 0
+	if _world_fx_layer:
+		for c in _world_fx_layer.get_children():
+			c.queue_free()
+	if _popup_layer:
+		for c in _popup_layer.get_children():
+			c.queue_free()
 	Engine.time_scale = 1.0
 
 func set_boost_visual(boosting: bool) -> void:
@@ -160,9 +168,11 @@ func hit_stop(duration: float = 0.05, slow_scale: float = 0.06) -> void:
 		Engine.time_scale = 1.0
 
 func spawn_shockwave(world_pos: Vector2, force: float = 0.032, speed: float = 0.9) -> void:
-	if not high_vfx_enabled or not _shockwave_mat:
+	if not high_vfx_enabled or not _shockwave_mat or not is_inside_tree():
 		return
-	var uv := Vector2(clampf(world_pos.x / SCREEN_W, 0.0, 1.0), clampf(world_pos.y / SCREEN_H, 0.0, 1.0))
+	var screen_pos := get_viewport().get_canvas_transform() * world_pos if get_viewport() else world_pos
+	var vp_size := get_viewport().get_visible_rect().size if get_viewport() else Vector2(SCREEN_W, SCREEN_H)
+	var uv := Vector2(clampf(screen_pos.x / maxf(vp_size.x, 1.0), 0.0, 1.0), clampf(screen_pos.y / maxf(vp_size.y, 1.0), 0.0, 1.0))
 	var slot := 0
 	var oldest_age := -1.0
 	for i in range(4):

@@ -60,8 +60,8 @@ func _ready() -> void:
 func _build_nebula_layer() -> void:
 	_nebula_rect = ColorRect.new()
 	_nebula_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_nebula_rect.position = Vector2(-20, -20)
-	_nebula_rect.size = Vector2(SCREEN_W + 40.0, SCREEN_H + 40.0)
+	_nebula_rect.position = Vector2(-90.0, -90.0)
+	_nebula_rect.size = Vector2(SCREEN_W + 180.0, SCREEN_H + 180.0)
 	_nebula_rect.z_index = -3
 	_nebula_mat = ShaderMaterial.new()
 	_nebula_mat.shader = NEBULA_SHADER

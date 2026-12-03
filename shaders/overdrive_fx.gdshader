@@ -10,7 +10,8 @@ uniform float fx_time = 0.0;
 void fragment() {
 	vec2 centered = UV - vec2(0.5);
 	float dist = length(centered * vec2(0.85, 1.25));
-	float angle = atan(centered.y, centered.x);
+	vec2 safe_c = (abs(centered.x) + abs(centered.y)) < 0.0001 ? vec2(0.0001, 0.0) : centered;
+	float angle = atan(safe_c.y, safe_c.x);
 
 	// Procedural radial speed streaks around outer rim
 	float ray_a = pow(0.5 + 0.5 * sin(angle * 34.0 + fx_time * 9.0), 8.0);
