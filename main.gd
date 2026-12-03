@@ -914,6 +914,7 @@ var boss_entrance_tween: Tween = null
 func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 	is_boss_active = true
 	sync_environment_vfx()
+	update_objectives()
 	if boss_panel and boss_progress_bar:
 		# If the health bar is already visible (multi-boss wave),
 		# accumulate the max health to show the combined total bar!
@@ -1105,17 +1106,34 @@ func toggle_pause() -> void:
 		set_state(GameState.STATE_PLAYING)
 
 var _popup_seq: int = 0
+var _popup_tw: Tween = null
 
 func show_popup(text: String) -> void:
 	if popup_label and popup_panel:
 		_popup_seq += 1
 		var seq := _popup_seq
 		popup_label.text = text
+		popup_panel.pivot_offset_ratio = Vector2(0.5, 0.5)
+		popup_panel.scale = Vector2(0.72, 0.72)
+		popup_panel.modulate.a = 0.0
 		popup_panel.show()
-		var t = get_tree().create_timer(1.5)
+		if _popup_tw and _popup_tw.is_valid():
+			_popup_tw.kill()
+		_popup_tw = popup_panel.create_tween()
+		_popup_tw.set_ignore_time_scale(true)
+		_popup_tw.set_parallel(true)
+		_popup_tw.tween_property(popup_panel, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_popup_tw.tween_property(popup_panel, "modulate:a", 1.0, 0.16)
+		var t = get_tree().create_timer(1.5, true, false, true)
 		t.timeout.connect(func():
 			if seq == _popup_seq and is_instance_valid(popup_panel):
-				popup_panel.hide()
+				var out_tw := popup_panel.create_tween()
+				out_tw.set_ignore_time_scale(true)
+				out_tw.tween_property(popup_panel, "modulate:a", 0.0, 0.2)
+				out_tw.tween_callback(func():
+					if seq == _popup_seq and is_instance_valid(popup_panel):
+						popup_panel.hide()
+				)
 		)
 
 func adjust_sensitivity(amount: float) -> void:
@@ -1269,14 +1287,8 @@ func apply_vfx_quality() -> void:
 		vfx_manager.set_vfx_quality(vfx_quality_high)
 	if starfield and starfield.has_method("set_vfx_quality"):
 		starfield.set_vfx_quality(vfx_quality_high)
+	UIFXScript.set_holo_quality(vfx_quality_high)
 	sync_environment_vfx()
-
-func _on_combo_changed(count: int) -> void:
-	if has_node("%ComboPill"):
-		var pill = %ComboPill
-		pill.visible = count > 1
-		if count > 1 and has_node("%ComboLabel"):
-			%ComboLabel.text = "COMBO x%d!" % count
 
 func sync_environment_vfx() -> void:
 	var boosting_now := current_state == GameState.STATE_PLAYING and bool(player and player.is_boosting)
@@ -1295,6 +1307,7 @@ func trigger_haptic(duration_ms: int = 50) -> void:
 
 func equip_ship(idx: int) -> void:
 	equipped_ship_index = idx
+	_update_menu_status_badge()
 	save_settings()
 
 func cycle_laser_style(direction: int) -> void:
@@ -1329,6 +1342,16 @@ func update_menu_high_score() -> void:
 	if high_scores.size() > 0 and %MenuHighScoreLabel:
 		%MenuHighScoreLabel.text = "HIGH SCORE: " + str(high_scores[0]["score"])
 
+func _update_menu_status_badge() -> void:
+	var status_lbl := get_node_or_null("%MenuStatusLabel") as Label
+	if not status_lbl:
+		return
+	var ship_name := "NEON FALCON"
+	if ship_hangar and ship_hangar.has_method("get_ship_by_index"):
+		var sdata: Dictionary = ship_hangar.get_ship_by_index(equipped_ship_index)
+		ship_name = String(sdata.get("name", ship_name))
+	status_lbl.text = "SECTOR %d / 50  •  %s" % [clampi(max_unlocked_level, 1, 50), ship_name]
+
 func check_high_score_eligibility() -> bool:
 	if score <= 0:
 		return false
@@ -1357,23 +1380,57 @@ func render_leaderboard_list() -> void:
 	for child in %ScoresList.get_children():
 		child.queue_free()
 
+	var rank_colors := [
+		Color(1.0, 0.82, 0.15, 1.0),
+		Color(0.82, 0.90, 0.98, 1.0),
+		Color(0.95, 0.56, 0.22, 1.0),
+	]
+
 	for i in range(high_scores.size()):
 		var entry = high_scores[i]
-		var label = Label.new()
-		label.text = "%d.  %-9s  -  %d" % [i + 1, entry["name"], entry["score"]]
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 22)
+		var accent: Color = rank_colors[i] if i < rank_colors.size() else Color(0.0, 0.94, 1.0, 0.85)
 
-		if i == 0:
-			label.add_theme_color_override("font_color", Color(1.0, 0.8, 0, 1.0))
-		elif i == 1:
-			label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8, 1.0))
-		elif i == 2:
-			label.add_theme_color_override("font_color", Color(0.8, 0.5, 0.2, 1.0))
-		else:
-			label.add_theme_color_override("font_color", Color(0, 0.94, 1.0, 0.8))
+		var row_card := PanelContainer.new()
+		var rs := StyleBoxFlat.new()
+		rs.bg_color = Color(0.025, 0.035, 0.075, 0.80)
+		rs.border_width_left = 3
+		rs.border_width_top = 1
+		rs.border_width_right = 1
+		rs.border_width_bottom = 1
+		rs.border_color = Color(accent.r, accent.g, accent.b, 0.72)
+		rs.set_corner_radius_all(8)
+		rs.content_margin_left = 14
+		rs.content_margin_right = 14
+		rs.content_margin_top = 8
+		rs.content_margin_bottom = 8
+		row_card.add_theme_stylebox_override("panel", rs)
 
-		%ScoresList.add_child(label)
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 12)
+		row_card.add_child(hbox)
+
+		var rank_lbl := Label.new()
+		rank_lbl.text = "#%d" % (i + 1)
+		rank_lbl.custom_minimum_size = Vector2(40, 0)
+		rank_lbl.add_theme_font_size_override("font_size", 20)
+		rank_lbl.add_theme_color_override("font_color", accent)
+		hbox.add_child(rank_lbl)
+
+		var pilot_lbl := Label.new()
+		pilot_lbl.text = String(entry["name"])
+		pilot_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pilot_lbl.add_theme_font_size_override("font_size", 19)
+		pilot_lbl.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0, 0.95))
+		hbox.add_child(pilot_lbl)
+
+		var pts_lbl := Label.new()
+		pts_lbl.text = str(entry["score"])
+		pts_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pts_lbl.add_theme_font_size_override("font_size", 20)
+		pts_lbl.add_theme_color_override("font_color", accent)
+		hbox.add_child(pts_lbl)
+
+		%ScoresList.add_child(row_card)
 
 func update_mission_intel() -> void:
 	if not %MissionLevelLabel:
@@ -1829,6 +1886,10 @@ func render_level_map() -> void:
 		controls_vbox.add_child(back_btn)
 		
 		level_map_screen.add_child(briefing_panel)
+
+	UIFXScript.wire_buttons_recursive(map_content, true)
+	if briefing_panel:
+		UIFXScript.wire_buttons_recursive(briefing_panel, true)
 
 	# Create selector marker representing the player's starfighter on the campaign map
 	map_player_ship = _create_map_selector_marker()
@@ -2900,6 +2961,8 @@ func populate_boss_test_list() -> void:
 		btn.pressed.connect(func(): start_boss_test(lvl))
 		list.add_child(btn)
 
+	UIFXScript.wire_buttons_recursive(list, true)
+
 func start_boss_test(lvl: int) -> void:
 	is_boss_test_mode = true
 	start_game_at_level(lvl)
@@ -2907,6 +2970,7 @@ func start_boss_test(lvl: int) -> void:
 	# Bypass normal enemy wave objectives
 	level_goal_kills = 0
 	level_current_kills = 0
+	update_objectives()
 	
 	# Instantiate and spawn the boss immediately
 	spawn_enemy()
