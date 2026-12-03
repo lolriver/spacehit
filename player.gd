@@ -42,12 +42,18 @@ var shield_recharge_timer: float = 0.0
 var bomb_active_timer: float = 0.0
 
 var is_boosting: bool = false
-var is_boost_button_pressed: bool = false # Managed by Main UI controls
 var is_double_tap_boosting: bool = false # Managed by double-tap detection
 
-# Double-tap detection
-var last_tap_time: float = 0.0
-var double_tap_threshold: float = 0.3 # 300ms window
+# Robust Touch, Drag & Double-Tap tracking (avoids triggering on movement drag)
+const MOUSE_POINTER_KEY: int = -100
+var _active_taps: Dictionary = {} # key -> { "time": float, "pos": Vector2 }
+var _active_drag_key: int = -999
+var _is_dragging: bool = false
+var _drag_target_x: float = 360.0
+var last_clean_tap_time: float = 0.0
+var last_clean_tap_pos: Vector2 = Vector2.ZERO
+var double_tap_threshold: float = 0.40 # 400ms window between clean taps
+var booster_flicker_timer: float = 0.0
 
 var viewport_width: float = 720.0
 var half_width: float = 30.0
@@ -70,7 +76,51 @@ func trigger_haptic(ms: int = 50) -> void:
 func _ready() -> void:
 	viewport_width = get_viewport_rect().size.x
 	shoot_timer.timeout.connect(_on_shoot_timer_timeout)
+	visibility_changed.connect(_on_visibility_changed)
 	reset_player_stats()
+
+func _is_player_active() -> bool:
+	if not is_processing():
+		return false
+	if is_inside_tree() and get_tree() and get_tree().paused:
+		return false
+	var main_scene = _get_main()
+	if main_scene and "current_state" in main_scene:
+		var st: int = main_scene.current_state
+		return st == 1 or st == 12 # STATE_PLAYING or STATE_SHIP_PLAYGROUND
+	return is_visible_in_tree() or is_invulnerable
+
+func _on_visibility_changed() -> void:
+	if not _is_player_active():
+		_reset_input_state()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_reset_input_state()
+
+func _reset_input_state() -> void:
+	_active_taps.clear()
+	_active_drag_key = -999
+	_is_dragging = false
+	last_clean_tap_time = 0.0
+	last_clean_tap_pos = Vector2.ZERO
+
+func _is_over_hud_button(pos: Vector2) -> bool:
+	var main_scene = _get_main()
+	if not main_scene:
+		return false
+	var pause_btn = main_scene.get_node_or_null("%PauseButton")
+	if pause_btn and pause_btn.is_visible_in_tree() and pause_btn.get_global_rect().has_point(pos):
+		return true
+	var bomb_btn = main_scene.get_node_or_null("%BombButton")
+	if not bomb_btn and "bomb_button" in main_scene:
+		bomb_btn = main_scene.bomb_button
+	if bomb_btn and bomb_btn.is_visible_in_tree() and bomb_btn.get_global_rect().has_point(pos):
+		return true
+	var playground_back_btn = main_scene.get_node_or_null("%PlaygroundBackBtn")
+	if playground_back_btn and playground_back_btn.is_visible_in_tree() and playground_back_btn.get_global_rect().has_point(pos):
+		return true
+	return false
 
 func reset_player_stats(level: int = 1) -> void:
 	var bonus = (level - 1) / 10
@@ -83,9 +133,8 @@ func reset_player_stats(level: int = 1) -> void:
 	bombs = 1
 	is_invulnerable = false
 	is_boosting = false
-	is_boost_button_pressed = false
 	is_double_tap_boosting = false
-	last_tap_time = 0.0
+	_reset_input_state()
 	visible = true
 	set_process(true)
 	
@@ -95,67 +144,105 @@ func reset_player_stats(level: int = 1) -> void:
 	
 	var viewport_size = get_viewport_rect().size
 	position = Vector2(viewport_size.x / 2.0, viewport_size.y - 120.0)
+	_drag_target_x = position.x
 	
 	call_deferred("update_hud")
 
 func _input(event: InputEvent) -> void:
-	# Double-tap detection for boost toggle
-	var is_tap = (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed)
-	if is_tap:
-		var ignore = false
-		var main_scene = _get_main()
-		if main_scene:
-			var boost_btn = main_scene.get_node_or_null("%BoostButton")
-			if boost_btn and boost_btn.is_visible_in_tree() and boost_btn.get_global_rect().has_point(event.position):
-				ignore = true
-			var pause_btn = main_scene.get_node_or_null("%PauseButton")
-			if pause_btn and pause_btn.is_visible_in_tree() and pause_btn.get_global_rect().has_point(event.position):
-				ignore = true
-			var bomb_btn = main_scene.get_node_or_null("%BombButton")
-			if not bomb_btn and "bomb_button" in main_scene:
-				bomb_btn = main_scene.bomb_button
-			if bomb_btn and bomb_btn.is_visible_in_tree() and bomb_btn.get_global_rect().has_point(event.position):
-				ignore = true
-				
-		if not ignore:
-			var current_time = Time.get_ticks_msec() / 1000.0
-			if current_time - last_tap_time <= double_tap_threshold:
-				is_double_tap_boosting = not is_double_tap_boosting
-				last_tap_time = 0.0 # Reset to prevent triple-tap re-toggle
+	# Only handle input while player is active on screen (gameplay or test flight)
+	if not _is_player_active():
+		return
+
+	# Ignore OS/engine emulated duplicates (emulate_mouse_from_touch / emulate_touch_from_mouse)
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+
+	# Handle continuous drag motion for the active steering pointer
+	if event is InputEventScreenDrag:
+		if _is_dragging and event.index == _active_drag_key:
+			_drag_target_x = event.position.x
+		return
+	elif event is InputEventMouseMotion:
+		if _is_dragging and _active_drag_key == MOUSE_POINTER_KEY:
+			_drag_target_x = event.position.x
+		return
+
+	var is_down: bool = false
+	var is_up: bool = false
+	var tap_pos: Vector2 = Vector2.ZERO
+	var pointer_key: int = -999
+
+	if event is InputEventScreenTouch:
+		tap_pos = event.position
+		is_down = event.pressed
+		is_up = not event.pressed
+		pointer_key = event.index
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		tap_pos = event.position
+		is_down = event.pressed
+		is_up = not event.pressed
+		pointer_key = MOUSE_POINTER_KEY
+	else:
+		return
+
+	if is_down:
+		if _is_over_hud_button(tap_pos):
+			return
+
+		# Begin steering if no pointer is currently steering
+		if not _is_dragging:
+			_is_dragging = true
+			_active_drag_key = pointer_key
+			_drag_target_x = tap_pos.x
+
+		_active_taps[pointer_key] = {
+			"time": Time.get_ticks_msec() / 1000.0,
+			"pos": tap_pos
+		}
+
+	elif is_up:
+		if _is_dragging and pointer_key == _active_drag_key:
+			_is_dragging = false
+			_active_drag_key = -999
+
+		if _active_taps.has(pointer_key):
+			var tap_info: Dictionary = _active_taps[pointer_key]
+			_active_taps.erase(pointer_key)
+			var now: float = Time.get_ticks_msec() / 1000.0
+			var duration: float = now - float(tap_info["time"])
+			var dist: float = tap_pos.distance_to(tap_info["pos"])
+
+			# A clean tap must be released quickly without dragging (<0.25s and <45px)
+			if duration <= 0.25 and dist <= 45.0:
+				var since_last: float = now - last_clean_tap_time
+				if since_last >= 0.04 and since_last <= double_tap_threshold and tap_pos.distance_to(last_clean_tap_pos) <= 110.0:
+					# Double tap confirmed! Toggle boost overdrive
+					if boost > 0.0 or is_double_tap_boosting:
+						is_double_tap_boosting = not is_double_tap_boosting
+						if not is_double_tap_boosting:
+							trigger_haptic(25)
+					last_clean_tap_time = 0.0
+				else:
+					last_clean_tap_time = now
+					last_clean_tap_pos = tap_pos
 			else:
-				last_tap_time = current_time
+				# Finger was dragging ship or held down -> reset tap sequence
+				last_clean_tap_time = 0.0
 
 func _process(delta: float) -> void:
-	# 1. Movement: Follow mouse/touch drag, ignoring touches on HUD buttons
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		var mouse_pos = get_global_mouse_position()
-		var ignore_click = false
-		var main_scene = _get_main()
-		
-		if main_scene:
-			# Check Boost Overdrive Button
-			var boost_btn = main_scene.get_node_or_null("%BoostButton")
-			if boost_btn and boost_btn.is_visible_in_tree() and boost_btn.get_global_rect().has_point(mouse_pos):
-				ignore_click = true
-				
-			# Check HUD Pause Button
-			var pause_btn = main_scene.get_node_or_null("%PauseButton")
-			if pause_btn and pause_btn.is_visible_in_tree() and pause_btn.get_global_rect().has_point(mouse_pos):
-				ignore_click = true
+	# Guard against missed mouse release events
+	if _is_dragging and _active_drag_key == MOUSE_POINTER_KEY and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_is_dragging = false
+		_active_drag_key = -999
 
-			# Check HUD Bomb Button
-			var bomb_btn = main_scene.get_node_or_null("%BombButton")
-			if not bomb_btn and "bomb_button" in main_scene:
-				bomb_btn = main_scene.bomb_button
-			if bomb_btn and bomb_btn.is_visible_in_tree() and bomb_btn.get_global_rect().has_point(mouse_pos):
-				ignore_click = true
-					
-		if not ignore_click:
-			var target_x = clamp(mouse_pos.x, half_width, viewport_width - half_width)
-			var actual_speed = sensitivity * 15.0 * speed_multiplier
-			if is_boosting:
-				actual_speed *= 1.8 # 80% faster movement slide when boosting!
-			position.x = lerp(position.x, target_x, actual_speed * delta)
+	# 1. Movement: Smooth frame-rate-independent steering toward pointer X
+	if _is_dragging:
+		var target_x: float = clampf(_drag_target_x, half_width, viewport_width - half_width)
+		var actual_speed: float = sensitivity * 15.0 * speed_multiplier
+		if is_boosting:
+			actual_speed *= 1.8 # 80% faster movement slide when boosting!
+		var weight: float = 1.0 - exp(-actual_speed * delta)
+		position.x = lerpf(position.x, target_x, weight)
 
 	# Bomb continuous clearing
 	if bomb_active_timer > 0.0:
@@ -180,13 +267,16 @@ func _process(delta: float) -> void:
 			visible = true
 
 	# 3. Boost Overdrive Firing Speed Handler
-	var want_boost = is_boost_button_pressed or is_double_tap_boosting
+	var main_scene = _get_main()
+	var in_playground: bool = main_scene != null and bool(main_scene.get("playground_active"))
+	var want_boost = is_double_tap_boosting
 	var base_rate = custom_fire_rate if custom_fire_rate > 0.0 else 0.2
 	if want_boost and boost > 0.0:
 		if not is_boosting:
 			is_boosting = true
 			shoot_timer.wait_time = base_rate * 0.5 # Double firing rate
-			shoot_timer.start()
+			if not in_playground:
+				shoot_timer.start()
 			SoundManager.play("boost")
 			trigger_haptic(40)
 		boost -= delta * 1.5 # Drains in ~2.7 seconds
@@ -197,7 +287,8 @@ func _process(delta: float) -> void:
 		if is_boosting:
 			is_boosting = false
 			shoot_timer.wait_time = base_rate # Normal firing rate
-			shoot_timer.start()
+			if not in_playground:
+				shoot_timer.start()
 		if boost < max_boost:
 			boost += delta * 0.5 # Recharges in 8 seconds
 			if boost > max_boost:

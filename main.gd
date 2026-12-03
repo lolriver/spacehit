@@ -134,8 +134,6 @@ func _ready() -> void:
 	%PauseButton.pressed.connect(toggle_pause)
 	%ResumeButton.pressed.connect(toggle_pause)
 	%PauseQuitBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
-	%BoostButton.button_down.connect(_on_boost_button_down)
-	%BoostButton.button_up.connect(_on_boost_button_up)
 
 	%MapMenuBackBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
 
@@ -911,14 +909,6 @@ func toggle_pause() -> void:
 		set_state(GameState.STATE_PAUSED)
 	else:
 		set_state(GameState.STATE_PLAYING)
-
-func _on_boost_button_down() -> void:
-	if player:
-		player.is_boost_button_pressed = true
-
-func _on_boost_button_up() -> void:
-	if player:
-		player.is_boost_button_pressed = false
 
 func show_popup(text: String) -> void:
 	if popup_label and popup_panel:
@@ -1836,9 +1826,14 @@ func enter_playground() -> void:
 
 	# Show player at bottom center
 	if player:
+		player.is_invulnerable = false
+		player.is_boosting = false
+		player.is_double_tap_boosting = false
+		player.position = Vector2(viewport_width / 2.0, get_viewport_rect().size.y - 120.0)
+		player._drag_target_x = player.position.x
+		player._reset_input_state()
 		player.show()
 		player.set_process(true)
-		player.position = Vector2(viewport_width / 2.0, get_viewport_rect().size.y - 120.0)
 		player.set_deferred("monitoring", true)
 		player.set_deferred("monitorable", true)
 		# Disable player's own shoot timer — playground uses its own
