@@ -92,12 +92,15 @@ func _process(delta: float) -> void:
 				queue_free()
 
 func check_initial_overlaps() -> void:
+	if damage_delivered or not is_inside_tree():
+		return
 	for area in get_overlapping_areas():
 		if area.is_in_group("player"):
 			_on_area_entered(area)
+			break
 
 func _on_area_entered(area: Area2D) -> void:
-	if is_active and area.is_in_group("player"):
+	if is_active and not damage_delivered and area.is_in_group("player"):
 		if area.has_method("take_damage"):
-			area.take_damage()
 			damage_delivered = true
+			area.take_damage()

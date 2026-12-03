@@ -230,12 +230,13 @@ func setup_type_properties() -> void:
 func _add_thruster(anchor: Vector2, col: Color, w: float, length: float) -> void:
 	_thruster = Line2D.new()
 	_thruster.z_index = -1
+	_thruster.position = anchor
 	_thruster.material = _get_add_mat()
 	_thruster.width = w
 	_thruster.default_color = col
 	_thruster.begin_cap_mode = Line2D.LINE_CAP_ROUND
 	_thruster.end_cap_mode = Line2D.LINE_CAP_ROUND
-	_thruster.points = PackedVector2Array([anchor, anchor + Vector2(0, -length)])
+	_thruster.points = PackedVector2Array([Vector2.ZERO, Vector2(0, -length)])
 	add_child(_thruster)
 
 func _apply_facet(col: Color, s: Vector2) -> void:
@@ -417,8 +418,13 @@ func _physics_process(delta: float) -> void:
 	time_elapsed += delta
 	if damage_flash_timer > 0.0:
 		damage_flash_timer -= delta
-		if damage_flash_timer <= 0.0 and enemy_type != 3 and enemy_type != 6:
-			modulate = Color.WHITE
+		if damage_flash_timer <= 0.0:
+			if enemy_type == 6:
+				modulate.r = 1.0
+				modulate.g = 1.0
+				modulate.b = 1.0
+			elif enemy_type != 3:
+				modulate = Color.WHITE
 
 	# Decay hit squash/stretch punch cleanly back to rest scale
 	if _punch_scale > 1.001:
@@ -504,23 +510,26 @@ func _physics_process(delta: float) -> void:
 				position.y += speed * delta
 
 func fighter_shoot() -> void:
-	if bullet_scene and get_tree().paused == false:
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
 		var b = bullet_scene.instantiate()
 		b.global_position = global_position + Vector2(0, 20)
 		b.speed = 500.0
-		get_parent().add_child(b)
+		parent.add_child(b)
 
 func drone_shoot() -> void:
-	if bullet_scene and get_tree().paused == false:
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
 		var b = bullet_scene.instantiate()
 		b.global_position = global_position + Vector2(0, 15)
 		b.speed = 520.0
 		if b.has_method("set_bullet_color"):
 			b.set_bullet_color(Color(0.1, 1.0, 0.25, 1.0))
-		get_parent().add_child(b)
+		parent.add_child(b)
 
 func stealth_shoot() -> void:
-	if bullet_scene and get_tree().paused == false:
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
 		# 3-way spread stream
 		for i in range(3):
 			var b = bullet_scene.instantiate()
@@ -529,28 +538,31 @@ func stealth_shoot() -> void:
 			b.velocity = Vector2(angle * 500.0, 500.0)
 			if b.has_method("set_bullet_color"):
 				b.set_bullet_color(Color(0.45, 0.72, 1.0, 1.0))
-			get_parent().add_child(b)
+			parent.add_child(b)
 
 # Boss-specific firing profiles
 func boss_shoot() -> void:
-	if bullet_scene and get_tree().paused == false:
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
 		for i in range(2):
 			var b = bullet_scene.instantiate()
 			b.global_position = global_position + Vector2(-40 if i == 0 else 40, 30)
 			var side_dir = -80.0 if i == 0 else 80.0
 			b.velocity = Vector2(side_dir, 480.0)
-			get_parent().add_child(b)
+			parent.add_child(b)
 
 func boss_spawn_meteor() -> void:
-	if get_parent() and get_tree().paused == false:
+	var parent := get_parent()
+	if parent and get_tree().paused == false:
 		var meteor = _get_enemy_scene().instantiate()
 		meteor.enemy_type = 1 # TYPE_FAST
 		meteor.position = global_position + Vector2(randf_range(-80.0, 80.0), 30)
 		meteor.speed = randf_range(300.0, 450.0)
-		get_parent().add_child(meteor)
+		parent.add_child(meteor)
 
 func goliath_shoot() -> void:
-	if bullet_scene and get_tree().paused == false:
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
 		for i in range(3):
 			var b = bullet_scene.instantiate()
 			b.global_position = global_position + Vector2(0, 30)
@@ -558,7 +570,7 @@ func goliath_shoot() -> void:
 			b.velocity = Vector2(side_x, 480.0)
 			if b.has_method("set_bullet_color"):
 				b.set_bullet_color(Color(1.0, 0.8, 0.0, 1.0))
-			get_parent().add_child(b)
+			parent.add_child(b)
 
 func toggle_goliath_shield() -> void:
 	if get_tree().paused == false:
@@ -583,15 +595,17 @@ func toggle_goliath_shield() -> void:
 			)
 
 func carrier_spawn_fighter() -> void:
-	if get_parent() and get_tree().paused == false:
+	var parent := get_parent()
+	if parent and get_tree().paused == false:
 		var f = _get_enemy_scene().instantiate()
 		f.enemy_type = 4 # TYPE_FIGHTER
 		f.position = global_position + Vector2(randf_range(-100.0, 100.0), 30)
 		f.speed = randf_range(160.0, 220.0)
-		get_parent().add_child(f)
+		parent.add_child(f)
 
 func carrier_shoot_homing() -> void:
-	if bullet_scene and get_tree().paused == false:
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
 		for i in range(2):
 			var b = bullet_scene.instantiate()
 			b.global_position = global_position + Vector2(-60 if i == 0 else 60, 20)
@@ -599,18 +613,20 @@ func carrier_shoot_homing() -> void:
 			b.speed = 380.0
 			if b.has_method("set_bullet_color"):
 				b.set_bullet_color(Color(0.7, 0.25, 1.0, 1.0))
-			get_parent().add_child(b)
+			parent.add_child(b)
 
 func dreadnought_shoot_beam() -> void:
-	if get_parent() and get_tree().paused == false:
+	var parent := get_parent()
+	if parent and get_tree().paused == false:
 		var beam_scene = _get_beam_scene()
 		if beam_scene:
 			var b = beam_scene.instantiate()
 			b.position = Vector2(position.x, position.y + 40.0)
-			get_parent().add_child(b)
+			parent.add_child(b)
 
 func dreadnought_radial_burst() -> void:
-	if bullet_scene and get_tree().paused == false:
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
 		for i in range(8):
 			var angle = i * (PI / 4.0)
 			var b = bullet_scene.instantiate()
@@ -618,7 +634,7 @@ func dreadnought_radial_burst() -> void:
 			b.velocity = Vector2(cos(angle) * 400.0, sin(angle) * 400.0)
 			if b.has_method("set_bullet_color"):
 				b.set_bullet_color(Color(1.0, 0.4, 0.0, 1.0))
-			get_parent().add_child(b)
+			parent.add_child(b)
 
 func _on_screen_exited() -> void:
 	# Keep bosses active until defeated
@@ -626,7 +642,12 @@ func _on_screen_exited() -> void:
 		queue_free()
 
 func _on_area_entered(area: Area2D) -> void:
+	if health <= 0:
+		return
 	if area.is_in_group("lasers"):
+		if area.has_meta("_hit_consumed"):
+			return
+		area.set_meta("_hit_consumed", true)
 		var main_scene = _get_main()
 		var vfx = main_scene.get("vfx_manager") if main_scene else null
 		# Shield reflect block check
@@ -658,8 +679,9 @@ func take_damage(amount: int = 1) -> void:
 	var main_scene = _get_main()
 	var vfx = main_scene.get("vfx_manager") if main_scene else null
 	
-	# Impact white flashing + squash punch
-	modulate = Color(2.6, 2.6, 2.6, 1.0)
+	# Impact white flashing + squash punch (preserve stealth fade alpha)
+	var prev_a: float = modulate.a if enemy_type == 6 else 1.0
+	modulate = Color(2.6, 2.6, 2.6, prev_a)
 	damage_flash_timer = 0.08
 	_punch_scale = 1.14
 	
@@ -711,7 +733,8 @@ func take_damage(amount: int = 1) -> void:
 			main_scene.add_score(pts)
 		
 		# Explosions particle burst + shock rings
-		if explosion_scene:
+		var parent := get_parent()
+		if explosion_scene and parent:
 			var explosion = explosion_scene.instantiate()
 			explosion.global_position = global_position
 			explosion.ring_color = _accent_color
@@ -734,7 +757,7 @@ func take_damage(amount: int = 1) -> void:
 					ex.global_position = global_position + offset
 					ex.scale = Vector2(1.5, 1.5)
 					ex.ring_color = _accent_color
-					get_parent().call_deferred("add_child", ex)
+					parent.call_deferred("add_child", ex)
 			elif enemy_type == 2:
 				explosion.scale = Vector2(1.8, 1.8)
 				if vfx:
@@ -746,7 +769,7 @@ func take_damage(amount: int = 1) -> void:
 					vfx.hit_stop(0.035, 0.15)
 			elif enemy_type == 1:
 				explosion.scale = Vector2(0.75, 0.75)
-			get_parent().add_child(explosion)
+			parent.call_deferred("add_child", explosion)
 		
 		# Fragments split for Heavy
 		if enemy_type == 2:
@@ -765,16 +788,20 @@ func take_damage(amount: int = 1) -> void:
 		call_deferred("queue_free")
 
 func spawn_fragments() -> void:
+	var parent := get_parent()
+	if not parent:
+		return
 	for i in range(2):
 		var frag = _get_enemy_scene().instantiate()
 		frag.enemy_type = 0 # TYPE_NORMAL
 		frag.position = position
 		var side_dir = -1.0 if i == 0 else 1.0
 		frag.velocity = Vector2(side_dir * 120.0, speed * 1.1)
-		get_parent().call_deferred("add_child", frag)
+		parent.call_deferred("add_child", frag)
 
 func trigger_mine_explosion() -> void:
-	if bullet_scene and get_parent():
+	var parent := get_parent()
+	if bullet_scene and parent:
 		# Spawn 8 bullets outward radially
 		for i in range(8):
 			var angle = i * (PI / 4.0)
@@ -783,9 +810,12 @@ func trigger_mine_explosion() -> void:
 			b.velocity = Vector2(cos(angle) * 350.0, sin(angle) * 350.0)
 			if b.has_method("set_bullet_color"):
 				b.set_bullet_color(Color(1.0, 0.15, 0.15, 1.0))
-			get_parent().call_deferred("add_child", b)
+			parent.call_deferred("add_child", b)
 
 func check_spawn_pickup() -> void:
+	var parent := get_parent()
+	if not parent:
+		return
 	var main_scene = _get_main()
 	var current_level = main_scene.current_level if main_scene and "current_level" in main_scene else 1
 	
@@ -813,5 +843,5 @@ func check_spawn_pickup() -> void:
 			else:
 				pickup.pickup_type = 3 # BOMB
 				
-			get_parent().call_deferred("add_child", pickup)
+			parent.call_deferred("add_child", pickup)
 
