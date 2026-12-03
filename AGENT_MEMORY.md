@@ -47,14 +47,43 @@
      - `enemy_bullet.gd`: Guarded homing player tracking logic to check `is_inside_tree()`, `get_tree()`, and fallback to parent before resolving `Player`.
      - `boss_beam.gd`: Guarded screen shake intensity setter against null or unparented main scene references.
   3. **Engine Headless Verification:** Validated the complete project via `godot_console.exe --headless --quit-after 100`, confirming 0 errors, 0 compilation issues, and seamless engine initialization.
-  4. **Production App Icon:** Created `icon.svg` (512x512) neon starfighter vector icon and linked it across `project.godot` and `export_presets.cfg` (main, adaptive foreground, adaptive background).
+* **Android Mobile Build & APK Generation Pipeline:**
+  1. **Export Templates:** Downloaded and installed official Godot 4.7-stable Android export templates (`android_debug.apk`, `android_release.apk`, `android_source.zip`, `version.txt`) into `%APPDATA%\Godot\export_templates\4.7.stable\`.
+  2. **SDK & JDK Integration:** Linked Android Studio's OpenJDK 21 (`C:/Program Files/Android/Android Studio/jbr`) and Android SDK 34/35/36 into Godot's editor settings (`editor_settings-4.7.tres`).
+  3. **Texture Compression & Signing:** Enabled `textures/vram_compression/import_etc2_astc=true` in `project.godot` and `package/signed=true` in `export_presets.cfg`.
+  4. **APK Generation & Verification:** Built `NeonStarfighter.apk` (~30 MB) with portrait orientation, arm64-v8a architecture, and verified cryptographic signature (v2/v3 schemes) with `apksigner`.
+* **Low-End Mobile Performance Optimization & Boost Overdrive Double-Tap Overhaul:**
+  1. **Fire Rate / Boost Overdrive Double-Tap Discrimination:**
+     - *Issue:* Touching or dragging on screen unexpectedly triggered Boost Overdrive (rapid fire mode) instantly, exhausting boost power and confusing players.
+     - *Root Cause 1 (Invisible HUD Button):* `%BoostButton` in `main.tscn` was an invisible flat button occupying a 230x75px touch zone in the lower-right corner. When dragging the ship towards the right, the player's thumb entered the button, triggering `button_down` and locking `is_boost_button_pressed = true`.
+     - *Root Cause 2 (Touch/Mouse Duplicate Event Race):* Godot's `emulate_mouse_from_touch = true` emitted both `InputEventScreenTouch` and `InputEventMouseButton` within 0ms for every touch. Input handlers checking both events mistook the emulated mouse event for a second tap immediately upon touching the screen.
+     - *Root Cause 3 (Lack of Drag Discrimination):* Tap counter was recording taps on touch-down without checking if the touch was actually held or dragged.
+     - *Resolution:* Removed `%BoostButton` from `main.tscn` and disconnected legacy button signals in `main.gd`. In `player.gd`, filtered out emulated input via `InputEvent.DEVICE_ID_EMULATION`. Replaced touch-down triggering with release-validated tap detection: a tap is only recorded on touch release if duration was `<= 0.25s` and movement was `<= 45px`. Two validated taps within `0.40s` and `110px` distance toggle boost overdrive. Ship movement dragging never accidentally activates boost.
+  2. **Starfield CanvasItem Batching (`starfield.gd`):**
+     - Replaced 110 individual `Line2D` child nodes and 4 `ColorRect` child nodes with batched CanvasItem `_draw()` rendering using `draw_multiline()` and `draw_rect()`.
+     - Reduced scene tree child nodes from 114 to 0, and cut draw calls from 110+ down to exactly 7 per frame.
+  3. **Audio DSP Thread Optimization (`sound_manager.gd`):**
+     - Removed real-time software `AudioEffectReverb` and `AudioEffectDistortion` from the `"SFX"` bus.
+     - Reduced polyphonic voices from 16 to 12. Eliminates audio DSP thread starvation and buffer underruns during rapid laser fire.
+  4. **Explosion Particles & Memory Churn (`explosion.tscn`, `explosion.gd`):**
+     - Reduced particle `amount` from 35 to 20 in `explosion.tscn` (43% reduction in CPU particle physics per asteroid destroy).
+     - In `explosion.gd`, replaced `get_tree().create_timer()` with delta timer in `_process(delta)` to eliminate SceneTree timer allocations.
+  5. **Booster Flame Allocation Throttling (`player.gd`):**
+     - Throttled booster flame point re-triangulation and `PackedVector2Array` allocations to 30Hz (`booster_flicker_timer >= 0.033`) instead of every sub-frame at 60-120Hz.
+  6. **Configuration Polish (`project.godot`):**
+     - Updated `config/features` tag to `"GL Compatibility"`.
+     - Set `window/stretch/aspect="keep"` to guarantee proper letterboxing/pillarboxing across all phone screen aspect ratios without visual distortion.
 
 ## 3. Active Tasks / Known Issues (TODO)
 * [x] Mobile touch emulation and aspect ratio protection configured.
 * [x] Redundant bottom bar removed from Main Menu.
 * [x] Level map sector indicator repositioning bug fixed with independent visual container.
 * [x] Full null-safety pass across all entities.
-* [ ] User export: Generate release keystore and export signed AAB for Google Play Console submission.
+* [x] Low-end device performance optimizations (batched starfield, lightweight audio DSP, CPU particle throttling, flame allocation throttling).
+* [x] Double-tap fire rate overdrive input discrimination completely fixed (drag-proof, emulated-touch filtered).
+* [x] Android export templates installed and build toolchain configured.
+* [x] Signed Android APK generated and cryptographically verified (`NeonStarfighter.apk`).
+* [ ] Optional: Generate release keystore and export signed AAB when submitting to Google Play Console.
 
 ## 4. Current Architecture Details
 * `main.tscn` / `main.gd` - Handles the Game State Machine (Menu, Map, Playing, Game Over, Victory, Settings, Ship Hangar, Ship Playground) and UI rendering. Do NOT modify the scene tree layout unless absolutely necessary; use the Unique Name (`%`) references for UI elements.
