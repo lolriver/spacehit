@@ -46,6 +46,20 @@ var charge_direction: Vector2 = Vector2.ZERO
 # Stealth & Drone parameters
 var stealth_fade_timer: float = 0.0
 var stealth_is_fading_in: bool = false
+var _spin_speed: float = 0.0
+var _accent_color: Color = Color(1.0, 0.5, 0.2, 1.0)
+var _mine_core: Polygon2D = null
+var _thruster: Line2D = null
+var _base_scale: Vector2 = Vector2.ONE
+var _punch_scale: float = 1.0
+
+static var _shared_add_mat: CanvasItemMaterial = null
+
+static func _get_add_mat() -> CanvasItemMaterial:
+	if not _shared_add_mat:
+		_shared_add_mat = CanvasItemMaterial.new()
+		_shared_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	return _shared_add_mat
 
 func _get_main() -> Node:
 	var p = get_parent()
@@ -85,54 +99,70 @@ func setup_type_properties() -> void:
 		0: # TYPE_NORMAL
 			max_health = 1 + hp_bonus
 			health = 1 + hp_bonus
+			_accent_color = Color(1.0, 0.52, 0.2, 1.0)
+			_spin_speed = randf_range(-1.8, 1.8)
 			$Polygon2D.scale = Vector2(1, 1)
 			$Outline.scale = Vector2(1, 1)
-			$Outline.default_color = Color(1.0, 0.5, 0.2, 1.0) # Orange
-			_apply_glow(Color(1.0, 0.5, 0.2, 0.12), Vector2(1, 1))
-			_apply_cracks(Color(1.0, 0.5, 0.2, 0.35), Vector2(1, 1))
+			$Outline.default_color = _accent_color
+			_apply_facet(Color(0.24, 0.14, 0.12, 0.8), Vector2(1, 1))
+			_apply_glow(Color(1.0, 0.5, 0.2, 0.35), Vector2(1, 1))
+			_apply_cracks(Color(1.0, 0.55, 0.2, 0.55), Vector2(1, 1))
 		1: # TYPE_FAST
 			max_health = 1 + hp_bonus
 			health = 1 + hp_bonus
+			_accent_color = Color(1.0, 0.15, 0.35, 1.0)
+			_spin_speed = randf_range(-4.5, 4.5)
 			$Polygon2D.scale = Vector2(0.6, 0.6)
 			$Outline.scale = Vector2(0.6, 0.6)
-			$Outline.default_color = Color(1.0, 0.1, 0.3, 1.0) # Hot Red
+			$Outline.default_color = _accent_color
 			$CollisionShape2D.scale = Vector2(0.6, 0.6)
-			_apply_glow(Color(1.0, 0.1, 0.3, 0.15), Vector2(0.6, 0.6))
-			_apply_cracks(Color(1.0, 0.1, 0.3, 0.4), Vector2(0.6, 0.6))
+			_apply_facet(Color(0.32, 0.08, 0.14, 0.85), Vector2(0.6, 0.6))
+			_apply_glow(Color(1.0, 0.15, 0.35, 0.42), Vector2(0.6, 0.6))
+			_apply_cracks(Color(1.0, 0.25, 0.4, 0.65), Vector2(0.6, 0.6))
 		2: # TYPE_HEAVY
 			max_health = 3 + hp_bonus * 2
 			health = 3 + hp_bonus * 2
+			_accent_color = Color(0.68, 0.28, 1.0, 1.0)
+			_spin_speed = randf_range(-0.9, 0.9)
 			$Polygon2D.scale = Vector2(1.8, 1.8)
 			$Outline.scale = Vector2(1.8, 1.8)
-			$Outline.default_color = Color(0.66, 0.23, 1.0, 1.0) # Purple
+			$Outline.default_color = _accent_color
 			$CollisionShape2D.scale = Vector2(1.8, 1.8)
-			$Polygon2D.color = Color(0.12, 0.08, 0.18, 1.0)
-			_apply_glow(Color(0.66, 0.23, 1.0, 0.15), Vector2(1.8, 1.8))
-			_apply_cracks(Color(0.66, 0.23, 1.0, 0.3), Vector2(1.8, 1.8))
+			$Polygon2D.color = Color(0.11, 0.07, 0.18, 1.0)
+			_apply_facet(Color(0.24, 0.12, 0.36, 0.85), Vector2(1.8, 1.8))
+			_apply_glow(Color(0.66, 0.23, 1.0, 0.42), Vector2(1.8, 1.8))
+			_apply_cracks(Color(0.75, 0.35, 1.0, 0.65), Vector2(1.8, 1.8))
 		3: # TYPE_KAMIKAZE (Shooting Star)
 			max_health = 1 + hp_bonus
 			health = 1 + hp_bonus
+			_accent_color = Color(0.0, 1.0, 0.85, 1.0)
 			$Polygon2D.scale = Vector2(0.7, 1.3)
 			$Outline.scale = Vector2(0.7, 1.3)
-			$Outline.default_color = Color(0.0, 1.0, 0.8, 1.0) # Cyan
+			$Outline.default_color = _accent_color
 			$CollisionShape2D.scale = Vector2(0.8, 1.2)
-			_apply_glow(Color(0.0, 1.0, 0.8, 0.15), Vector2(0.7, 1.3))
-			_apply_cracks(Color(0.0, 1.0, 0.8, 0.3), Vector2(0.7, 1.3))
+			_apply_facet(Color(0.05, 0.35, 0.35, 0.8), Vector2(0.7, 1.3))
+			_apply_glow(Color(0.0, 1.0, 0.85, 0.45), Vector2(0.7, 1.3))
+			_apply_cracks(Color(0.4, 1.0, 0.9, 0.7), Vector2(0.7, 1.3))
+			_add_thruster(Vector2(0, -28), _accent_color, 4.5, 22.0)
 			charge_timer = 0.5
 			var player_node = main_scene.get_node_or_null("Player") if main_scene else null
 			var target_x = player_node.global_position.x if player_node else spawn_x
 			charge_direction = Vector2(target_x - position.x, 1000.0).normalized()
+			rotation = charge_direction.angle() - PI * 0.5
 		4: # TYPE_FIGHTER
 			max_health = 2 + hp_bonus
 			health = 2 + hp_bonus
+			_accent_color = Color(1.0, 0.08, 0.62, 1.0)
 			$Polygon2D.scale = Vector2(1.2, 1.2)
 			$Outline.scale = Vector2(1.2, 1.2)
-			$Outline.default_color = Color(1.0, 0.0, 0.6, 1.0) # Magenta
+			$Outline.default_color = _accent_color
 			$CollisionShape2D.scale = Vector2(1.2, 1.2)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(0, 20), Vector2(-15, -15), Vector2(-5, -5), Vector2(5, -5), Vector2(15, -15)])
 			$Outline.points = PackedVector2Array([Vector2(0, 20), Vector2(-15, -15), Vector2(-5, -5), Vector2(5, -5), Vector2(15, -15), Vector2(0, 20)])
-			_apply_glow_custom(Color(1.0, 0.0, 0.6, 0.15), $Outline.points, Vector2(1.2, 1.2))
+			_apply_facet_custom(Color(0.32, 0.05, 0.22, 0.85), PackedVector2Array([Vector2(0, 14), Vector2(-7, -6), Vector2(7, -6)]), Vector2(1.2, 1.2))
+			_apply_glow_custom(Color(1.0, 0.08, 0.62, 0.42), $Outline.points, Vector2(1.2, 1.2))
 			_hide_cracks()
+			_add_thruster(Vector2(0, -10), Color(1.0, 0.2, 0.65, 0.9), 4.0, 18.0)
 			
 			var t = Timer.new()
 			t.wait_time = 1.2
@@ -142,37 +172,50 @@ func setup_type_properties() -> void:
 		6: # TYPE_STEALTH (Translucent, flashes in to fire 3-way)
 			max_health = 2
 			health = 2
+			_accent_color = Color(0.45, 0.72, 1.0, 0.85)
 			$Polygon2D.scale = Vector2(1.2, 1.2)
 			$Outline.scale = Vector2(1.2, 1.2)
-			$Outline.default_color = Color(0.4, 0.6, 0.8, 0.4) # Faded Gray-blue
+			$Outline.default_color = Color(0.45, 0.72, 0.95, 0.65)
 			$CollisionShape2D.scale = Vector2(1.2, 1.2)
 			modulate.a = 0.25
 			$Polygon2D.polygon = PackedVector2Array([Vector2(0, 15), Vector2(-22, -10), Vector2(-8, -2), Vector2(8, -2), Vector2(22, -10)])
 			$Outline.points = PackedVector2Array([Vector2(0, 15), Vector2(-22, -10), Vector2(-8, -2), Vector2(8, -2), Vector2(22, -10), Vector2(0, 15)])
-			_apply_glow_custom(Color(0.4, 0.6, 0.8, 0.1), $Outline.points, Vector2(1.2, 1.2))
+			_apply_facet_custom(Color(0.15, 0.25, 0.4, 0.7), PackedVector2Array([Vector2(0, 10), Vector2(-10, -4), Vector2(10, -4)]), Vector2(1.2, 1.2))
+			_apply_glow_custom(Color(0.45, 0.72, 1.0, 0.35), $Outline.points, Vector2(1.2, 1.2))
 			_hide_cracks()
 		7: # TYPE_MINE (Stationary/slow drift, detonates radial bullets when shot)
 			max_health = 1
 			health = 1
+			_accent_color = Color(1.0, 0.14, 0.14, 1.0)
+			_spin_speed = 1.6
 			$Polygon2D.scale = Vector2(1.1, 1.1)
 			$Outline.scale = Vector2(1.1, 1.1)
-			$Outline.default_color = Color(1.0, 0.1, 0.1, 1.0) # Danger Red
+			$Outline.default_color = _accent_color
 			$CollisionShape2D.scale = Vector2(1.1, 1.1)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(0, -15), Vector2(5, -5), Vector2(15, 0), Vector2(5, 5), Vector2(0, 15), Vector2(-5, 5), Vector2(-15, 0), Vector2(-5, -5)])
 			$Outline.points = PackedVector2Array([Vector2(0, -15), Vector2(5, -5), Vector2(15, 0), Vector2(5, 5), Vector2(0, 15), Vector2(-5, 5), Vector2(-15, 0), Vector2(-5, -5), Vector2(0, -15)])
-			_apply_glow_custom(Color(1.0, 0.1, 0.1, 0.2), $Outline.points, Vector2(1.1, 1.1))
+			_apply_glow_custom(Color(1.0, 0.14, 0.14, 0.45), $Outline.points, Vector2(1.1, 1.1))
 			_hide_cracks()
+			_hide_facet()
+			_mine_core = Polygon2D.new()
+			_mine_core.material = _get_add_mat()
+			_mine_core.color = Color(1.0, 0.3, 0.2, 0.95)
+			_mine_core.polygon = PackedVector2Array([Vector2(0, -6), Vector2(6, 0), Vector2(0, 6), Vector2(-6, 0)])
+			add_child(_mine_core)
 		8: # TYPE_DRONE (Green diamond, locks on player's X, fires rapid green beams)
 			max_health = 2
 			health = 2
+			_accent_color = Color(0.15, 1.0, 0.3, 1.0)
 			$Polygon2D.scale = Vector2(1.0, 1.0)
 			$Outline.scale = Vector2(1.0, 1.0)
-			$Outline.default_color = Color(0.1, 1.0, 0.2, 1.0) # Lime Green
+			$Outline.default_color = _accent_color
 			$CollisionShape2D.scale = Vector2(1.0, 1.0)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(0, -12), Vector2(12, 0), Vector2(0, 12), Vector2(-12, 0)])
 			$Outline.points = PackedVector2Array([Vector2(0, -12), Vector2(12, 0), Vector2(0, 12), Vector2(-12, 0), Vector2(0, -12)])
-			_apply_glow_custom(Color(0.1, 1.0, 0.2, 0.15), $Outline.points, Vector2(1.0, 1.0))
+			_apply_facet_custom(Color(0.08, 0.45, 0.15, 0.85), PackedVector2Array([Vector2(0, -6), Vector2(6, 0), Vector2(0, 6), Vector2(-6, 0)]), Vector2(1.0, 1.0))
+			_apply_glow_custom(Color(0.15, 1.0, 0.3, 0.45), $Outline.points, Vector2(1.0, 1.0))
 			_hide_cracks()
+			_add_thruster(Vector2(0, -12), _accent_color, 3.0, 14.0)
 			
 			var t = Timer.new()
 			t.wait_time = 0.65
@@ -181,7 +224,39 @@ func setup_type_properties() -> void:
 			add_child(t)
 		5: # TYPE_BOSS (Stage-based profiles)
 			_hide_cracks()
+			_hide_facet()
 			setup_boss_profile()
+
+func _add_thruster(anchor: Vector2, col: Color, w: float, length: float) -> void:
+	_thruster = Line2D.new()
+	_thruster.z_index = -1
+	_thruster.material = _get_add_mat()
+	_thruster.width = w
+	_thruster.default_color = col
+	_thruster.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	_thruster.end_cap_mode = Line2D.LINE_CAP_ROUND
+	_thruster.points = PackedVector2Array([anchor, anchor + Vector2(0, -length)])
+	add_child(_thruster)
+
+func _apply_facet(col: Color, s: Vector2) -> void:
+	var facet = get_node_or_null("InnerFacet")
+	if facet:
+		facet.color = col
+		facet.scale = s
+		facet.visible = true
+
+func _apply_facet_custom(col: Color, pts: PackedVector2Array, s: Vector2) -> void:
+	var facet = get_node_or_null("InnerFacet")
+	if facet:
+		facet.polygon = pts
+		facet.color = col
+		facet.scale = s
+		facet.visible = true
+
+func _hide_facet() -> void:
+	var facet = get_node_or_null("InnerFacet")
+	if facet:
+		facet.visible = false
 
 func _apply_glow(glow_color: Color, s: Vector2) -> void:
 	var glow = get_node_or_null("Glow")
@@ -221,14 +296,16 @@ func setup_boss_profile() -> void:
 		1: # VANGUARD OUTPOST
 			max_health = 20 + int(main_scene.current_level / 5.0 - 1.0) * 10 if main_scene else 20
 			health = max_health
+			_accent_color = Color(1.0, 0.0, 0.47, 1.0)
 			$Polygon2D.scale = Vector2(2.5, 2.5)
 			$Outline.scale = Vector2(2.5, 2.5)
-			$Outline.default_color = Color(1.0, 0.0, 0.47, 1.0) # Hot Pink
+			$Outline.default_color = _accent_color
 			$CollisionShape2D.scale = Vector2(2.5, 2.5)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(0, -30), Vector2(30, -12), Vector2(30, 12), Vector2(0, 30), Vector2(-30, 12), Vector2(-30, -12)])
 			$Outline.points = PackedVector2Array([Vector2(0, -30), Vector2(30, -12), Vector2(30, 12), Vector2(0, 30), Vector2(-30, 12), Vector2(-30, -12), Vector2(0, -30)])
 			$Polygon2D.color = Color(0.08, 0.04, 0.15, 1.0)
-			_apply_glow_custom(Color(1.0, 0.0, 0.47, 0.18), $Outline.points, Vector2(2.5, 2.5))
+			_apply_facet_custom(Color(0.22, 0.05, 0.20, 0.85), PackedVector2Array([Vector2(0, -16), Vector2(15, -6), Vector2(15, 6), Vector2(0, 16), Vector2(-15, 6), Vector2(-15, -6)]), Vector2(2.5, 2.5))
+			_apply_glow_custom(Color(1.0, 0.0, 0.47, 0.42), $Outline.points, Vector2(2.5, 2.5))
 			
 			var t_shoot = Timer.new()
 			t_shoot.wait_time = 0.8
@@ -244,14 +321,16 @@ func setup_boss_profile() -> void:
 		2: # GOLIATH CRUISER
 			max_health = 35 + int(main_scene.current_level / 5.0 - 2.0) * 15 if main_scene else 35
 			health = max_health
+			_accent_color = Color(1.0, 0.8, 0.0, 1.0)
 			$Polygon2D.scale = Vector2(2.5, 2.5)
 			$Outline.scale = Vector2(2.5, 2.5)
-			$Outline.default_color = Color(1.0, 0.8, 0.0, 1.0) # Gold
+			$Outline.default_color = _accent_color
 			$CollisionShape2D.scale = Vector2(2.5, 2.5)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(0, 30), Vector2(-35, -20), Vector2(0, -8), Vector2(35, -20)])
 			$Outline.points = PackedVector2Array([Vector2(0, 30), Vector2(-35, -20), Vector2(0, -8), Vector2(35, -20), Vector2(0, 30)])
 			$Polygon2D.color = Color(0.15, 0.1, 0.02, 1.0)
-			_apply_glow_custom(Color(1.0, 0.8, 0.0, 0.18), $Outline.points, Vector2(2.5, 2.5))
+			_apply_facet_custom(Color(0.38, 0.25, 0.04, 0.85), PackedVector2Array([Vector2(0, 16), Vector2(-16, -9), Vector2(0, -2), Vector2(16, -9)]), Vector2(2.5, 2.5))
+			_apply_glow_custom(Color(1.0, 0.8, 0.0, 0.42), $Outline.points, Vector2(2.5, 2.5))
 			
 			var t_goliath = Timer.new()
 			t_goliath.wait_time = 1.0
@@ -267,14 +346,16 @@ func setup_boss_profile() -> void:
 		3: # CARRIER LEVIATHAN
 			max_health = 50 + int(main_scene.current_level / 5.0 - 3.0) * 20 if main_scene else 50
 			health = max_health
+			_accent_color = Color(0.66, 0.23, 1.0, 1.0)
 			$Polygon2D.scale = Vector2(2.5, 2.5)
 			$Outline.scale = Vector2(2.5, 2.5)
-			$Outline.default_color = Color(0.66, 0.23, 1.0, 1.0) # Violet
+			$Outline.default_color = _accent_color
 			$CollisionShape2D.scale = Vector2(2.5, 2.5)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(-45, -15), Vector2(-45, 15), Vector2(-15, 22), Vector2(15, 22), Vector2(45, 15), Vector2(45, -15), Vector2(0, -25)])
 			$Outline.points = PackedVector2Array([Vector2(-45, -15), Vector2(-45, 15), Vector2(-15, 22), Vector2(15, 22), Vector2(45, 15), Vector2(45, -15), Vector2(0, -25), Vector2(-45, -15)])
 			$Polygon2D.color = Color(0.05, 0.02, 0.12, 1.0)
-			_apply_glow_custom(Color(0.66, 0.23, 1.0, 0.18), $Outline.points, Vector2(2.5, 2.5))
+			_apply_facet_custom(Color(0.22, 0.08, 0.38, 0.85), PackedVector2Array([Vector2(-24, -6), Vector2(-24, 6), Vector2(0, 12), Vector2(24, 6), Vector2(24, -6), Vector2(0, -13)]), Vector2(2.5, 2.5))
+			_apply_glow_custom(Color(0.66, 0.23, 1.0, 0.42), $Outline.points, Vector2(2.5, 2.5))
 			
 			var t_fighter = Timer.new()
 			t_fighter.wait_time = 4.2
@@ -290,14 +371,16 @@ func setup_boss_profile() -> void:
 		4: # HYPERION DREADNOUGHT
 			max_health = 75 + int(main_scene.current_level / 5.0 - 4.0) * 25 if main_scene else 75
 			health = max_health
+			_accent_color = Color(1.0, 0.2, 0.1, 1.0)
 			$Polygon2D.scale = Vector2(2.6, 2.6)
 			$Outline.scale = Vector2(2.6, 2.6)
-			$Outline.default_color = Color(1.0, 0.2, 0.1, 1.0) # Crimson Red
+			$Outline.default_color = _accent_color
 			$CollisionShape2D.scale = Vector2(2.6, 2.6)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(-35, -25), Vector2(-15, 0), Vector2(15, 0), Vector2(35, -25), Vector2(25, 25), Vector2(8, 12), Vector2(0, 30), Vector2(-8, 12), Vector2(-25, 25)])
 			$Outline.points = PackedVector2Array([Vector2(-35, -25), Vector2(-15, 0), Vector2(15, 0), Vector2(35, -25), Vector2(25, 25), Vector2(8, 12), Vector2(0, 30), Vector2(-8, 12), Vector2(-25, 25), Vector2(-35, -25)])
 			$Polygon2D.color = Color(0.16, 0.02, 0.02, 1.0)
-			_apply_glow_custom(Color(1.0, 0.2, 0.1, 0.2), $Outline.points, Vector2(2.6, 2.6))
+			_apply_facet_custom(Color(0.42, 0.05, 0.06, 0.85), PackedVector2Array([Vector2(-14, -4), Vector2(14, -4), Vector2(12, 12), Vector2(0, 18), Vector2(-12, 12)]), Vector2(2.6, 2.6))
+			_apply_glow_custom(Color(1.0, 0.2, 0.1, 0.45), $Outline.points, Vector2(2.6, 2.6))
 			
 			var t_beam = Timer.new()
 			t_beam.wait_time = 4.6
@@ -322,8 +405,9 @@ func setup_boss_profile() -> void:
 		max_health *= 3
 		health = max_health
 		boss_display_name = "THE OMEGA CORE"
-		$Outline.default_color = Color(1.0, 0.0, 0.0, 1.0)
-		_apply_glow_custom(Color(1.0, 0.0, 0.0, 0.4), $Outline.points, $Outline.scale)
+		_accent_color = Color(1.0, 0.0, 0.0, 1.0)
+		$Outline.default_color = _accent_color
+		_apply_glow_custom(Color(1.0, 0.0, 0.0, 0.55), $Outline.points, $Outline.scale)
 		speed = 85.0
 		
 	if main_scene and main_scene.has_method("show_boss_health_bar"):
@@ -335,18 +419,36 @@ func _physics_process(delta: float) -> void:
 		damage_flash_timer -= delta
 		if damage_flash_timer <= 0.0 and enemy_type != 3 and enemy_type != 6:
 			modulate = Color.WHITE
+
+	# Decay hit squash/stretch punch cleanly back to rest scale
+	if _punch_scale > 1.001:
+		_punch_scale = lerpf(_punch_scale, 1.0, minf(delta * 16.0, 1.0))
+		scale = _base_scale * _punch_scale
+	elif scale != _base_scale:
+		scale = _base_scale
+
+	if _spin_speed != 0.0:
+		rotation += _spin_speed * delta
+
+	if _mine_core and is_instance_valid(_mine_core):
+		var pulse := 0.8 + 0.45 * sin(time_elapsed * 10.0)
+		_mine_core.scale = Vector2(pulse, pulse)
+
+	if _thruster and is_instance_valid(_thruster):
+		_thruster.scale.y = randf_range(0.75, 1.3)
 	
 	match enemy_type:
 		3: # Kamikaze
 			if charge_timer > 0.0:
 				charge_timer -= delta
-				modulate = Color(4.0, 4.0, 4.0, 1.0) if Engine.get_frames_drawn() % 4 < 2 else Color.WHITE
+				modulate = Color(3.0, 3.0, 3.0, 1.0) if Engine.get_frames_drawn() % 4 < 2 else Color.WHITE
 			else:
 				modulate = Color.WHITE
 				position += charge_direction * speed * 2.2 * delta
-		4: # Fighter (Zig-zag)
+		4: # Fighter (Zig-zag + banking)
 			position.y += speed * delta
 			position.x = spawn_x + sin(time_elapsed * 4.0) * 80.0
+			rotation = cos(time_elapsed * 4.0) * 0.20
 		6: # Stealth Bomber (Fade opacity in/out)
 			position.y += speed * delta
 			stealth_fade_timer += delta
@@ -365,7 +467,9 @@ func _physics_process(delta: float) -> void:
 			var player_node = drone_main.get_node_or_null("Player") if drone_main else null
 			if player_node:
 				var player_x = player_node.global_position.x
+				var old_x := position.x
 				position.x = lerp(position.x, player_x, 1.5 * delta)
+				rotation = clampf((old_x - position.x) * 0.08, -0.25, 0.25)
 		5: # Boss Movement Control
 			if not is_boss_arrived:
 				position.y += speed * delta
@@ -411,9 +515,8 @@ func drone_shoot() -> void:
 		var b = bullet_scene.instantiate()
 		b.global_position = global_position + Vector2(0, 15)
 		b.speed = 520.0
-		var line = b.get_node_or_null("Line2D")
-		if line:
-			line.default_color = Color(0.1, 1.0, 0.2, 1.0) # Green plasma
+		if b.has_method("set_bullet_color"):
+			b.set_bullet_color(Color(0.1, 1.0, 0.25, 1.0))
 		get_parent().add_child(b)
 
 func stealth_shoot() -> void:
@@ -424,9 +527,8 @@ func stealth_shoot() -> void:
 			b.global_position = global_position + Vector2(0, 15)
 			var angle = -0.15 if i == 0 else (0.15 if i == 2 else 0.0)
 			b.velocity = Vector2(angle * 500.0, 500.0)
-			var line = b.get_node_or_null("Line2D")
-			if line:
-				line.default_color = Color(0.4, 0.6, 0.8, 1.0) # Gray-blue bullet
+			if b.has_method("set_bullet_color"):
+				b.set_bullet_color(Color(0.45, 0.72, 1.0, 1.0))
 			get_parent().add_child(b)
 
 # Boss-specific firing profiles
@@ -454,9 +556,8 @@ func goliath_shoot() -> void:
 			b.global_position = global_position + Vector2(0, 30)
 			var side_x = -150.0 if i == 0 else (150.0 if i == 2 else 0.0)
 			b.velocity = Vector2(side_x, 480.0)
-			var line = b.get_node_or_null("Line2D")
-			if line:
-				line.default_color = Color(1.0, 0.8, 0.0, 1.0) # Yellow bullets
+			if b.has_method("set_bullet_color"):
+				b.set_bullet_color(Color(1.0, 0.8, 0.0, 1.0))
 			get_parent().add_child(b)
 
 func toggle_goliath_shield() -> void:
@@ -465,15 +566,20 @@ func toggle_goliath_shield() -> void:
 		if is_boss_shielded:
 			$Outline.default_color = Color(0.0, 0.94, 1.0, 1.0) # Glowing Cyan shield
 			$Outline.width = 6.0
+			_apply_glow_custom(Color(0.0, 0.94, 1.0, 0.55), $Outline.points, $Outline.scale)
 			modulate = Color(2.0, 2.0, 2.0, 1.0)
-			get_tree().create_timer(0.12).timeout.connect(func(): modulate = Color.WHITE)
+			get_tree().create_timer(0.12).timeout.connect(func():
+				if is_instance_valid(self):
+					modulate = Color.WHITE
+			)
 			
 			# Automatically drop shield after 1.8 seconds
 			get_tree().create_timer(1.8).timeout.connect(func():
 				if is_instance_valid(self):
 					is_boss_shielded = false
 					$Outline.default_color = Color(1.0, 0.8, 0.0, 1.0)
-					$Outline.width = 2.0
+					$Outline.width = 2.2
+					_apply_glow_custom(Color(1.0, 0.8, 0.0, 0.42), $Outline.points, $Outline.scale)
 			)
 
 func carrier_spawn_fighter() -> void:
@@ -491,9 +597,8 @@ func carrier_shoot_homing() -> void:
 			b.global_position = global_position + Vector2(-60 if i == 0 else 60, 20)
 			b.is_homing = true
 			b.speed = 380.0
-			var line = b.get_node_or_null("Line2D")
-			if line:
-				line.default_color = Color(0.66, 0.23, 1.0, 1.0) # Purple lasers
+			if b.has_method("set_bullet_color"):
+				b.set_bullet_color(Color(0.7, 0.25, 1.0, 1.0))
 			get_parent().add_child(b)
 
 func dreadnought_shoot_beam() -> void:
@@ -511,9 +616,8 @@ func dreadnought_radial_burst() -> void:
 			var b = bullet_scene.instantiate()
 			b.global_position = global_position + Vector2(0, 30)
 			b.velocity = Vector2(cos(angle) * 400.0, sin(angle) * 400.0)
-			var line = b.get_node_or_null("Line2D")
-			if line:
-				line.default_color = Color(1.0, 0.4, 0.0, 1.0) # Orange laser points
+			if b.has_method("set_bullet_color"):
+				b.set_bullet_color(Color(1.0, 0.4, 0.0, 1.0))
 			get_parent().add_child(b)
 
 func _on_screen_exited() -> void:
@@ -523,13 +627,20 @@ func _on_screen_exited() -> void:
 
 func _on_area_entered(area: Area2D) -> void:
 	if area.is_in_group("lasers"):
+		var main_scene = _get_main()
+		var vfx = main_scene.get("vfx_manager") if main_scene else null
 		# Shield reflect block check
 		if enemy_type == 5 and is_boss_shielded:
 			area.call_deferred("queue_free")
 			modulate = Color(0.0, 3.0, 3.0, 1.0)
 			damage_flash_timer = 0.08
+			if vfx:
+				vfx.spawn_hit_sparks(area.global_position, Color(0.0, 0.95, 1.0, 1.0), 5)
+				vfx.spawn_expanding_ring(area.global_position, Color(0.0, 0.95, 1.0, 0.8), 6.0, 2.2, 0.18, 2.0)
 			return
 			
+		if vfx:
+			vfx.spawn_hit_sparks(area.global_position, _accent_color, 4)
 		area.call_deferred("queue_free")
 		take_damage(1)
 			
@@ -545,10 +656,12 @@ func take_damage(amount: int = 1) -> void:
 		
 	health -= amount
 	var main_scene = _get_main()
+	var vfx = main_scene.get("vfx_manager") if main_scene else null
 	
-	# Impact white flashing
-	modulate = Color(3.0, 3.0, 3.0, 1.0)
+	# Impact white flashing + squash punch
+	modulate = Color(2.6, 2.6, 2.6, 1.0)
 	damage_flash_timer = 0.08
+	_punch_scale = 1.14
 	
 	# Sync Boss HP
 	if enemy_type == 5:
@@ -559,19 +672,23 @@ func take_damage(amount: int = 1) -> void:
 		if health <= max_health / 2 and not is_in_group("enraged"):
 			add_to_group("enraged")
 			speed *= 1.3
+			_accent_color = Color(1.0, 0.1, 0.1, 1.0)
 			
 			# Flash Red Outline
-			$Outline.default_color = Color(1.0, 0.0, 0.0, 1.0)
-			_apply_glow_custom(Color(1.0, 0.0, 0.0, 0.3), $Outline.points, $Outline.scale)
+			$Outline.default_color = _accent_color
+			_apply_glow_custom(Color(1.0, 0.0, 0.0, 0.5), $Outline.points, $Outline.scale)
 			
 			# Increase fire rate of all timers
 			for child in get_children():
 				if child is Timer:
 					child.wait_time *= 0.6
 					
-			# Quick camera shake for visual cue
+			# Quick camera shake + rage popup
 			if main_scene and "shake_intensity" in main_scene:
 				main_scene.shake_intensity = 15.0
+			if vfx:
+				vfx.spawn_floating_text(global_position + Vector2(0, -40), "BOSS ENRAGED!", Color(1.0, 0.2, 0.25), 1.2)
+				vfx.spawn_expanding_ring(global_position, Color(1.0, 0.1, 0.1, 0.9), 24.0, 4.5, 0.35, 3.5)
 				
 	if health <= 0:
 		if main_scene and main_scene.has_method("add_score"):
@@ -587,30 +704,48 @@ func take_damage(amount: int = 1) -> void:
 				5:
 					# Scaled Boss Scores
 					pts = 100 * boss_profile
+			if vfx and enemy_type != 5:
+				pts = vfx.register_kill(global_position, pts, _accent_color)
+			elif vfx and enemy_type == 5:
+				vfx.spawn_floating_text(global_position, "BOSS DESTROYED!", _accent_color, 1.35)
 			main_scene.add_score(pts)
 		
-		# Explosions particle burst
+		# Explosions particle burst + shock rings
 		if explosion_scene:
 			var explosion = explosion_scene.instantiate()
 			explosion.global_position = global_position
+			explosion.ring_color = _accent_color
 			SoundManager.play("enemy_destroy")
 			
-			# If Boss, add huge explosion sound and screen shake
+			# If Boss, add huge explosion sound, shockwave, hit-stop, and trauma
 			if enemy_type == 5:
 				SoundManager.play("explosion")
 				explosion.scale = Vector2(3.0, 3.0)
-				if main_scene and "shake_intensity" in main_scene:
+				if vfx:
+					vfx.add_trauma(0.85)
+					vfx.hit_stop(0.085, 0.05)
+					vfx.spawn_shockwave(global_position, 0.04, 1.0)
+					vfx.spawn_expanding_ring(global_position, _accent_color, 26.0, 6.5, 0.45, 4.5)
+				elif main_scene and "shake_intensity" in main_scene:
 					main_scene.shake_intensity = 35.0
 				# Spawn secondary explosions for visual feedback
 				for offset in [Vector2(-40, -40), Vector2(40, 40), Vector2(-40, 40), Vector2(40, -40)]:
 					var ex = explosion_scene.instantiate()
 					ex.global_position = global_position + offset
 					ex.scale = Vector2(1.5, 1.5)
+					ex.ring_color = _accent_color
 					get_parent().call_deferred("add_child", ex)
 			elif enemy_type == 2:
 				explosion.scale = Vector2(1.8, 1.8)
+				if vfx:
+					vfx.add_trauma(0.24)
+					vfx.hit_stop(0.032, 0.15)
+			elif enemy_type == 7:
+				if vfx:
+					vfx.add_trauma(0.28)
+					vfx.hit_stop(0.035, 0.15)
 			elif enemy_type == 1:
-				explosion.scale = Vector2(0.7, 0.7)
+				explosion.scale = Vector2(0.75, 0.75)
 			get_parent().add_child(explosion)
 		
 		# Fragments split for Heavy
@@ -646,9 +781,8 @@ func trigger_mine_explosion() -> void:
 			var b = bullet_scene.instantiate()
 			b.global_position = global_position
 			b.velocity = Vector2(cos(angle) * 350.0, sin(angle) * 350.0)
-			var line = b.get_node_or_null("Line2D")
-			if line:
-				line.default_color = Color(1.0, 0.1, 0.1, 1.0) # Red mine fragments
+			if b.has_method("set_bullet_color"):
+				b.set_bullet_color(Color(1.0, 0.15, 0.15, 1.0))
 			get_parent().call_deferred("add_child", b)
 
 func check_spawn_pickup() -> void:

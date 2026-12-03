@@ -1,6 +1,9 @@
-[gd_scene load_steps=3 format=3 uid="uid://dd6y5u4v3p2q1"]
+[gd_scene load_steps=4 format=3 uid="uid://dd6y5u4v3p2q1"]
 
 [ext_resource type="Script" path="res://enemy_bullet.gd" id="1_enemy_bullet_gd"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
 size = Vector2(6, 16)
@@ -10,10 +13,27 @@ collision_layer = 4
 collision_mask = 1
 script = ExtResource("1_enemy_bullet_gd")
 
+[node name="Glow" type="Line2D" parent="."]
+z_index = -1
+material = SubResource("CanvasItemMaterial_add")
+points = PackedVector2Array(0, -11, 0, 11)
+width = 11.0
+default_color = Color(1, 0.1, 0.48, 0.28)
+begin_cap_mode = 2
+end_cap_mode = 2
+
 [node name="Line2D" type="Line2D" parent="."]
+material = SubResource("CanvasItemMaterial_add")
 points = PackedVector2Array(0, -8, 0, 8)
-width = 3.0
-default_color = Color(1, 0, 0.47, 1)
+width = 3.2
+default_color = Color(1, 0.12, 0.48, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="Core" type="Polygon2D" parent="."]
+material = SubResource("CanvasItemMaterial_add")
+color = Color(1, 0.85, 0.92, 1)
+polygon = PackedVector2Array(0, 10, -2.5, 4, 0, -2, 2.5, 4)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_1")

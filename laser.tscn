@@ -1,6 +1,9 @@
-[gd_scene load_steps=3 format=3 uid="uid://c6y7e2x5v2u1p"]
+[gd_scene load_steps=4 format=3 uid="uid://c6y7e2x5v2u1p"]
 
 [ext_resource type="Script" path="res://laser.gd" id="1_laser_gd"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
 size = Vector2(6, 20)
@@ -12,18 +15,25 @@ script = ExtResource("1_laser_gd")
 
 [node name="Glow" type="Line2D" parent="."]
 z_index = -1
-points = PackedVector2Array(0, -10, 0, 10)
-width = 10.0
-default_color = Color(1, 0.15, 0.3, 0.2)
+material = SubResource("CanvasItemMaterial_add")
+points = PackedVector2Array(0, -14, 0, 14)
+width = 14.0
+default_color = Color(1, 0.15, 0.3, 0.32)
+begin_cap_mode = 2
+end_cap_mode = 2
 
 [node name="Line2D" type="Line2D" parent="."]
-points = PackedVector2Array(0, -10, 0, 10)
-width = 3.0
-default_color = Color(1, 0.15, 0.3, 1)
+material = SubResource("CanvasItemMaterial_add")
+points = PackedVector2Array(0, -11, 0, 11)
+width = 3.2
+default_color = Color(1, 0.2, 0.38, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
 
 [node name="Tip" type="Polygon2D" parent="."]
-color = Color(1, 0.8, 0.9, 1)
-polygon = PackedVector2Array(0, -14, -3, -10, 0, -6, 3, -10)
+material = SubResource("CanvasItemMaterial_add")
+color = Color(1, 0.9, 0.95, 1)
+polygon = PackedVector2Array(0, -15, -3.5, -9, 0, -4, 3.5, -9)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_1")
