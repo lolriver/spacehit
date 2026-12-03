@@ -7,3 +7,9 @@
 .mono/
 data_*/
 mono_crash_*.json
+
+# Mobile & Release Build artifacts
+*.apk
+*.idsig
+*.aab
+*.keystore
