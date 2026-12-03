@@ -71,29 +71,37 @@
   6. **Configuration Polish (`project.godot`):**
      - Updated `config/features` tag to `"GL Compatibility"`.
      - Set `window/stretch/aspect="keep"` to guarantee proper letterboxing/pillarboxing across all phone screen aspect ratios without visual distortion.
-* **AAA Visual & Juice Overhaul:**
-  1. **VFX Manager (`vfx_manager.gd`):** Added a reusable `VFXManager` with trauma-based `Camera2D` shake and zoom punch, stack-safe hit-stop, combo scoring, pooled floating text, hit sparks, expanding rings, screen-space chromatic shockwaves, overdrive speed-lines, and a damage vignette. Gameplay code resolves it through `main.vfx_manager` and degrades gracefully when absent.
-  2. **Procedural Shader Environment (`shaders/`):** Replaced the flat nebula rectangles with a GPU FBM nebula (`space_nebula.gdshader`) and a spinning, ringed exoplanet (`planet.gdshader`) inside `starfield.gd`. Sector themes shift the palette, boss fights intensify it, and Boost Overdrive warps stars and nebula energy. Added `shockwave.gdshader` and `overdrive_fx.gdshader` for screen-space effects.
-  3. **Gameplay Integration:** Added additive projectile cores/glows, tinted explosions with expanding rings, enemy facets/thrusters/spin/squash reactions, telegraphed boss beams, player banking with shield aura, wingtip trails and muzzle flashes, pickup callouts, and a persisted **VFX GRAPHICS: HIGH / LITE** settings toggle. Lite mode keeps combat readable on low-end devices by dropping planets, trails, and screen-space shockwaves.
+* **AAA Visual, Game-Feel & Holographic UI Overhaul (Verified):**
+  1. **VFX Manager (`vfx_manager.gd`):** Added `VFXManager` with trauma-based `Camera2D` shake and zoom punch, stack-safe hit-stop, combo scoring with event-driven `combo_changed` signal, pooled floating text, additive hit sparks, expanding rings, screen-space chromatic shockwaves (`filter_linear` + canvas-transform UV mapping + idle culling), overdrive speed-lines, and damage vignette. `clear_screen_fx()` cleanly purges in-flight world FX/popups and invalidates pending hit-stop timers.
+  2. **Procedural Shader Environment (`shaders/`):** Added `space_nebula.gdshader`, `planet.gdshader` (with smooth quad-edge halo fade), `shockwave.gdshader`, `overdrive_fx.gdshader` (with GLES3 `atan(0,0)` guard), and `ui_holo.gdshader` (animated portrait holographic grid + CRT scanlines + vignette). `Background` (`z_index = -20`, `-90..+810`) and `_nebula_rect` include camera-shake overshoot margins.
+  3. **AAA Holographic & Tactical UI (`ui_fx.gd`, `neon_theme.tres`, `main.tscn`, `main.gd`, `ship_hangar.gd`):**
+     - Created `UIFX` helper (`ui_fx.gd`) applying holographic shader backdrops, Godot 4.7 `offset_transform_scale` spring hover/press animations, unscaled screen entrance tweens (`TRANS_BACK`), automatic initial focus (`grab_focus()`) per screen, and mobile safe-area top inset (`DisplayServer.get_display_safe_area()`).
+     - Upgraded `neon_theme.tres` with distinct keyboard/gamepad focus StyleBoxes (`SB_BtnFocus`), disabled button style (`SB_BtnDisabled`), and custom glowing scrollbars. Added pause-safe `"ui_click"` synth SFX in `sound_manager.gd` (`PROCESS_MODE_ALWAYS`).
+     - Added live `%MenuStatusLabel` sector/ship badge, glassmorphic `PanelContainer` modal cards across all overlays, styled `%LeaderboardPanel` rank cards, Hangar stat chips, centered Ship Hangar preview pivot, event-driven HUD `%ObjectiveMiniLabel` + `%MissionProgressHUD`, and `%ComboPill` badge.
+     - Fixed HUD/UI overlaps (`BossPanel` vs `%PauseButton`, `%PlaygroundBackBtn` vs `%PlaygroundStats`) and widened `%ScorePanel`.
+  4. **Stability & Visual Bug Fixes:**
+     - Fixed `player.gd` type inference (`show_trails: bool`), teleport/resume wingtip ribbon stretch guard, smooth alpha-pulse invulnerability, and double-tap activation threshold (`0.015s`).
+     - Fixed `enemy.gd` thruster anchor positioning, Stealth (`enemy_type == 6`) hit-flash RGB reset, double-hit laser consumption, and null-parent/deferred spawn safety.
+     - Fixed `pickup.gd` duplicate collection guard, `boss_beam.gd` duplicate damage guard, `main.gd` `add_score()` kill increment before `update_objectives()`, Boss Test mode campaign unlock guard, and emulated tap bleed-through on GameOver/Victory.
 
 ## 3. Active Tasks / Known Issues (TODO)
 * [x] Mobile touch emulation and aspect ratio protection configured.
 * [x] Redundant bottom bar removed from Main Menu.
 * [x] Level map sector indicator repositioning bug fixed with independent visual container.
-* [x] Full null-safety pass across all entities.
+* [x] Full null-safety pass across all entities and combat callbacks.
 * [x] Low-end device performance optimizations (batched starfield, lightweight audio DSP, CPU particle throttling, flame allocation throttling).
 * [x] Double-tap fire rate overdrive & player input runtime error completely fixed and verified.
-* [x] Android export templates installed and build toolchain configured.
-* [x] Signed Android APK generated and cryptographically verified (`NeonStarfighter.apk`).
-* [ ] Re-export updated `NeonStarfighter.apk` after visual overhaul / or on demand for latest player input fix.
-* [x] Visual & Juice Overhaul implemented (VFX manager, shaders, procedural environment, combat/player feedback, VFX quality toggle).
+* [x] Visual & Juice Overhaul wired, debugged, and verified (`ALL_VFX_AND_UI_CHECKS_PASSED`).
+* [x] Holographic Glassmorphic UI, safe-area inset, focus navigation, and animated HUD overhaul verified.
+* [x] Signed Android APK rebuilt and verified after VFX & UI overhaul (`NeonStarfighter.apk`).
 
 ## 4. Current Architecture Details
-* `main.tscn` / `main.gd` - Handles the Game State Machine (Menu, Map, Playing, Game Over, Victory, Settings, Ship Hangar, Ship Playground) and UI rendering. Do NOT modify the scene tree layout unless absolutely necessary; use the Unique Name (`%`) references for UI elements.
-* `player.tscn` / `player.gd` - Player logic, input, bomb mechanics, and shooting timer.
-* `enemy.tscn` / `enemy.gd` - Handles both normal asteroids and boss ships based on assigned parameters.
-* `ship_hangar.gd` - Attached to `%ShipHangarScreen`. Defines 10 ship designs as data dictionaries with gameplay + visual properties (laser_color, laser_pattern, fire_rate, speed_mult, special_name, scale, bullet_shape, bullet_width, bullet_glow_width, explosion_color). Handles procedural rendering, rotation/booster animation, and prev/next navigation. `get_ship_by_index()` returns ship data for playground mode. `build_ship()` applies `design.scale` to the preview pivot.
-* `vfx_manager.gd` - `VFXManager` node created by `main.gd`. Owns the gameplay `GameCamera`, camera trauma/hit-stop, floating text, hit sparks/rings, combo scoring, chromatic shockwaves, overdrive speed-lines, and damage vignette. Respects the `vfx_quality_high` setting.
-* `shaders/` - Shader assets for the procedural nebula, exoplanet, chromatic shockwave, and overdrive/damage overlay. `starfield.gd` drives the environment shader parameters per sector and boost state.
+* `main.tscn` / `main.gd` - Handles the Game State Machine (Menu, Map, Playing, Game Over, Victory, Settings, Ship Hangar, Ship Playground, Boss Test) and event-driven UI updates. Always preserve `%UniqueName` references.
+* `ui_fx.gd` - `UIFX` utility class driving holographic overlay shader parameters, `offset_transform_*` spring button feedback, unscaled modal entrance tweens, focus targeting, and mobile notch safe-area insets.
+* `vfx_manager.gd` - `VFXManager` node created by `main.gd`. Owns `GameCamera`, camera trauma/hit-stop, floating text, hit sparks/rings, combo tracking (`combo_changed`), chromatic shockwaves, overdrive speed-lines, and damage vignette. Respects `vfx_quality_high`.
+* `shaders/` - Procedural GL Compatibility shaders: `space_nebula.gdshader`, `planet.gdshader`, `shockwave.gdshader`, `overdrive_fx.gdshader`, and `ui_holo.gdshader`.
+* `player.tscn` / `player.gd` - Player movement, multi-touch drag/double-tap input, banking, procedural `VFXOverlay` (hex shield aura, muzzle flash, wingtip ribbons), bomb mechanics, and shooting timer.
+* `enemy.tscn` / `enemy.gd` - Enemies and stage-based Boss profiles with additive glow, facets, thrusters, rage phases, and impact feedback.
+* `ship_hangar.gd` - Attached to `%ShipHangarScreen`. Defines 10 procedural ships with weapon/visual profiles, centered preview pivot, and glassmorphic stat chips.
 
 *(Agent Note: Update this file continually as architecture evolves and new major features are shipped!)*
