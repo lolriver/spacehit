@@ -236,9 +236,10 @@ corner_radius_bottom_left = 22
 script = ExtResource("2_main_gd")
 
 [node name="Background" type="ColorRect" parent="."]
+z_index = -20
 offset_right = 720.0
 offset_bottom = 1280.0
-color = Color(0.015, 0.015, 0.04, 1)
+color = Color(0.012, 0.014, 0.038, 1)
 
 [node name="Starfield" parent="." instance=ExtResource("3_starfield")]
 
@@ -272,7 +273,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.015, 0.015, 0.04, 0.7)
+color = Color(0.012, 0.014, 0.038, 0.36)
 
 [node name="TitleBox" type="PanelContainer" parent="UI/MainMenuScreen"]
 layout_mode = 1
@@ -1005,12 +1006,12 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -220.0
-offset_top = -390.0
+offset_top = -440.0
 offset_right = 220.0
-offset_bottom = 390.0
+offset_bottom = 440.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 14
 alignment = 1
 
 [node name="Title" type="Label" parent="UI/SettingsPanel/VBox"]
@@ -1165,6 +1166,24 @@ layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
 text = "ON"
+
+[node name="VfxQualityBox" type="HBoxContainer" parent="UI/SettingsPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="VfxLabel" type="Label" parent="UI/SettingsPanel/VBox/VfxQualityBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "VFX GRAPHICS"
+
+[node name="VfxToggleBtn" type="Button" parent="UI/SettingsPanel/VBox/VfxQualityBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(105, 44)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
+text = "HIGH"
 
 [node name="ShipHangarBtn" type="Button" parent="UI/SettingsPanel/VBox"]
 unique_name_in_owner = true

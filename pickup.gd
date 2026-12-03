@@ -123,32 +123,43 @@ func _physics_process(delta: float) -> void:
 func _on_area_entered(area: Area2D) -> void:
 	if area.is_in_group("player"):
 		apply_pickup(area)
-		# Spawn a small flash effect
 		_spawn_pickup_flash()
 		queue_free()
 
-func apply_pickup(player: Area2D) -> void:
+func apply_pickup(player_node: Area2D) -> void:
+	var main_scene = get_tree().current_scene if (is_inside_tree() and get_tree()) else get_parent()
+	var vfx = main_scene.get("vfx_manager") if main_scene else null
 	match pickup_type:
 		PickupType.SHIELD:
-			# Increase shield by 1, capped at maximum
-			player.shield = min(player.max_shield, player.shield + 1)
-			player.update_hud()
+			player_node.shield = min(player_node.max_shield, player_node.shield + 1)
+			player_node.update_hud()
 			SoundManager.play("pickup_shield")
+			if vfx:
+				vfx.spawn_floating_text(global_position, "SHIELD +1", Color(0.0, 0.95, 1.0), 1.0)
+				vfx.spawn_expanding_ring(global_position, Color(0.0, 0.95, 1.0, 0.9), 12.0, 3.2, 0.25, 2.5)
 		PickupType.HEART:
-			# Increase lives by 1, capped at player's scaled maximum
-			var max_l = player.get("max_lives") if "max_lives" in player else 3
-			player.lives = min(max_l, player.lives + 1)
-			player.update_hud()
+			var max_l = player_node.get("max_lives") if "max_lives" in player_node else 3
+			player_node.lives = min(max_l, player_node.lives + 1)
+			player_node.update_hud()
 			SoundManager.play("pickup_heart")
+			if vfx:
+				vfx.spawn_floating_text(global_position, "LIFE +1", Color(1.0, 0.2, 0.55), 1.05)
+				vfx.spawn_expanding_ring(global_position, Color(1.0, 0.2, 0.55, 0.9), 12.0, 3.2, 0.25, 2.5)
 		PickupType.WEAPON:
-			if "weapon_level" in player:
-				player.weapon_level = min(4, player.weapon_level + 1)
-				SoundManager.play("pickup_shield") # Use shield sound for now, maybe add a new one later
+			if "weapon_level" in player_node:
+				player_node.weapon_level = min(4, player_node.weapon_level + 1)
+				SoundManager.play("pickup_shield")
+				if vfx:
+					vfx.spawn_floating_text(global_position, "WEAPON UP!", Color(1.0, 0.85, 0.15), 1.05)
+					vfx.spawn_expanding_ring(global_position, Color(1.0, 0.85, 0.15, 0.9), 12.0, 3.2, 0.25, 2.5)
 		PickupType.BOMB:
-			if "bombs" in player:
-				player.bombs = min(3, player.bombs + 1)
-				player.update_hud()
-				SoundManager.play("pickup_shield") # Placeholder sound
+			if "bombs" in player_node:
+				player_node.bombs = min(3, player_node.bombs + 1)
+				player_node.update_hud()
+				SoundManager.play("pickup_shield")
+				if vfx:
+					vfx.spawn_floating_text(global_position, "BOMB +1", Color(1.0, 0.72, 0.1), 1.05)
+					vfx.spawn_expanding_ring(global_position, Color(1.0, 0.72, 0.1, 0.9), 12.0, 3.4, 0.25, 2.5)
 
 func _spawn_pickup_flash() -> void:
 	var flash_node = Node2D.new()

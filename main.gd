@@ -103,13 +103,23 @@ var playground_ship_art: Node2D = null
 var playground_ship_boosters: Array = []
 var _playground_hidden_player_children: Array = []
 
+const VFXManagerScript = preload("res://vfx_manager.gd")
+
 var equipped_ship_index: int = 0
 var haptics_enabled: bool = true
+var vfx_quality_high: bool = true
 var campaign_ship_art: Node2D = null
 var campaign_ship_boosters: Array = []
 var _campaign_hidden_player_children: Array = []
 
-var shake_intensity: float = 0.0
+var vfx_manager: VFXManagerScript = null
+@onready var starfield: Node2D = $Starfield
+
+var shake_intensity: float = 0.0:
+	set(v):
+		shake_intensity = v
+		if v > 0.0 and vfx_manager:
+			vfx_manager.add_trauma(clampf(v / 35.0, 0.15, 1.0))
 var shake_decay: float = 5.0
 
 var style_empty: StyleBoxFlat
@@ -121,8 +131,13 @@ var style_boss_fill: StyleBoxFlat
 func _ready() -> void:
 	viewport_width = get_viewport_rect().size.x
 	spawn_timer.timeout.connect(_on_spawn_timer_timeout)
+	vfx_manager = VFXManagerScript.new()
+	vfx_manager.name = "VFXManager"
+	add_child(vfx_manager)
+	vfx_manager.setup_camera(self)
 	init_bar_styles()
 	load_settings()
+	apply_vfx_quality()
 	load_high_scores()
 
 	%PlayBtn.pressed.connect(start_campaign_mode)
@@ -169,6 +184,8 @@ func _ready() -> void:
 		%MuteBtn.pressed.connect(toggle_mute)
 	if has_node("%HapticsToggleBtn"):
 		%HapticsToggleBtn.pressed.connect(toggle_haptics)
+	if has_node("%VfxToggleBtn"):
+		%VfxToggleBtn.pressed.connect(toggle_vfx_quality)
 
 	%ResetScoresBtn.pressed.connect(reset_high_scores)
 	%SettingsBackBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
@@ -298,25 +315,22 @@ func _handle_android_pause() -> void:
 	if current_state == GameState.STATE_PLAYING:
 		set_state(GameState.STATE_PAUSED)
 
+var _last_boost_vfx: bool = false
+
 func _process(delta: float) -> void:
 	# Playground processing
 	if current_state == GameState.STATE_SHIP_PLAYGROUND:
 		_process_playground(delta)
 
-	# Survival timer for objectives
+	# Survival timer for objectives + overdrive/warp VFX sync
 	if current_state == GameState.STATE_PLAYING:
 		survival_timer += delta
 		if fmod(survival_timer, 1.0) < delta:
 			update_objectives()
-
-	# Screen Shake Handler
-	if shake_intensity > 0.0:
-		shake_intensity = lerp(shake_intensity, 0.0, shake_decay * delta)
-		if shake_intensity < 0.1:
-			shake_intensity = 0.0
-			position = Vector2.ZERO
-		else:
-			position = Vector2(randf_range(-shake_intensity, shake_intensity), randf_range(-shake_intensity, shake_intensity))
+		var boosting_now := bool(player and player.is_boosting)
+		if boosting_now != _last_boost_vfx:
+			_last_boost_vfx = boosting_now
+			sync_environment_vfx()
 
 func start_campaign_mode() -> void:
 	is_endless_mode = false
@@ -353,6 +367,10 @@ func set_state(new_state: int) -> void:
 	if new_state == GameState.STATE_MAIN_MENU:
 		clear_game_entities()
 		is_boss_active = false
+		_last_boost_vfx = false
+		if vfx_manager:
+			vfx_manager.clear_screen_fx()
+		sync_environment_vfx()
 		if boss_panel:
 			boss_panel.hide()
 		if player:
@@ -365,6 +383,10 @@ func set_state(new_state: int) -> void:
 	elif new_state == GameState.STATE_LEVEL_MAP:
 		clear_game_entities()
 		is_boss_active = false
+		_last_boost_vfx = false
+		if vfx_manager:
+			vfx_manager.clear_screen_fx()
+		sync_environment_vfx()
 		if boss_panel:
 			boss_panel.hide()
 		if player:
@@ -387,6 +409,12 @@ func set_state(new_state: int) -> void:
 		if %Sub:
 			%Sub.text = "STAGE " + str(current_level)
 		update_objectives()
+		_last_boost_vfx = bool(player and player.is_boosting)
+		sync_environment_vfx()
+	elif new_state == GameState.STATE_PAUSED:
+		_last_boost_vfx = false
+		if vfx_manager:
+			vfx_manager.set_boost_visual(false)
 	elif new_state == GameState.STATE_LEADERBOARD_PANEL:
 		render_leaderboard_list()
 	elif new_state == GameState.STATE_MISSION_PANEL:
@@ -397,6 +425,9 @@ func set_state(new_state: int) -> void:
 		%NameInput.grab_focus()
 	elif new_state == GameState.STATE_LEVEL_COMPLETE:
 		clear_game_entities()
+		_last_boost_vfx = false
+		if vfx_manager:
+			vfx_manager.clear_screen_fx()
 		if player:
 			player.hide()
 			player.set_process(false)
@@ -419,6 +450,10 @@ func set_state(new_state: int) -> void:
 	elif new_state == GameState.STATE_GAME_OVER or new_state == GameState.STATE_VICTORY:
 		clear_game_entities()
 		is_boss_active = false
+		_last_boost_vfx = false
+		if vfx_manager:
+			vfx_manager.clear_screen_fx()
+		sync_environment_vfx()
 		if boss_panel:
 			boss_panel.hide()
 		if player:
@@ -718,12 +753,17 @@ func spawn_player_hit_effect(hit_position: Vector2) -> void:
 		var explosion = explosion_scene.instantiate()
 		explosion.global_position = hit_position
 		explosion.scale = Vector2(1.5, 1.5)
+		explosion.ring_color = Color(0.2, 0.9, 1.0, 0.95)
 		add_child(explosion)
+	if vfx_manager:
+		vfx_manager.spawn_hit_sparks(hit_position, Color(0.2, 0.9, 1.0), 10)
 
 var boss_name: String = ""
 var boss_entrance_tween: Tween = null
 
 func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
+	is_boss_active = true
+	sync_environment_vfx()
 	if boss_panel and boss_progress_bar:
 		# If the health bar is already visible (multi-boss wave),
 		# accumulate the max health to show the combined total bar!
@@ -741,6 +781,9 @@ func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 			return
 
 		SoundManager.play("boss_entrance")
+		if vfx_manager:
+			vfx_manager.add_trauma(0.38)
+			vfx_manager.spawn_floating_text(Vector2(viewport_width * 0.5, 220.0), "WARNING: BOSS", Color(1.0, 0.15, 0.45), 1.3)
 		boss_max_health = max_hp
 		boss_health = max_hp
 		boss_name = p_boss_name
@@ -817,6 +860,7 @@ func on_boss_defeated() -> void:
 	trigger_haptic(200)
 
 	is_boss_active = false
+	sync_environment_vfx()
 	if boss_panel:
 		var tween = create_tween()
 		tween.tween_property(boss_panel, "modulate", Color(4, 4, 4, 1), 0.1)
@@ -981,6 +1025,8 @@ func load_settings() -> void:
 						equipped_ship_index = int(json.data.get("equipped_ship", 0))
 					if json.data.has("haptics_enabled"):
 						haptics_enabled = bool(json.data.get("haptics_enabled", true))
+					if json.data.has("vfx_quality_high"):
+						vfx_quality_high = bool(json.data.get("vfx_quality_high", true))
 					if SoundManager:
 						if json.data.has("master_volume"):
 							SoundManager.set_volume(float(json.data.get("master_volume", 0.8)))
@@ -989,6 +1035,7 @@ func load_settings() -> void:
 					_update_sound_label()
 					_update_volume_label()
 					_update_haptics_label()
+					_update_vfx_label()
 					return
 
 	sensitivity = 1.6
@@ -996,6 +1043,7 @@ func load_settings() -> void:
 	_update_sound_label()
 	_update_volume_label()
 	_update_haptics_label()
+	_update_vfx_label()
 
 func save_settings() -> void:
 	var file = FileAccess.open("user://settings.json", FileAccess.WRITE)
@@ -1006,6 +1054,7 @@ func save_settings() -> void:
 			"max_unlocked_level": max_unlocked_level,
 			"equipped_ship": equipped_ship_index,
 			"haptics_enabled": haptics_enabled,
+			"vfx_quality_high": vfx_quality_high,
 			"master_volume": SoundManager.master_volume if SoundManager else 0.8,
 			"is_muted": SoundManager.is_muted if SoundManager else false
 		}
@@ -1046,6 +1095,32 @@ func _update_haptics_label() -> void:
 	if has_node("%HapticsToggleBtn"):
 		%HapticsToggleBtn.text = "ON" if haptics_enabled else "OFF"
 		%HapticsToggleBtn.add_theme_color_override("font_color", Color(0, 0.94, 1) if haptics_enabled else Color(0.6, 0.6, 0.6))
+
+func toggle_vfx_quality() -> void:
+	vfx_quality_high = not vfx_quality_high
+	apply_vfx_quality()
+	save_settings()
+
+func _update_vfx_label() -> void:
+	if has_node("%VfxToggleBtn"):
+		%VfxToggleBtn.text = "HIGH" if vfx_quality_high else "LITE"
+		%VfxToggleBtn.add_theme_color_override("font_color", Color(0, 0.94, 1) if vfx_quality_high else Color(1.0, 0.72, 0.25))
+
+func apply_vfx_quality() -> void:
+	_update_vfx_label()
+	if vfx_manager and vfx_manager.has_method("set_vfx_quality"):
+		vfx_manager.set_vfx_quality(vfx_quality_high)
+	if starfield and starfield.has_method("set_vfx_quality"):
+		starfield.set_vfx_quality(vfx_quality_high)
+	sync_environment_vfx()
+
+func sync_environment_vfx() -> void:
+	var boosting_now := current_state == GameState.STATE_PLAYING and bool(player and player.is_boosting)
+	if starfield and starfield.has_method("set_sector_theme"):
+		var theme_level := current_level if (current_state == GameState.STATE_PLAYING or current_state == GameState.STATE_PAUSED) else max_unlocked_level
+		starfield.set_sector_theme(theme_level, is_boss_active, boosting_now)
+	if vfx_manager and vfx_manager.has_method("set_boost_visual"):
+		vfx_manager.set_boost_visual(boosting_now)
 
 func trigger_haptic(duration_ms: int = 50) -> void:
 	if not haptics_enabled:
@@ -2160,19 +2235,34 @@ func _spawn_playground_target() -> void:
 	# Connect collision
 	area.area_entered.connect(func(_area): _on_playground_target_hit(target))
 
+var _playground_add_mat: CanvasItemMaterial = null
+
+func _get_playground_add_mat() -> CanvasItemMaterial:
+	if not _playground_add_mat:
+		_playground_add_mat = CanvasItemMaterial.new()
+		_playground_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	return _playground_add_mat
+
 func _on_playground_target_hit(target: Node2D) -> void:
 	if not is_instance_valid(target):
 		return
+
+	var hit_pos := target.global_position
 
 	# Spawn explosion tinted to this ship's blast color
 	var explosion_scene = preload("res://explosion.tscn")
 	if explosion_scene:
 		var explosion = explosion_scene.instantiate()
-		explosion.global_position = target.global_position
+		explosion.global_position = hit_pos
 		explosion.modulate = playground_explosion_color
+		explosion.ring_color = playground_explosion_color
 		add_child(explosion)
 
-	_spawn_playground_shockwave(target.global_position)
+	if vfx_manager:
+		vfx_manager.spawn_hit_sparks(hit_pos, playground_explosion_color, 7)
+		vfx_manager.add_trauma(0.14)
+
+	_spawn_playground_shockwave(hit_pos)
 
 	SoundManager.play("enemy_destroy")
 
@@ -2180,9 +2270,10 @@ func _on_playground_target_hit(target: Node2D) -> void:
 
 func _spawn_playground_shockwave(pos: Vector2) -> void:
 	var ring = Line2D.new()
-	ring.width = 2.0
+	ring.width = 2.5
 	ring.closed = true
 	ring.default_color = playground_explosion_color
+	ring.material = _get_playground_add_mat()
 	var ring_points = PackedVector2Array()
 	for i in range(16):
 		var angle = (i / 16.0) * TAU
@@ -2192,7 +2283,7 @@ func _spawn_playground_shockwave(pos: Vector2) -> void:
 	add_child(ring)
 
 	var tween = create_tween()
-	tween.tween_property(ring, "scale", Vector2(2.5, 2.5), 0.35).set_ease(Tween.EASE_OUT)
+	tween.tween_property(ring, "scale", Vector2(2.8, 2.8), 0.35).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(ring, "default_color:a", 0.0, 0.35)
 	tween.tween_callback(ring.queue_free)
 
