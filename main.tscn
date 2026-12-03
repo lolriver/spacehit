@@ -1431,39 +1431,50 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.015, 0.015, 0.04, 0.92)
+color = Color(0.015, 0.015, 0.04, 0.88)
 
-[node name="VBox" type="VBoxContainer" parent="UI/LeaderboardPanel"]
+[node name="Card" type="PanelContainer" parent="UI/LeaderboardPanel"]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -230.0
-offset_top = -260.0
-offset_right = 230.0
-offset_bottom = 260.0
+offset_left = -265.0
+offset_top = -300.0
+offset_right = 265.0
+offset_bottom = 300.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 28
+theme_override_styles/panel = SubResource("StyleBoxFlat_ModalGold")
+
+[node name="Margin" type="MarginContainer" parent="UI/LeaderboardPanel/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="UI/LeaderboardPanel/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 22
 alignment = 1
 
-[node name="Title" type="Label" parent="UI/LeaderboardPanel/VBox"]
+[node name="Title" type="Label" parent="UI/LeaderboardPanel/Card/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.8, 0, 1)
 theme_override_colors/font_outline_color = Color(0.8, 0.6, 0, 0.4)
 theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 36
 text = "HIGH SCORES"
 horizontal_alignment = 1
 
-[node name="ScoresList" type="VBoxContainer" parent="UI/LeaderboardPanel/VBox"]
+[node name="ScoresList" type="VBoxContainer" parent="UI/LeaderboardPanel/Card/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 
-[node name="CloseLeaderboardBtn" type="Button" parent="UI/LeaderboardPanel/VBox"]
+[node name="CloseLeaderboardBtn" type="Button" parent="UI/LeaderboardPanel/Card/Margin/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
@@ -1492,56 +1503,67 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.015, 0.015, 0.04, 0.92)
+color = Color(0.015, 0.015, 0.04, 0.88)
 
-[node name="VBox" type="VBoxContainer" parent="UI/MissionPanel"]
+[node name="Card" type="PanelContainer" parent="UI/MissionPanel"]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -230.0
-offset_top = -260.0
-offset_right = 230.0
-offset_bottom = 260.0
+offset_left = -265.0
+offset_top = -270.0
+offset_right = 265.0
+offset_bottom = 270.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 28
+theme_override_styles/panel = SubResource("StyleBoxFlat_ModalPurple")
+
+[node name="Margin" type="MarginContainer" parent="UI/MissionPanel/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="UI/MissionPanel/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 22
 alignment = 1
 
-[node name="Title" type="Label" parent="UI/MissionPanel/VBox"]
+[node name="Title" type="Label" parent="UI/MissionPanel/Card/Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.662745, 0.235294, 1, 1)
+theme_override_colors/font_color = Color(0.75, 0.4, 1, 1)
 theme_override_colors/font_outline_color = Color(0.5, 0.18, 0.8, 0.4)
 theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 36
 text = "MISSION INTEL"
 horizontal_alignment = 1
 
-[node name="InfoBox" type="PanelContainer" parent="UI/MissionPanel/VBox"]
+[node name="InfoBox" type="PanelContainer" parent="UI/MissionPanel/Card/Margin/VBox"]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_PurpleNeon")
 
-[node name="Margin" type="MarginContainer" parent="UI/MissionPanel/VBox/InfoBox"]
+[node name="Margin" type="MarginContainer" parent="UI/MissionPanel/Card/Margin/VBox/InfoBox"]
 layout_mode = 2
 theme_override_constants/margin_left = 18
 theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 18
 theme_override_constants/margin_bottom = 18
 
-[node name="VBox" type="VBoxContainer" parent="UI/MissionPanel/VBox/InfoBox/Margin"]
+[node name="VBox" type="VBoxContainer" parent="UI/MissionPanel/Card/Margin/VBox/InfoBox/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="MissionLevelLabel" type="Label" parent="UI/MissionPanel/VBox/InfoBox/Margin/VBox"]
+[node name="MissionLevelLabel" type="Label" parent="UI/MissionPanel/Card/Margin/VBox/InfoBox/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "STAGE 1: OUTER SECTOR"
 horizontal_alignment = 1
 
-[node name="MissionDescLabel" type="Label" parent="UI/MissionPanel/VBox/InfoBox/Margin/VBox"]
+[node name="MissionDescLabel" type="Label" parent="UI/MissionPanel/Card/Margin/VBox/InfoBox/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
@@ -1549,7 +1571,7 @@ text = "Objective: Destroy 15 falling hazards. Maintain shield recharge cycles t
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="MissionProgressLabel" type="Label" parent="UI/MissionPanel/VBox/InfoBox/Margin/VBox"]
+[node name="MissionProgressLabel" type="Label" parent="UI/MissionPanel/Card/Margin/VBox/InfoBox/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
@@ -1557,7 +1579,7 @@ theme_override_font_sizes/font_size = 18
 text = "GOAL PROGRESS: 0 / 15"
 horizontal_alignment = 1
 
-[node name="CloseMissionBtn" type="Button" parent="UI/MissionPanel/VBox"]
+[node name="CloseMissionBtn" type="Button" parent="UI/MissionPanel/Card/Margin/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
@@ -1586,25 +1608,36 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.015, 0.015, 0.04, 0.95)
+color = Color(0.015, 0.015, 0.04, 0.90)
 
-[node name="VBox" type="VBoxContainer" parent="UI/NameEntryScreen"]
+[node name="Card" type="PanelContainer" parent="UI/NameEntryScreen"]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -210.0
-offset_top = -210.0
-offset_right = 210.0
-offset_bottom = 210.0
+offset_left = -255.0
+offset_top = -230.0
+offset_right = 255.0
+offset_bottom = 230.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 22
+theme_override_styles/panel = SubResource("StyleBoxFlat_ModalGold")
+
+[node name="Margin" type="MarginContainer" parent="UI/NameEntryScreen/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="UI/NameEntryScreen/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 18
 alignment = 1
 
-[node name="Title" type="Label" parent="UI/NameEntryScreen/VBox"]
+[node name="Title" type="Label" parent="UI/NameEntryScreen/Card/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.8, 0, 1)
 theme_override_colors/font_outline_color = Color(0.8, 0.6, 0, 0.4)
@@ -1613,20 +1646,20 @@ theme_override_font_sizes/font_size = 34
 text = "NEW HIGH SCORE!"
 horizontal_alignment = 1
 
-[node name="NameEntryScoreLabel" type="Label" parent="UI/NameEntryScreen/VBox"]
+[node name="NameEntryScoreLabel" type="Label" parent="UI/NameEntryScreen/Card/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "SCORE: 0"
 horizontal_alignment = 1
 
-[node name="Label" type="Label" parent="UI/NameEntryScreen/VBox"]
+[node name="Label" type="Label" parent="UI/NameEntryScreen/Card/Margin/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "ENTER CALLSIGN (MAX 8 CHARS):"
 horizontal_alignment = 1
 
-[node name="NameInput" type="LineEdit" parent="UI/NameEntryScreen/VBox"]
+[node name="NameInput" type="LineEdit" parent="UI/NameEntryScreen/Card/Margin/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
@@ -1637,7 +1670,7 @@ placeholder_text = "PILOT"
 alignment = 1
 max_length = 8
 
-[node name="SubmitScoreBtn" type="Button" parent="UI/NameEntryScreen/VBox"]
+[node name="SubmitScoreBtn" type="Button" parent="UI/NameEntryScreen/Card/Margin/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
@@ -1666,45 +1699,56 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.015, 0.015, 0.04, 0.88)
+color = Color(0.015, 0.015, 0.04, 0.86)
 
-[node name="VBox" type="VBoxContainer" parent="UI/LevelCompleteScreen"]
+[node name="Card" type="PanelContainer" parent="UI/LevelCompleteScreen"]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -210.0
-offset_top = -130.0
-offset_right = 210.0
-offset_bottom = 130.0
+offset_left = -255.0
+offset_top = -175.0
+offset_right = 255.0
+offset_bottom = 175.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 18
+theme_override_styles/panel = SubResource("StyleBoxFlat_ModalCyan")
+
+[node name="Margin" type="MarginContainer" parent="UI/LevelCompleteScreen/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="UI/LevelCompleteScreen/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
 alignment = 1
 
-[node name="Title" type="Label" parent="UI/LevelCompleteScreen/VBox"]
+[node name="Title" type="Label" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0.7, 1, 0.5)
 theme_override_constants/outline_size = 10
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 38
 text = "SECTOR CLEARED!"
 horizontal_alignment = 1
 
-[node name="ShieldsRestored" type="Label" parent="UI/LevelCompleteScreen/VBox"]
+[node name="ShieldsRestored" type="Label" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.662745, 0.235294, 1, 1)
+theme_override_colors/font_color = Color(0.75, 0.4, 1, 1)
 theme_override_font_sizes/font_size = 18
 text = "★ SYSTEM SHIELDS RESTORED ★"
 horizontal_alignment = 1
 
-[node name="Spacer" type="Control" parent="UI/LevelCompleteScreen/VBox"]
-custom_minimum_size = Vector2(0, 15)
+[node name="Spacer" type="Control" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
+custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 
-[node name="NextLevelBtn" type="Button" parent="UI/LevelCompleteScreen/VBox"]
+[node name="NextLevelBtn" type="Button" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
@@ -1714,7 +1758,7 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
 text = "CONTINUE TO NEXT SECTOR"
 
-[node name="LevelCompleteMapBtn" type="Button" parent="UI/LevelCompleteScreen/VBox"]
+[node name="LevelCompleteMapBtn" type="Button" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
@@ -1743,25 +1787,36 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.015, 0.015, 0.04, 0.95)
+color = Color(0.015, 0.015, 0.04, 0.90)
 
-[node name="VBox" type="VBoxContainer" parent="UI/VictoryScreen"]
+[node name="Card" type="PanelContainer" parent="UI/VictoryScreen"]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -230.0
-offset_top = -190.0
-offset_right = 230.0
-offset_bottom = 190.0
+offset_left = -265.0
+offset_top = -205.0
+offset_right = 265.0
+offset_bottom = 205.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 22
+theme_override_styles/panel = SubResource("StyleBoxFlat_ModalGold")
+
+[node name="Margin" type="MarginContainer" parent="UI/VictoryScreen/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 28
+
+[node name="VBox" type="VBoxContainer" parent="UI/VictoryScreen/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 20
 alignment = 1
 
-[node name="Title" type="Label" parent="UI/VictoryScreen/VBox"]
+[node name="Title" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.8, 0, 1)
 theme_override_colors/font_outline_color = Color(0.8, 0.6, 0, 0.5)
@@ -1770,28 +1825,28 @@ theme_override_font_sizes/font_size = 52
 text = "VICTORY!"
 horizontal_alignment = 1
 
-[node name="Sub" type="Label" parent="UI/VictoryScreen/VBox"]
+[node name="Sub" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
 theme_override_font_sizes/font_size = 20
 text = "THE NEON GALAXY IS SECURE"
 horizontal_alignment = 1
 
-[node name="VictoryScoreLabel" type="Label" parent="UI/VictoryScreen/VBox"]
+[node name="VictoryScoreLabel" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "FINAL SCORE: 0"
 horizontal_alignment = 1
 
-[node name="Spacer" type="Control" parent="UI/VictoryScreen/VBox"]
-custom_minimum_size = Vector2(0, 20)
+[node name="Spacer" type="Control" parent="UI/VictoryScreen/Card/Margin/VBox"]
+custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
 
-[node name="VictoryMenuPrompt" type="Label" parent="UI/VictoryScreen/VBox"]
+[node name="VictoryMenuPrompt" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.662745, 0.235294, 1, 1)
+theme_override_colors/font_color = Color(0.75, 0.4, 1, 1)
 theme_override_font_sizes/font_size = 20
 text = "TAP SCREEN TO RETURN TO MENU"
 horizontal_alignment = 1
@@ -1826,38 +1881,49 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.015, 0.015, 0.04, 0.82)
+color = Color(0.015, 0.015, 0.04, 0.80)
 
-[node name="VBox" type="VBoxContainer" parent="UI/PauseOverlay"]
+[node name="Card" type="PanelContainer" parent="UI/PauseOverlay"]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -210.0
-offset_top = -160.0
-offset_right = 210.0
-offset_bottom = 160.0
+offset_left = -255.0
+offset_top = -185.0
+offset_right = 255.0
+offset_bottom = 185.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 22
+theme_override_styles/panel = SubResource("StyleBoxFlat_ModalCyan")
+
+[node name="Margin" type="MarginContainer" parent="UI/PauseOverlay/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 28
+
+[node name="VBox" type="VBoxContainer" parent="UI/PauseOverlay/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 20
 alignment = 1
 
-[node name="PausedLabel" type="Label" parent="UI/PauseOverlay/VBox"]
+[node name="PausedLabel" type="Label" parent="UI/PauseOverlay/Card/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.97, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0.7, 1, 0.5)
 theme_override_constants/outline_size = 12
-theme_override_font_sizes/font_size = 50
+theme_override_font_sizes/font_size = 44
 text = "GAME PAUSED"
 horizontal_alignment = 1
 
-[node name="Spacer" type="Control" parent="UI/PauseOverlay/VBox"]
-custom_minimum_size = Vector2(0, 20)
+[node name="Spacer" type="Control" parent="UI/PauseOverlay/Card/Margin/VBox"]
+custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 
-[node name="ResumeButton" type="Button" parent="UI/PauseOverlay/VBox"]
+[node name="ResumeButton" type="Button" parent="UI/PauseOverlay/Card/Margin/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
@@ -1867,7 +1933,7 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
 text = "RESUME"
 
-[node name="PauseQuitBtn" type="Button" parent="UI/PauseOverlay/VBox"]
+[node name="PauseQuitBtn" type="Button" parent="UI/PauseOverlay/Card/Margin/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
@@ -1896,64 +1962,58 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.025, 0.025, 0.05, 0.85)
+color = Color(0.025, 0.015, 0.04, 0.85)
 
-[node name="GameOverLabel" type="Label" parent="UI/GameOverScreen"]
+[node name="Card" type="PanelContainer" parent="UI/GameOverScreen"]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -210.0
-offset_top = -130.0
-offset_right = 210.0
-offset_bottom = -55.0
+offset_left = -255.0
+offset_top = -170.0
+offset_right = 255.0
+offset_bottom = 170.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(1, 0.2, 0.2, 1)
+theme_override_styles/panel = SubResource("StyleBoxFlat_ModalMagenta")
+
+[node name="Margin" type="MarginContainer" parent="UI/GameOverScreen/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 30
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 30
+
+[node name="VBox" type="VBoxContainer" parent="UI/GameOverScreen/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 22
+alignment = 1
+
+[node name="GameOverLabel" type="Label" parent="UI/GameOverScreen/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.22, 0.28, 1)
 theme_override_colors/font_outline_color = Color(0.8, 0.1, 0.1, 0.5)
 theme_override_constants/outline_size = 10
-theme_override_font_sizes/font_size = 56
+theme_override_font_sizes/font_size = 52
 text = "GAME OVER"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="FinalScoreLabel" type="Label" parent="UI/GameOverScreen"]
+[node name="FinalScoreLabel" type="Label" parent="UI/GameOverScreen/Card/Margin/VBox"]
 unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -210.0
-offset_top = -20.0
-offset_right = 210.0
-offset_bottom = 30.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_font_sizes/font_size = 34
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
 text = "FINAL SCORE: 0"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="RestartLabel" type="Label" parent="UI/GameOverScreen"]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -210.0
-offset_top = 100.0
-offset_right = 210.0
-offset_bottom = 155.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="RestartLabel" type="Label" parent="UI/GameOverScreen/Card/Margin/VBox"]
+layout_mode = 2
 theme_override_colors/font_color = Color(0, 1, 0.8, 1)
-theme_override_font_sizes/font_size = 28
-text = "TAP TO RESTART"
+theme_override_font_sizes/font_size = 24
+text = "TAP TO RETURN TO MAP"
 horizontal_alignment = 1
 vertical_alignment = 1
 
