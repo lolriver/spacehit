@@ -59,6 +59,62 @@ shadow_color = Color(0, 0.941176, 1, 0.6)
 shadow_size = 16
 anti_aliasing_size = 1.5
 
+[sub_resource type="StyleBoxFlat" id="SB_BtnFocus"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.04, 0.1, 0.16, 0.9)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.75, 1, 1, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0, 0.941176, 1, 0.72)
+shadow_size = 18
+anti_aliasing_size = 1.5
+
+[sub_resource type="StyleBoxFlat" id="SB_BtnDisabled"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.025, 0.035, 0.06, 0.55)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.25, 0.3, 0.38, 0.45)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="SB_ScrollBg"]
+bg_color = Color(0.02, 0.03, 0.06, 0.5)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="SB_ScrollGrabber"]
+bg_color = Color(0, 0.8, 0.95, 0.6)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="SB_ScrollGrabberHi"]
+bg_color = Color(0.2, 0.98, 1, 0.9)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [sub_resource type="StyleBoxFlat" id="SB_LineEdit"]
 content_margin_left = 12.0
 content_margin_top = 8.0
@@ -110,10 +166,12 @@ spacing_glyph = 1
 default_font = SubResource("FontVariation_neon")
 default_font_size = 16
 Button/colors/font_color = Color(0, 0.941176, 1, 1)
-Button/colors/font_disabled_color = Color(0.3, 0.4, 0.45, 0.5)
+Button/colors/font_disabled_color = Color(0.35, 0.42, 0.48, 0.55)
+Button/colors/font_focus_color = Color(0.85, 1, 1, 1)
 Button/colors/font_hover_color = Color(0.7, 1, 1, 1)
 Button/colors/font_pressed_color = Color(1, 1, 1, 1)
-Button/styles/focus = SubResource("SB_BtnHover")
+Button/styles/disabled = SubResource("SB_BtnDisabled")
+Button/styles/focus = SubResource("SB_BtnFocus")
 Button/styles/hover = SubResource("SB_BtnHover")
 Button/styles/normal = SubResource("SB_BtnNormal")
 Button/styles/pressed = SubResource("SB_BtnPressed")
@@ -121,3 +179,7 @@ LineEdit/styles/focus = SubResource("SB_LineEdit")
 LineEdit/styles/normal = SubResource("SB_LineEdit")
 ProgressBar/styles/background = SubResource("SB_PbBg")
 ProgressBar/styles/fill = SubResource("SB_PbFill")
+VScrollBar/styles/grabber = SubResource("SB_ScrollGrabber")
+VScrollBar/styles/grabber_highlight = SubResource("SB_ScrollGrabberHi")
+VScrollBar/styles/grabber_pressed = SubResource("SB_ScrollGrabberHi")
+VScrollBar/styles/scroll = SubResource("SB_ScrollBg")
