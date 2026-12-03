@@ -305,83 +305,86 @@ func _process(delta: float) -> void:
 		if shield >= max_shield:
 			shield_recharge_timer = 0.0
 
-	# 5. Booster Visual Flame Animation (Custom Hangar Ship or Falcon Default)
-	if custom_boosters.size() > 0:
-		for b in custom_boosters:
-			if not is_instance_valid(b["main"]) or not is_instance_valid(b["core"]):
-				continue
-			var flick := randf_range(0.7, 1.0)
-			var mult: float = 1.6 if is_boosting else 1.0
-			var x: float = b["x"]
-			var y: float = b["y"]
-			var w: float = b["w"]
-			var flame_len = (randf_range(14.0, 22.0) if not is_boosting else randf_range(26.0, 38.0)) * flick
-			b["main"].points = PackedVector2Array([
-				Vector2(x - w * mult, y),
-				Vector2(x, y + flame_len),
-				Vector2(x + w * mult, y)
-			])
-			b["main"].width = w * 2.2 * mult
-			b["main"].default_color = Color(1.0, 0.0, 0.47, 0.9) if is_boosting else b["base"]
-			b["core"].points = PackedVector2Array([
-				Vector2(x - w * 0.5 * mult, y),
-				Vector2(x, y + flame_len * 0.7),
-				Vector2(x + w * 0.5 * mult, y)
-			])
-			b["core"].default_color = Color(1.0, 0.7, 0.9, 0.95) if is_boosting else b["core_c"]
-	elif booster:
-		var bl = booster_left
-		var br = booster_right
-		var bc = booster_core
-		var blc = booster_left_core
-		var brc = booster_right_core
-		
-		if is_boosting:
-			# Center flame - big and magenta
-			booster.points = PackedVector2Array([Vector2(-3, 18), Vector2(0, randf_range(36.0, 44.0)), Vector2(3, 18)])
-			booster.width = randf_range(4.5, 6.0)
-			booster.default_color = Color(1.0, 0.0, 0.47, 0.9)
-			if bc:
-				bc.points = PackedVector2Array([Vector2(-1.5, 18), Vector2(0, randf_range(30.0, 38.0)), Vector2(1.5, 18)])
-				bc.default_color = Color(1.0, 0.7, 0.9, 0.95)
-			# Wing flames - extended and magenta
-			if bl:
-				bl.points = PackedVector2Array([Vector2(-22, 17), Vector2(-21, randf_range(28.0, 34.0)), Vector2(-19, 17)])
-				bl.width = randf_range(3.0, 4.5)
-				bl.default_color = Color(1.0, 0.0, 0.47, 0.85)
-			if br:
-				br.points = PackedVector2Array([Vector2(22, 17), Vector2(21, randf_range(28.0, 34.0)), Vector2(19, 17)])
-				br.width = randf_range(3.0, 4.5)
-				br.default_color = Color(1.0, 0.0, 0.47, 0.85)
-			if blc:
-				blc.points = PackedVector2Array([Vector2(-21.5, 17), Vector2(-21, randf_range(24.0, 30.0)), Vector2(-20, 17)])
-				blc.default_color = Color(1.0, 0.7, 0.9, 0.9)
-			if brc:
-				brc.points = PackedVector2Array([Vector2(21.5, 17), Vector2(21, randf_range(24.0, 30.0)), Vector2(20, 17)])
-				brc.default_color = Color(1.0, 0.7, 0.9, 0.9)
-		else:
-			# Center flame - normal orange flicker
-			booster.points = PackedVector2Array([Vector2(-3, 18), Vector2(0, randf_range(28.0, 34.0)), Vector2(3, 18)])
-			booster.width = randf_range(3.0, 4.0)
-			booster.default_color = Color(1.0, 0.45, 0.0, 0.85)
-			if bc:
-				bc.points = PackedVector2Array([Vector2(-1.5, 18), Vector2(0, randf_range(24.0, 30.0)), Vector2(1.5, 18)])
-				bc.default_color = Color(1.0, 0.9, 0.4, 0.9)
-			# Wing flames - normal orange
-			if bl:
-				bl.points = PackedVector2Array([Vector2(-22, 17), Vector2(-21, randf_range(22.0, 27.0)), Vector2(-19, 17)])
-				bl.width = randf_range(2.0, 3.0)
-				bl.default_color = Color(1.0, 0.4, 0.0, 0.75)
-			if br:
-				br.points = PackedVector2Array([Vector2(22, 17), Vector2(21, randf_range(22.0, 27.0)), Vector2(19, 17)])
-				br.width = randf_range(2.0, 3.0)
-				br.default_color = Color(1.0, 0.4, 0.0, 0.75)
-			if blc:
-				blc.points = PackedVector2Array([Vector2(-21.5, 17), Vector2(-21, randf_range(20.0, 24.0)), Vector2(-20, 17)])
-				blc.default_color = Color(1.0, 0.85, 0.35, 0.85)
-			if brc:
-				brc.points = PackedVector2Array([Vector2(21.5, 17), Vector2(21, randf_range(20.0, 24.0)), Vector2(20, 17)])
-				brc.default_color = Color(1.0, 0.85, 0.35, 0.85)
+	# 5. Booster Visual Flame Animation (Throttled to 30Hz for optimal mobile performance)
+	booster_flicker_timer += delta
+	if booster_flicker_timer >= 0.033:
+		booster_flicker_timer = 0.0
+		if custom_boosters.size() > 0:
+			for b in custom_boosters:
+				if not is_instance_valid(b["main"]) or not is_instance_valid(b["core"]):
+					continue
+				var flick := randf_range(0.7, 1.0)
+				var mult: float = 1.6 if is_boosting else 1.0
+				var x: float = b["x"]
+				var y: float = b["y"]
+				var w: float = b["w"]
+				var flame_len = (randf_range(14.0, 22.0) if not is_boosting else randf_range(26.0, 38.0)) * flick
+				b["main"].points = PackedVector2Array([
+					Vector2(x - w * mult, y),
+					Vector2(x, y + flame_len),
+					Vector2(x + w * mult, y)
+				])
+				b["main"].width = w * 2.2 * mult
+				b["main"].default_color = Color(1.0, 0.0, 0.47, 0.9) if is_boosting else b["base"]
+				b["core"].points = PackedVector2Array([
+					Vector2(x - w * 0.5 * mult, y),
+					Vector2(x, y + flame_len * 0.7),
+					Vector2(x + w * 0.5 * mult, y)
+				])
+				b["core"].default_color = Color(1.0, 0.7, 0.9, 0.95) if is_boosting else b["core_c"]
+		elif booster:
+			var bl = booster_left
+			var br = booster_right
+			var bc = booster_core
+			var blc = booster_left_core
+			var brc = booster_right_core
+
+			if is_boosting:
+				# Center flame - big and magenta
+				booster.points = PackedVector2Array([Vector2(-3, 18), Vector2(0, randf_range(36.0, 44.0)), Vector2(3, 18)])
+				booster.width = randf_range(4.5, 6.0)
+				booster.default_color = Color(1.0, 0.0, 0.47, 0.9)
+				if bc:
+					bc.points = PackedVector2Array([Vector2(-1.5, 18), Vector2(0, randf_range(30.0, 38.0)), Vector2(1.5, 18)])
+					bc.default_color = Color(1.0, 0.7, 0.9, 0.95)
+				# Wing flames - extended and magenta
+				if bl:
+					bl.points = PackedVector2Array([Vector2(-22, 17), Vector2(-21, randf_range(28.0, 34.0)), Vector2(-19, 17)])
+					bl.width = randf_range(3.0, 4.5)
+					bl.default_color = Color(1.0, 0.0, 0.47, 0.85)
+				if br:
+					br.points = PackedVector2Array([Vector2(22, 17), Vector2(21, randf_range(28.0, 34.0)), Vector2(19, 17)])
+					br.width = randf_range(3.0, 4.5)
+					br.default_color = Color(1.0, 0.0, 0.47, 0.85)
+				if blc:
+					blc.points = PackedVector2Array([Vector2(-21.5, 17), Vector2(-21, randf_range(24.0, 30.0)), Vector2(-20, 17)])
+					blc.default_color = Color(1.0, 0.7, 0.9, 0.9)
+				if brc:
+					brc.points = PackedVector2Array([Vector2(21.5, 17), Vector2(21, randf_range(24.0, 30.0)), Vector2(20, 17)])
+					brc.default_color = Color(1.0, 0.7, 0.9, 0.9)
+			else:
+				# Center flame - normal orange flicker
+				booster.points = PackedVector2Array([Vector2(-3, 18), Vector2(0, randf_range(28.0, 34.0)), Vector2(3, 18)])
+				booster.width = randf_range(3.0, 4.0)
+				booster.default_color = Color(1.0, 0.45, 0.0, 0.85)
+				if bc:
+					bc.points = PackedVector2Array([Vector2(-1.5, 18), Vector2(0, randf_range(24.0, 30.0)), Vector2(1.5, 18)])
+					bc.default_color = Color(1.0, 0.9, 0.4, 0.9)
+				# Wing flames - normal orange
+				if bl:
+					bl.points = PackedVector2Array([Vector2(-22, 17), Vector2(-21, randf_range(22.0, 27.0)), Vector2(-19, 17)])
+					bl.width = randf_range(2.0, 3.0)
+					bl.default_color = Color(1.0, 0.4, 0.0, 0.75)
+				if br:
+					br.points = PackedVector2Array([Vector2(22, 17), Vector2(21, randf_range(22.0, 27.0)), Vector2(19, 17)])
+					br.width = randf_range(2.0, 3.0)
+					br.default_color = Color(1.0, 0.4, 0.0, 0.75)
+				if blc:
+					blc.points = PackedVector2Array([Vector2(-21.5, 17), Vector2(-21, randf_range(20.0, 24.0)), Vector2(-20, 17)])
+					blc.default_color = Color(1.0, 0.85, 0.35, 0.85)
+				if brc:
+					brc.points = PackedVector2Array([Vector2(21.5, 17), Vector2(21, randf_range(20.0, 24.0)), Vector2(20, 17)])
+					brc.default_color = Color(1.0, 0.85, 0.35, 0.85)
 
 	# 6. Continuous HUD Sync during active status changes
 	if want_boost or boost < max_boost or is_invulnerable:

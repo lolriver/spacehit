@@ -1,80 +1,54 @@
 extends Node2D
 
-# -- Star layer config --------------------------------------------------
-const SCREEN_W := 720
-const SCREEN_H := 1280
+# ═══════════════════════════════════════════════════════════════════════
+# High-Performance Batched Starfield & Nebula Renderer
+# Renders 110 animated stars and drifting nebulae in only 7 draw calls
+# using custom CanvasItem batching (_draw) — zero scene tree node overhead.
+# ═══════════════════════════════════════════════════════════════════════
+
+const SCREEN_W := 720.0
+const SCREEN_H := 1280.0
 const WRAP_BOTTOM := 1300.0
 const WRAP_TOP := -20.0
 
-# Each entry: [count, color, speed, width, streak_length]
-var _layer_defs: Array = [
+# Layer definition: [count, color, speed, width, streak_length]
+const LAYER_DEFS: Array = [
 	[60, Color(0.3, 0.4, 0.5, 0.4),  30.0, 1.0, 2.0],   # far
 	[35, Color(0.5, 0.7, 0.9, 0.6),  60.0, 2.0, 4.0],   # mid
 	[15, Color(0.7, 0.9, 1.0, 0.9), 120.0, 3.0, 8.0],   # near
 ]
 
-# Runtime arrays – parallel to each Line2D node
-var _stars: Array = []        # Array of { "node": Line2D, "speed": float }
+var _layer_stars: Array = []
+var _layer_points: Array[PackedVector2Array] = []
 
-# -- Nebula config -------------------------------------------------------
+# Nebulae
 const NEBULA_COUNT := 4
 const NEBULA_SPEED := 10.0
-var _nebulae: Array = []      # Array of ColorRect
+var _nebula_data: Array = []
 
-# -----------------------------------------------------------------------
 func _ready() -> void:
+	z_index = -10
 	_build_stars()
 	_build_nebulae()
 
-
-func _process(delta: float) -> void:
-	_move_stars(delta)
-	_move_nebulae(delta)
-
-# -----------------------------------------------------------------------
-#  STARS
-# -----------------------------------------------------------------------
 func _build_stars() -> void:
-	for def in _layer_defs:
-		var count: int      = def[0]
-		var color: Color    = def[1]
-		var speed: float    = def[2]
-		var width: float    = def[3]
-		var streak: float   = def[4]
-
+	_layer_stars.clear()
+	_layer_points.clear()
+	for def in LAYER_DEFS:
+		var count: int = def[0]
+		var streak: float = def[4]
+		var stars: Array = []
+		var pts := PackedVector2Array()
+		pts.resize(count * 2)
 		for i in count:
-			var star := Line2D.new()
-			star.width = width
-			star.default_color = color
-			star.antialiased = true
-
-			# Random start position across the full screen + a bit above
 			var x := randf_range(0.0, SCREEN_W)
 			var y := randf_range(WRAP_TOP, SCREEN_H)
+			stars.append({"x": x, "y": y})
+			pts[i * 2] = Vector2(x, y)
+			pts[i * 2 + 1] = Vector2(x, y + streak)
+		_layer_stars.append(stars)
+		_layer_points.append(pts)
 
-			# Two-point vertical streak at local origin (triangulated once)
-			star.add_point(Vector2.ZERO)
-			star.add_point(Vector2(0, streak))
-			star.position = Vector2(x, y)
-
-			add_child(star)
-			_stars.append({ "node": star, "speed": speed })
-
-
-func _move_stars(delta: float) -> void:
-	for s in _stars:
-		var star: Line2D = s["node"]
-		var speed: float = s["speed"]
-		star.position.y += speed * delta
-
-		# Wrap when the top of the streak passes the bottom threshold
-		if star.position.y > WRAP_BOTTOM:
-			star.position.y = WRAP_TOP
-			star.position.x = randf_range(0.0, SCREEN_W)
-
-# -----------------------------------------------------------------------
-#  NEBULA GLOW
-# -----------------------------------------------------------------------
 func _build_nebulae() -> void:
 	var palette: Array[Color] = [
 		Color(0.25, 0.15, 0.45, 0.04),   # deep purple
@@ -82,26 +56,53 @@ func _build_nebulae() -> void:
 		Color(0.30, 0.10, 0.40, 0.03),   # violet
 		Color(0.10, 0.25, 0.55, 0.06),   # cyan-blue
 	]
-
+	_nebula_data.clear()
 	for i in NEBULA_COUNT:
-		var rect := ColorRect.new()
 		var w := randf_range(200.0, 400.0)
 		var h := randf_range(200.0, 400.0)
-		rect.size = Vector2(w, h)
-		rect.color = palette[i]
-		rect.position = Vector2(
-			randf_range(-100.0, SCREEN_W - 100.0),
-			randf_range(WRAP_TOP, SCREEN_H)
-		)
-		# Place nebulae behind stars (drawn first)
-		rect.z_index = -1
-		add_child(rect)
-		_nebulae.append(rect)
+		var x := randf_range(-100.0, SCREEN_W - 100.0)
+		var y := randf_range(WRAP_TOP, SCREEN_H)
+		_nebula_data.append({
+			"rect": Rect2(x, y, w, h),
+			"color": palette[i]
+		})
 
+func _process(delta: float) -> void:
+	# Move stars
+	for l in LAYER_DEFS.size():
+		var def = LAYER_DEFS[l]
+		var speed: float = def[2]
+		var streak: float = def[4]
+		var stars: Array = _layer_stars[l]
+		var pts: PackedVector2Array = _layer_points[l]
+		for i in stars.size():
+			var s = stars[i]
+			s["y"] += speed * delta
+			if s["y"] > WRAP_BOTTOM:
+				s["y"] = WRAP_TOP
+				s["x"] = randf_range(0.0, SCREEN_W)
+			pts[i * 2] = Vector2(s["x"], s["y"])
+			pts[i * 2 + 1] = Vector2(s["x"], s["y"] + streak)
 
-func _move_nebulae(delta: float) -> void:
-	for rect: ColorRect in _nebulae:
-		rect.position.y += NEBULA_SPEED * delta
-		if rect.position.y > WRAP_BOTTOM:
-			rect.position.y = WRAP_TOP - rect.size.y
-			rect.position.x = randf_range(-100.0, SCREEN_W - 100.0)
+	# Move nebulae
+	for n in _nebula_data:
+		var r: Rect2 = n["rect"]
+		r.position.y += NEBULA_SPEED * delta
+		if r.position.y > WRAP_BOTTOM:
+			r.position.y = WRAP_TOP - r.size.y
+			r.position.x = randf_range(-100.0, SCREEN_W - 100.0)
+		n["rect"] = r
+
+	queue_redraw()
+
+func _draw() -> void:
+	# Draw nebulae first (background)
+	for n in _nebula_data:
+		draw_rect(n["rect"], n["color"], true)
+
+	# Draw stars (3 batched draw calls instead of 110 Line2D nodes)
+	for l in LAYER_DEFS.size():
+		var def = LAYER_DEFS[l]
+		var col: Color = def[1]
+		var width: float = def[3]
+		draw_multiline(_layer_points[l], col, width)

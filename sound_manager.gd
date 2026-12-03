@@ -27,6 +27,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	sfx_playback = null
+	if sfx_player:
+		sfx_player.stop()
+		sfx_player.stream = null
 
 func set_volume(val: float) -> void:
 	master_volume = clampf(val, 0.0, 1.0)
@@ -58,26 +61,12 @@ func _setup_buses() -> void:
 	AudioServer.add_bus(idx)
 	AudioServer.set_bus_name(idx, "SFX")
 	AudioServer.set_bus_send(idx, "Master")
-	
-	# Subtle reverb for spacey echo
-	var reverb = AudioEffectReverb.new()
-	reverb.room_size = 0.25
-	reverb.wet = 0.12
-	reverb.dry = 0.88
-	reverb.damping = 0.6
-	AudioServer.add_bus_effect(idx, reverb)
-	
-	# Gentle lo-fi for retro crunch
-	var distortion = AudioEffectDistortion.new()
-	distortion.mode = AudioEffectDistortion.MODE_LOFI
-	distortion.drive = 0.15
-	AudioServer.add_bus_effect(idx, distortion)
 
 func _setup_player() -> void:
 	sfx_player = AudioStreamPlayer.new()
 	sfx_player.bus = "SFX"
 	var poly = AudioStreamPolyphonic.new()
-	poly.polyphony = 16
+	poly.polyphony = 12
 	sfx_player.stream = poly
 	add_child(sfx_player)
 	sfx_player.play()

@@ -1,9 +1,15 @@
 extends CPUParticles2D
 
+var _timer: float = 0.0
+
 func _ready() -> void:
 	emitting = true
 	_spawn_flash()
-	get_tree().create_timer(lifetime + 0.1).timeout.connect(queue_free)
+
+func _process(delta: float) -> void:
+	_timer += delta
+	if _timer >= lifetime + 0.05:
+		queue_free()
 
 
 func _spawn_flash() -> void:

@@ -12,7 +12,7 @@ point_count = 3
 
 [node name="Explosion" type="CPUParticles2D"]
 emitting = false
-amount = 35
+amount = 20
 lifetime = 0.5
 one_shot = true
 explosiveness = 1.0
