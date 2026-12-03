@@ -18,6 +18,8 @@ const SCREEN_H := 1280.0
 const MAX_POPUPS := 10
 const COMBO_WINDOW := 2.0
 
+signal combo_changed(count: int)
+
 var high_vfx_enabled: bool = true
 
 var camera: Camera2D
@@ -135,6 +137,7 @@ func clear_screen_fx() -> void:
 		camera.zoom = Vector2.ONE
 	combo_count = 0
 	combo_timer = 0.0
+	combo_changed.emit(0)
 	_active_popups = 0
 	if _world_fx_layer:
 		for c in _world_fx_layer.get_children():
@@ -191,6 +194,7 @@ func spawn_shockwave(world_pos: Vector2, force: float = 0.032, speed: float = 0.
 func register_kill(world_pos: Vector2, base_points: int, accent: Color = Color(0.0, 0.94, 1.0)) -> int:
 	combo_count = mini(combo_count + 1, 8)
 	combo_timer = COMBO_WINDOW
+	combo_changed.emit(combo_count)
 	var mult := 1
 	if combo_count >= 6:
 		mult = 3
@@ -304,6 +308,7 @@ func _process(delta: float) -> void:
 		combo_timer -= delta
 		if combo_timer <= 0.0:
 			combo_count = 0
+			combo_changed.emit(0)
 
 	# Trauma-based Camera2D shake (smooth incommensurate sines + zoom punch)
 	if camera:
