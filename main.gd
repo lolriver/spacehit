@@ -104,6 +104,7 @@ var playground_ship_boosters: Array = []
 var _playground_hidden_player_children: Array = []
 
 const VFXManagerScript = preload("res://vfx_manager.gd")
+const UIFXScript = preload("res://ui_fx.gd")
 
 var equipped_ship_index: int = 0
 var haptics_enabled: bool = true
@@ -135,6 +136,7 @@ func _ready() -> void:
 	vfx_manager.name = "VFXManager"
 	add_child(vfx_manager)
 	vfx_manager.setup_camera(self)
+	vfx_manager.combo_changed.connect(_on_combo_changed)
 	init_bar_styles()
 	load_settings()
 	apply_vfx_quality()
@@ -156,15 +158,17 @@ func _ready() -> void:
 	bomb_button.name = "BombButton"
 	bomb_button.unique_name_in_owner = true
 	bomb_button.text = "BOMB (1)"
-	bomb_button.add_theme_font_size_override("font_size", 28)
+	bomb_button.add_theme_font_size_override("font_size", 24)
 	bomb_button.add_theme_color_override("font_color", Color(1, 0.8, 0.1))
 	var bb_style = StyleBoxFlat.new()
-	bb_style.bg_color = Color(0.2, 0.05, 0.0, 0.8)
+	bb_style.bg_color = Color(0.2, 0.05, 0.0, 0.82)
 	bb_style.border_width_bottom = 3
 	bb_style.border_width_left = 3
 	bb_style.border_width_right = 3
 	bb_style.border_width_top = 3
 	bb_style.border_color = Color(1, 0.8, 0.1)
+	bb_style.shadow_color = Color(1, 0.78, 0.1, 0.35)
+	bb_style.shadow_size = 10
 	bb_style.set_corner_radius_all(15)
 	bomb_button.add_theme_stylebox_override("normal", bb_style)
 	var bb_hover := bb_style.duplicate()
@@ -177,8 +181,12 @@ func _ready() -> void:
 	bomb_button.add_theme_stylebox_override("pressed", bb_hover)
 	bomb_button.add_theme_stylebox_override("focus", bb_style)
 	bomb_button.add_theme_stylebox_override("disabled", bb_disabled)
-	bomb_button.custom_minimum_size = Vector2(160, 65)
-	bomb_button.position = Vector2((get_viewport_rect().size.x - 160) / 2.0, get_viewport_rect().size.y - 90)
+	bomb_button.custom_minimum_size = Vector2(170, 62)
+	bomb_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	bomb_button.offset_left = -85.0
+	bomb_button.offset_top = -84.0
+	bomb_button.offset_right = 85.0
+	bomb_button.offset_bottom = -22.0
 	bomb_button.pressed.connect(_on_bomb_button_pressed)
 	$UI/HUD.add_child(bomb_button)
 
@@ -233,10 +241,59 @@ func _ready() -> void:
 			set_state(GameState.STATE_LEVEL_MAP)
 	)
 
+	_setup_ui_polish()
 	set_state(GameState.STATE_MAIN_MENU)
 
 	# Animate title glow
 	_animate_title()
+
+func _setup_ui_polish() -> void:
+	# Holographic scanline/grid backdrops across menus and modal overlays
+	if has_node("%MenuBg"):
+		UIFXScript.apply_holo_backdrop(%MenuBg, Color(0.0, 0.94, 1.0), 0.32, 0.12, vfx_quality_high)
+	var overlay_specs := [
+		["UI/SettingsPanel/Overlay", Color(0.0, 0.94, 1.0), 0.85],
+		["UI/LeaderboardPanel/Overlay", Color(1.0, 0.80, 0.0), 0.86],
+		["UI/MissionPanel/Overlay", Color(0.66, 0.24, 1.0), 0.86],
+		["UI/NameEntryScreen/Overlay", Color(1.0, 0.80, 0.0), 0.88],
+		["UI/LevelCompleteScreen/Overlay", Color(0.0, 0.94, 1.0), 0.84],
+		["UI/VictoryScreen/Overlay", Color(1.0, 0.80, 0.0), 0.88],
+		["UI/PauseOverlay/Overlay", Color(0.0, 0.94, 1.0), 0.76],
+		["UI/GameOverScreen/Overlay", Color(1.0, 0.14, 0.36), 0.84],
+		["UI/LevelMapScreen/Overlay", Color(0.0, 0.94, 1.0), 0.82],
+		["UI/BossTestSelectScreen/Overlay", Color(1.0, 0.12, 0.45), 0.88],
+	]
+	for spec in overlay_specs:
+		var rect := get_node_or_null(spec[0]) as ColorRect
+		if rect:
+			UIFXScript.apply_holo_backdrop(rect, spec[1], spec[2], 0.13, vfx_quality_high)
+
+	# Style compact HUD stage progress bar cleanly
+	var m_bar := get_node_or_null("%MissionProgressHUD") as ProgressBar
+	if m_bar:
+		var sb_bg := StyleBoxFlat.new()
+		sb_bg.bg_color = Color(0.03, 0.05, 0.12, 0.75)
+		sb_bg.set_corner_radius_all(3)
+		var sb_fill := StyleBoxFlat.new()
+		sb_fill.bg_color = Color(0.0, 0.94, 1.0, 0.95)
+		sb_fill.shadow_color = Color(0.0, 0.94, 1.0, 0.5)
+		sb_fill.shadow_size = 4
+		sb_fill.set_corner_radius_all(3)
+		m_bar.add_theme_stylebox_override("background", sb_bg)
+		m_bar.add_theme_stylebox_override("fill", sb_fill)
+
+	# Tactile spring hover/press polish + SFX across all static UI buttons
+	var ui_root := get_node_or_null("UI")
+	if ui_root:
+		UIFXScript.wire_buttons_recursive(ui_root, true)
+
+	# Mobile safe-area top inset so notched/punch-hole screens never clip HUD bars
+	var top_cards: Array = []
+	for p_name in ["%ScorePanel", "%TitlePanel", "%LivesPanel", "%PauseButton", "%BossPanel", "%ComboPill"]:
+		if has_node(p_name):
+			top_cards.append(get_node(p_name))
+	if not top_cards.is_empty():
+		UIFXScript.apply_safe_top_inset(top_cards, 28.0)
 
 func _animate_title() -> void:
 	var title_box = %MainMenuScreen.get_node_or_null("TitleBox")
