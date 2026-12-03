@@ -181,21 +181,39 @@ func build_ship(idx: int) -> void:
 		title.add_theme_color_override("font_color", c_accent * 1.2)
 		title.add_theme_color_override("font_outline_color", c_accent * Color(0.4, 0.4, 0.4, 1.0))
 		
-	# Rebuild stats
+	# Rebuild stats with glassmorphic stat chips
 	for child in stats_grid.get_children():
 		child.queue_free()
 		
 	var make_stat = func(lbl: String, val: String, color: Color):
-		var nl = Label.new()
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cs := StyleBoxFlat.new()
+		cs.bg_color = Color(0.02, 0.035, 0.075, 0.72)
+		cs.border_width_left = 2
+		cs.border_color = Color(color.r, color.g, color.b, 0.75)
+		cs.set_corner_radius_all(8)
+		cs.content_margin_left = 10
+		cs.content_margin_right = 10
+		cs.content_margin_top = 6
+		cs.content_margin_bottom = 6
+		card.add_theme_stylebox_override("panel", cs)
+
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 2)
+		card.add_child(vb)
+
+		var nl := Label.new()
 		nl.text = lbl
-		nl.add_theme_color_override("font_color", Color(0.6, 0.7, 0.8))
-		nl.add_theme_font_size_override("font_size", 14)
-		var vl = Label.new()
+		nl.add_theme_color_override("font_color", Color(0.6, 0.72, 0.85, 0.85))
+		nl.add_theme_font_size_override("font_size", 11)
+		var vl := Label.new()
 		vl.text = val
 		vl.add_theme_color_override("font_color", color)
-		vl.add_theme_font_size_override("font_size", 14)
-		stats_grid.add_child(nl)
-		stats_grid.add_child(vl)
+		vl.add_theme_font_size_override("font_size", 15)
+		vb.add_child(nl)
+		vb.add_child(vl)
+		stats_grid.add_child(card)
 		
 	make_stat.call("SPEED", str(design.get("speed_mult", 1.0)) + "x", c_accent)
 	make_stat.call("FIRE RATE", str(design.get("fire_rate", 0.2)) + "s", c_accent)
