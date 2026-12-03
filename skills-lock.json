@@ -8,6 +8,13 @@
       "source": "gamedev-skills/awesome-gamedev-agent-skills",
       "sourceType": "github"
     },
+    "game-ui-ux": {
+      "commit": "93d39af1870675611f2542b4aa417cd42b2314a0",
+      "computedHash": "8c45b9607f5ce39f72171bee18b8ce6de73849e6e69dd96e6e4aa4975aded93f",
+      "skillPath": "skills/disciplines/game-ui-ux/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
     "godot-animation": {
       "commit": "93d39af1870675611f2542b4aa417cd42b2314a0",
       "computedHash": "1ed248a1ae66b38c3b890869daad3e2f8ea3b8cd975b51048105bc6fe78fec66",
