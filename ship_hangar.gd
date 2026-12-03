@@ -55,6 +55,7 @@ func _ready() -> void:
 	var overlay_node = get_node_or_null("Overlay")
 	if overlay_node:
 		bg_overlay = Control.new()
+		bg_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bg_overlay.set_anchors_preset(PRESET_FULL_RECT)
 		overlay_node.add_child(bg_overlay)
 		bg_overlay.draw.connect(_draw_bg)
@@ -237,7 +238,8 @@ func _process(delta: float) -> void:
 		
 	if pivot:
 		pivot.rotation = sin(_t * 1.2) * 0.12
-		pivot.position = Vector2(180, 150 + sin(_t * 1.5) * 6.0)
+		var wrap_center := display_wrapper.size * 0.5 if (display_wrapper and display_wrapper.size.x > 10.0) else Vector2(280.0, 170.0)
+		pivot.position = Vector2(wrap_center.x, wrap_center.y + sin(_t * 1.5) * 6.0)
 
 	for b in booster_nodes:
 		var flick := randf_range(0.7, 1.0)
