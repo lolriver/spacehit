@@ -164,7 +164,11 @@ func _input(event: InputEvent) -> void:
 		return
 	elif event is InputEventMouseMotion:
 		if _is_dragging and _active_drag_key == MOUSE_POINTER_KEY:
-			_drag_target_x = event.position.x
+			if event.button_mask == 0 or (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+				_drag_target_x = event.position.x
+			else:
+				_is_dragging = false
+				_active_drag_key = -999
 		return
 
 	var is_down: bool = false
@@ -230,11 +234,6 @@ func _input(event: InputEvent) -> void:
 				last_clean_tap_time = 0.0
 
 func _process(delta: float) -> void:
-	# Guard against missed mouse release events
-	if _is_dragging and _active_drag_key == MOUSE_POINTER_KEY and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		_is_dragging = false
-		_active_drag_key = -999
-
 	# 1. Movement: Smooth frame-rate-independent steering toward pointer X
 	if _is_dragging:
 		var target_x: float = clampf(_drag_target_x, half_width, viewport_width - half_width)
