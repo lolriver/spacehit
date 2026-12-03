@@ -757,12 +757,12 @@ func add_score(amount: int) -> void:
 		return
 	score += amount
 	update_score_label()
-	update_objectives()
 
 	if is_boss_active:
 		return
 
 	level_current_kills += 1
+	update_objectives()
 
 	if level_current_kills >= level_goal_kills:
 		if not does_level_have_boss(current_level):
