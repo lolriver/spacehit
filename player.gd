@@ -362,7 +362,7 @@ func _process(delta: float) -> void:
 
 	# 3. Boost Overdrive Firing Speed Handler
 	var main_scene = _get_main()
-	var in_playground: bool = main_scene != null and bool(main_scene.get("playground_active"))
+	var in_playground: bool = main_scene != null and main_scene.get("playground_active") as bool
 	var vfx = main_scene.get("vfx_manager") if main_scene else null
 	var want_boost = is_double_tap_boosting
 	var base_rate = custom_fire_rate if custom_fire_rate > 0.0 else 0.2

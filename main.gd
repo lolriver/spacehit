@@ -448,6 +448,7 @@ func set_state(new_state: int) -> void:
 			if player.has_node("ShootTimer"):
 				player.get_node("ShootTimer").stop()
 		update_menu_high_score()
+		_update_menu_status_badge()
 		_animate_title()
 	elif new_state == GameState.STATE_LEVEL_MAP:
 		clear_game_entities()
@@ -494,7 +495,6 @@ func set_state(new_state: int) -> void:
 	elif new_state == GameState.STATE_NAME_ENTRY:
 		%NameEntryScoreLabel.text = "FINAL SCORE: " + str(score)
 		%NameInput.text = ""
-		%NameInput.grab_focus()
 	elif new_state == GameState.STATE_LEVEL_COMPLETE:
 		clear_game_entities()
 		_last_boost_vfx = false
@@ -533,6 +533,31 @@ func set_state(new_state: int) -> void:
 			player.set_process(false)
 			if player.has_node("ShootTimer"):
 				player.get_node("ShootTimer").stop()
+
+	_animate_and_focus_state(new_state)
+
+func _animate_and_focus_state(new_state: int) -> void:
+	var screen: Control = null
+	match new_state:
+		GameState.STATE_MAIN_MENU: screen = %MainMenuScreen
+		GameState.STATE_PAUSED: screen = %PauseOverlay
+		GameState.STATE_SETTINGS_PANEL: screen = %SettingsPanel
+		GameState.STATE_LEADERBOARD_PANEL: screen = %LeaderboardPanel
+		GameState.STATE_MISSION_PANEL: screen = %MissionPanel
+		GameState.STATE_NAME_ENTRY: screen = %NameEntryScreen
+		GameState.STATE_LEVEL_COMPLETE: screen = %LevelCompleteScreen
+		GameState.STATE_VICTORY: screen = %VictoryScreen
+		GameState.STATE_GAME_OVER: screen = %GameOverScreen
+		GameState.STATE_LEVEL_MAP: screen = %LevelMapScreen
+		GameState.STATE_SHIP_HANGAR: screen = %ShipHangarScreen
+		GameState.STATE_BOSS_TEST_SELECT: screen = %BossTestSelectScreen
+
+	if screen:
+		UIFXScript.animate_screen_enter(screen)
+		if new_state == GameState.STATE_NAME_ENTRY and %NameInput:
+			%NameInput.call_deferred("grab_focus")
+		else:
+			UIFXScript.focus_first_interactive(screen)
 
 func _update_sectors_cleared_label() -> void:
 	var label = %SectorsClearedLabel
@@ -763,7 +788,47 @@ func update_score_label() -> void:
 			tween.tween_property(score_label, "scale", Vector2(1.0, 1.0), 0.12).set_ease(Tween.EASE_IN)
 
 func update_objectives() -> void:
-	pass
+	var mini_lbl := get_node_or_null("%ObjectiveMiniLabel") as Label
+	var bar := get_node_or_null("%MissionProgressHUD") as ProgressBar
+	if not mini_lbl or not bar:
+		return
+
+	if is_boss_active:
+		mini_lbl.text = "⚔ BOSS ENGAGED ⚔"
+		mini_lbl.add_theme_color_override("font_color", Color(1.0, 0.35, 0.65, 1.0))
+		bar.max_value = 1
+		bar.value = 1
+	else:
+		var goal := maxi(1, level_goal_kills)
+		var cur := clampi(level_current_kills, 0, goal)
+		if is_endless_mode:
+			mini_lbl.text = "WAVE %d  •  %d / %d" % [current_level, cur, goal]
+		else:
+			mini_lbl.text = "THREATS %d / %d" % [cur, goal]
+		mini_lbl.add_theme_color_override("font_color", Color(0.55, 0.94, 1.0, 0.95))
+		bar.max_value = goal
+		bar.value = cur
+
+var _combo_tw: Tween = null
+
+func _on_combo_changed(count: int) -> void:
+	var pill := get_node_or_null("%ComboPill") as PanelContainer
+	var lbl := get_node_or_null("%ComboLabel") as Label
+	if not pill or not lbl:
+		return
+	if count < 2:
+		pill.visible = false
+		return
+	var mult := 3 if count >= 6 else (2 if count >= 3 else 1)
+	lbl.text = "COMBO x%d!  (%dX)" % [count, mult]
+	pill.visible = true
+	pill.pivot_offset_ratio = Vector2(0.5, 0.5)
+	if _combo_tw and _combo_tw.is_valid():
+		_combo_tw.kill()
+	pill.scale = Vector2(1.24, 1.24)
+	_combo_tw = pill.create_tween()
+	_combo_tw.set_ignore_time_scale(true)
+	_combo_tw.tween_property(pill, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) -> void:
 	if lives_label:
@@ -774,20 +839,20 @@ func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) 
 			tween.tween_property(lives_label, "modulate", Color(2, 0.5, 0.5, 1), 0.15)
 			tween.tween_property(lives_label, "modulate", Color(1, 1, 1, 1), 0.3)
 
-
 	if bomb_button:
 		bomb_button.text = "BOMB (" + str(bombs) + ")"
 		bomb_button.disabled = (bombs <= 0)
 		if bombs > 0:
 			bomb_button.add_theme_color_override("font_color", Color(1, 0.8, 0.1))
 		else:
-			bomb_button.add_theme_color_override("font_color", Color(0.4, 0.3, 0.3))
+			bomb_button.add_theme_color_override("font_color", Color(0.45, 0.4, 0.35))
 
 	if %ShieldBar and player:
 		var target_count = player.max_shield
 		while %ShieldBar.get_child_count() < target_count:
 			var new_cell = Panel.new()
 			new_cell.custom_minimum_size = Vector2(8, 20)
+			new_cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			%ShieldBar.add_child(new_cell)
 		while %ShieldBar.get_child_count() > target_count:
 			var cell = %ShieldBar.get_child(%ShieldBar.get_child_count() - 1)
@@ -802,11 +867,16 @@ func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) 
 			else:
 				cell.add_theme_stylebox_override("panel", style_empty)
 
+		var shield_ui := get_node_or_null("%ShieldUI") as Control
+		if shield_ui:
+			shield_ui.modulate = Color(1.0, 0.45, 0.45, 1.0) if shield <= 1 else Color.WHITE
+
 	if %BoostBar and player:
 		var target_count = int(round(player.max_boost))
 		while %BoostBar.get_child_count() < target_count:
 			var new_cell = Panel.new()
 			new_cell.custom_minimum_size = Vector2(8, 24)
+			new_cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			%BoostBar.add_child(new_cell)
 		while %BoostBar.get_child_count() > target_count:
 			var cell = %BoostBar.get_child(%BoostBar.get_child_count() - 1)
@@ -821,6 +891,10 @@ func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) 
 				cell.add_theme_stylebox_override("panel", style_boost_full)
 			else:
 				cell.add_theme_stylebox_override("panel", style_empty)
+
+		var boost_ui := get_node_or_null("%BoostUI") as Control
+		if boost_ui:
+			boost_ui.modulate = Color(1.35, 0.75, 1.2, 1.0) if player.is_boosting else Color.WHITE
 
 func spawn_player_hit_effect(hit_position: Vector2) -> void:
 	shake_intensity = 15.0
@@ -1196,6 +1270,13 @@ func apply_vfx_quality() -> void:
 	if starfield and starfield.has_method("set_vfx_quality"):
 		starfield.set_vfx_quality(vfx_quality_high)
 	sync_environment_vfx()
+
+func _on_combo_changed(count: int) -> void:
+	if has_node("%ComboPill"):
+		var pill = %ComboPill
+		pill.visible = count > 1
+		if count > 1 and has_node("%ComboLabel"):
+			%ComboLabel.text = "COMBO x%d!" % count
 
 func sync_environment_vfx() -> void:
 	var boosting_now := current_state == GameState.STATE_PLAYING and bool(player and player.is_boosting)
