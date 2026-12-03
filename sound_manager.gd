@@ -64,6 +64,7 @@ func _setup_buses() -> void:
 
 func _setup_player() -> void:
 	sfx_player = AudioStreamPlayer.new()
+	sfx_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	sfx_player.bus = "SFX"
 	var poly = AudioStreamPolyphonic.new()
 	poly.polyphony = 12
@@ -85,6 +86,7 @@ func _generate_all_sounds() -> void:
 	sounds["game_over"] = _gen_game_over()
 	sounds["enemy_destroy"] = _gen_enemy_destroy()
 	sounds["level_clear"] = _gen_level_clear()
+	sounds["ui_click"] = _gen_ui_click()
 
 func play(sound_name: String, volume_db: float = 0.0) -> void:
 	if sound_name == "laser":
@@ -139,6 +141,20 @@ func _samples_to_stream(samples: PackedFloat32Array) -> AudioStreamWAV:
 # ═══════════════════════════════════════════════
 #  SOUND GENERATORS
 # ═══════════════════════════════════════════════
+
+func _gen_ui_click() -> AudioStreamWAV:
+	var duration := 0.038
+	var num_samples := int(SAMPLE_RATE * duration)
+	var samples := PackedFloat32Array()
+	samples.resize(num_samples)
+	var phase := 0.0
+	for i in range(num_samples):
+		var t := float(i) / float(num_samples)
+		var freq := lerpf(920.0, 1480.0, t)
+		var env := pow(1.0 - t, 3.0)
+		samples[i] = _sine(phase) * env * 0.24
+		phase += freq / SAMPLE_RATE
+	return _samples_to_stream(samples)
 
 func _gen_laser_sine_chirp() -> AudioStreamWAV:
 	## Premium sci-fi sine chirp with a soft transient click.
