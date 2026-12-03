@@ -167,6 +167,16 @@ func _ready() -> void:
 	bb_style.border_color = Color(1, 0.8, 0.1)
 	bb_style.set_corner_radius_all(15)
 	bomb_button.add_theme_stylebox_override("normal", bb_style)
+	var bb_hover := bb_style.duplicate()
+	bb_hover.bg_color = Color(0.35, 0.1, 0.0, 0.92)
+	bb_hover.border_color = Color(1.0, 0.92, 0.3, 1.0)
+	var bb_disabled := bb_style.duplicate()
+	bb_disabled.bg_color = Color(0.08, 0.05, 0.05, 0.5)
+	bb_disabled.border_color = Color(0.35, 0.25, 0.15, 0.45)
+	bomb_button.add_theme_stylebox_override("hover", bb_hover)
+	bomb_button.add_theme_stylebox_override("pressed", bb_hover)
+	bomb_button.add_theme_stylebox_override("focus", bb_style)
+	bomb_button.add_theme_stylebox_override("disabled", bb_disabled)
 	bomb_button.custom_minimum_size = Vector2(160, 65)
 	bomb_button.position = Vector2((get_viewport_rect().size.x - 160) / 2.0, get_viewport_rect().size.y - 90)
 	bomb_button.pressed.connect(_on_bomb_button_pressed)
@@ -333,10 +343,12 @@ func _process(delta: float) -> void:
 			sync_environment_vfx()
 
 func start_campaign_mode() -> void:
+	is_boss_test_mode = false
 	is_endless_mode = false
 	set_state(GameState.STATE_LEVEL_MAP)
 
 func start_endless_mode() -> void:
+	is_boss_test_mode = false
 	is_endless_mode = true
 	start_game_at_level(1)
 
@@ -402,6 +414,8 @@ func set_state(new_state: int) -> void:
 		if spawn_timer.is_stopped():
 			spawn_timer.start()
 		if player:
+			if player.has_method("_clear_trails"):
+				player._clear_trails()
 			player.show()
 			player.set_process(true)
 			if player.has_node("ShootTimer"):
@@ -415,6 +429,7 @@ func set_state(new_state: int) -> void:
 		_last_boost_vfx = false
 		if vfx_manager:
 			vfx_manager.set_boost_visual(false)
+		Engine.time_scale = 1.0
 	elif new_state == GameState.STATE_LEADERBOARD_PANEL:
 		render_leaderboard_list()
 	elif new_state == GameState.STATE_MISSION_PANEL:
@@ -476,6 +491,9 @@ func clear_game_entities() -> void:
 			child.queue_free()
 
 func start_game() -> void:
+	clear_game_entities()
+	if vfx_manager:
+		vfx_manager.clear_screen_fx()
 	score = 0
 	current_level = 1
 	level_goal_kills = 15
@@ -680,6 +698,7 @@ func add_score(amount: int) -> void:
 func update_score_label() -> void:
 	if score_label:
 		score_label.text = str(score)
+		score_label.pivot_offset = score_label.size * 0.5
 		# Pulse animation
 		if score_label.get_parent():
 			var tween = create_tween()
@@ -886,7 +905,7 @@ func trigger_level_clear() -> void:
 		player.shield = player.max_shield
 		player.update_hud()
 
-	if current_level >= max_unlocked_level:
+	if not is_boss_test_mode and current_level >= max_unlocked_level:
 		max_unlocked_level = current_level + 1
 		save_settings()
 
@@ -954,12 +973,19 @@ func toggle_pause() -> void:
 	else:
 		set_state(GameState.STATE_PLAYING)
 
+var _popup_seq: int = 0
+
 func show_popup(text: String) -> void:
 	if popup_label and popup_panel:
+		_popup_seq += 1
+		var seq := _popup_seq
 		popup_label.text = text
 		popup_panel.show()
 		var t = get_tree().create_timer(1.5)
-		t.timeout.connect(func(): popup_panel.hide())
+		t.timeout.connect(func():
+			if seq == _popup_seq and is_instance_valid(popup_panel):
+				popup_panel.hide()
+		)
 
 func adjust_sensitivity(amount: float) -> void:
 	sensitivity = clamp(sensitivity + amount, 1.0, 3.0)
@@ -1116,6 +1142,7 @@ func apply_vfx_quality() -> void:
 
 func sync_environment_vfx() -> void:
 	var boosting_now := current_state == GameState.STATE_PLAYING and bool(player and player.is_boosting)
+	_last_boost_vfx = boosting_now
 	if starfield and starfield.has_method("set_sector_theme"):
 		var theme_level := current_level if (current_state == GameState.STATE_PLAYING or current_state == GameState.STATE_PAUSED) else max_unlocked_level
 		starfield.set_sector_theme(theme_level, is_boss_active, boosting_now)
@@ -1248,6 +1275,8 @@ func update_mission_intel() -> void:
 				%MissionDescLabel.text = "Objective: Destroy %d threats. High threat levels. Mixed fleet active including standard, fast, heavy, stealth, mines, and drones." % level_goal_kills
 
 func _input(event: InputEvent) -> void:
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	var is_tap = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)
 	if is_tap:
 		if current_state == GameState.STATE_GAME_OVER:
@@ -1801,6 +1830,9 @@ func update_map_briefing(level_num: int) -> void:
 		briefing_desc.text = desc
 
 func start_game_at_level(level_num: int) -> void:
+	clear_game_entities()
+	if vfx_manager:
+		vfx_manager.clear_screen_fx()
 	current_level = level_num
 	score = 0
 	level_goal_kills = 15 + current_level * 5
