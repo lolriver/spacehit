@@ -1,9 +1,12 @@
-[gd_scene load_steps=20 format=3 uid="uid://b8s7x6y5z4w3v"]
+[gd_scene load_steps=32 format=3 uid="uid://b8s7x6y5z4w3v"]
 
 [ext_resource type="PackedScene" uid="uid://d1g2y3x4v5u6p" path="res://player.tscn" id="1_player_scene"]
 [ext_resource type="Script" path="res://main.gd" id="2_main_gd"]
 [ext_resource type="PackedScene" path="res://starfield.tscn" id="3_starfield"]
 [ext_resource type="Script" path="res://ship_hangar.gd" id="4_ship_hangar_gd"]
+[ext_resource type="Script" path="res://ui_vector_icon.gd" id="5_vector_icon_gd"]
+[ext_resource type="Script" path="res://menu_hero_stage.gd" id="6_menu_hero_gd"]
+[ext_resource type="Shader" path="res://shaders/planet.gdshader" id="7_planet_shader"]
 
 ; ═══════════════════════════════════════════════════════════════════════
 ; STYLE RESOURCES - Production Neon Cyberpunk Theme
@@ -42,8 +45,8 @@ corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
-shadow_color = Color(0, 0.941176, 1, 0.45)
-shadow_size = 20
+shadow_color = Color(0, 0.941176, 1, 0.35)
+shadow_size = 10
 anti_aliasing_size = 1.5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_CyanNeonHover"]
@@ -61,8 +64,8 @@ corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
-shadow_color = Color(0, 1.0, 1.0, 0.6)
-shadow_size = 28
+shadow_color = Color(0, 1.0, 1.0, 0.48)
+shadow_size = 14
 anti_aliasing_size = 1.5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_MagentaNeon"]
@@ -80,8 +83,8 @@ corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
-shadow_color = Color(1, 0, 0.470588, 0.45)
-shadow_size = 20
+shadow_color = Color(1, 0, 0.470588, 0.35)
+shadow_size = 10
 anti_aliasing_size = 1.5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_MagentaHover"]
@@ -99,8 +102,8 @@ corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
-shadow_color = Color(1, 0.2, 0.6, 0.6)
-shadow_size = 28
+shadow_color = Color(1, 0.2, 0.6, 0.48)
+shadow_size = 14
 anti_aliasing_size = 1.5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_GoldNeon"]
@@ -118,8 +121,8 @@ corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
-shadow_color = Color(1, 0.8, 0, 0.45)
-shadow_size = 20
+shadow_color = Color(1, 0.8, 0, 0.35)
+shadow_size = 10
 anti_aliasing_size = 1.5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_GoldHover"]
@@ -137,8 +140,8 @@ corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
-shadow_color = Color(1, 0.9, 0.2, 0.6)
-shadow_size = 28
+shadow_color = Color(1, 0.9, 0.2, 0.48)
+shadow_size = 14
 anti_aliasing_size = 1.5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_PurpleNeon"]
@@ -156,8 +159,8 @@ corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
-shadow_color = Color(0.662745, 0.235294, 1, 0.4)
-shadow_size = 16
+shadow_color = Color(0.662745, 0.235294, 1, 0.32)
+shadow_size = 10
 anti_aliasing_size = 1.5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_PopupBg"]
@@ -289,22 +292,231 @@ shadow_size = 24
 anti_aliasing_size = 1.5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ComboBadge"]
-content_margin_left = 12.0
-content_margin_top = 4.0
-content_margin_right = 12.0
-content_margin_bottom = 4.0
-bg_color = Color(0.04, 0.025, 0.015, 0.88)
+content_margin_left = 10.0
+content_margin_top = 3.0
+content_margin_right = 10.0
+content_margin_bottom = 3.0
+bg_color = Color(0.035, 0.02, 0.015, 0.72)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.8, 0.15, 0.85)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(1, 0.78, 0.1, 0.25)
+shadow_size = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_TitleCrest"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+bg_color = Color(0.01, 0.018, 0.045, 0.24)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0, 0.941176, 1, 0.26)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_HeroPlay"]
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+bg_color = Color(0.015, 0.085, 0.15, 0.92)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(1, 0.8, 0.15, 0.95)
+border_color = Color(0.1, 0.98, 1, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0, 0.941176, 1, 0.55)
+shadow_size = 24
+anti_aliasing_size = 1.5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_HeroPlayHover"]
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+bg_color = Color(0.025, 0.125, 0.21, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 1, 1, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0.1, 1, 1, 0.45)
+shadow_size = 16
+anti_aliasing_size = 1.5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_DockCyan"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.014, 0.028, 0.062, 0.84)
+border_width_left = 1
+border_width_top = 3
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0, 0.941176, 1, 0.78)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0, 0.941176, 1, 0.2)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_DockPurple"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.025, 0.016, 0.06, 0.84)
+border_width_left = 1
+border_width_top = 3
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.662745, 0.235294, 1, 0.82)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.662745, 0.235294, 1, 0.22)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_DockGold"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.04, 0.03, 0.012, 0.84)
+border_width_left = 1
+border_width_top = 3
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.8, 0, 0.82)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(1, 0.8, 0, 0.22)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_DockMagenta"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.048, 0.014, 0.036, 0.84)
+border_width_left = 1
+border_width_top = 3
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0, 0.470588, 0.82)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(1, 0, 0.470588, 0.22)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_HudPillCyan"]
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+bg_color = Color(0.012, 0.025, 0.055, 0.66)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0, 0.941176, 1, 0.65)
 corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
-shadow_color = Color(1, 0.78, 0.1, 0.42)
-shadow_size = 12
+shadow_color = Color(0, 0.941176, 1, 0.18)
+shadow_size = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_HudPillPurple"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.02, 0.015, 0.055, 0.66)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.662745, 0.235294, 1, 0.7)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0.662745, 0.235294, 1, 0.18)
+shadow_size = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_HudPillMagenta"]
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+bg_color = Color(0.045, 0.012, 0.032, 0.68)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0, 0.470588, 0.72)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(1, 0, 0.470588, 0.2)
+shadow_size = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_HudPillGold"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.045, 0.032, 0.01, 0.68)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.8, 0, 0.72)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(1, 0.8, 0, 0.2)
+shadow_size = 6
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_MapPlanet"]
+shader = ExtResource("7_planet_shader")
+shader_parameter/base_color = Color(0.18, 0.06, 0.36, 1)
+shader_parameter/band_color = Color(0.55, 0.2, 0.85, 1)
+shader_parameter/atmosphere_color = Color(0.75, 0.38, 1, 1)
+shader_parameter/ring_color = Color(0.85, 0.45, 1, 0.55)
+shader_parameter/spin = 0.2
+shader_parameter/has_ring = 1.0
+shader_parameter/ring_tilt = -0.32
+shader_parameter/light_dir = Vector3(0.6, -0.45, 0.65)
 
 ; ═══════════════════════════════════════════════════════════════════════
 ; SCENE TREE
@@ -324,7 +536,7 @@ color = Color(0.012, 0.014, 0.038, 1)
 [node name="Starfield" parent="." instance=ExtResource("3_starfield")]
 
 [node name="Player" parent="." instance=ExtResource("1_player_scene")]
-position = Vector2(360, 1160)
+position = Vector2(360, 1065)
 
 [node name="SpawnTimer" type="Timer" parent="."]
 autostart = true
@@ -354,120 +566,270 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.012, 0.014, 0.038, 0.34)
+mouse_filter = 2
+color = Color(0.012, 0.014, 0.038, 0.18)
+
+[node name="MenuTopTelemetry" type="HBoxContainer" parent="UI/MainMenuScreen"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 18.0
+offset_top = 22.0
+offset_right = -18.0
+offset_bottom = 80.0
+grow_horizontal = 2
+theme_override_constants/separation = 12
+
+[node name="BestScorePill" type="PanelContainer" parent="UI/MainMenuScreen/MenuTopTelemetry"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillGold")
+
+[node name="Row" type="HBoxContainer" parent="UI/MainMenuScreen/MenuTopTelemetry/BestScorePill"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="StarIcon" type="Control" parent="UI/MainMenuScreen/MenuTopTelemetry/BestScorePill/Row"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "star"
+icon_color = Color(1, 0.82, 0.15, 1)
+stroke_width = 2.0
+
+[node name="MenuHighScoreLabel" type="Label" parent="UI/MainMenuScreen/MenuTopTelemetry/BestScorePill/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.2, 1)
+theme_override_colors/font_outline_color = Color(0.55, 0.35, 0, 0.65)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 15
+text = "HIGH SCORE: 0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SectorStatusPill" type="PanelContainer" parent="UI/MainMenuScreen/MenuTopTelemetry"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillCyan")
+
+[node name="Row" type="HBoxContainer" parent="UI/MainMenuScreen/MenuTopTelemetry/SectorStatusPill"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="TargetIcon" type="Control" parent="UI/MainMenuScreen/MenuTopTelemetry/SectorStatusPill/Row"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "target"
+icon_color = Color(0, 0.941176, 1, 1)
+stroke_width = 1.9
+
+[node name="MenuStatusLabel" type="Label" parent="UI/MainMenuScreen/MenuTopTelemetry/SectorStatusPill/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.95, 1, 0.98)
+theme_override_colors/font_outline_color = Color(0, 0.3, 0.45, 0.7)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 13
+text = "SECTOR 1 / 50  •  NEON FALCON"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="TitleBox" type="PanelContainer" parent="UI/MainMenuScreen"]
 layout_mode = 1
-anchors_preset = 8
+anchors_preset = 5
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -230.0
-offset_top = -318.0
-offset_right = 230.0
-offset_bottom = -168.0
+offset_left = -265.0
+offset_top = 96.0
+offset_right = 265.0
+offset_bottom = 256.0
 grow_horizontal = 2
-grow_vertical = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_PurpleNeon")
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_TitleCrest")
 
 [node name="VBox" type="VBoxContainer" parent="UI/MainMenuScreen/TitleBox"]
 layout_mode = 2
-theme_override_constants/separation = -2
+mouse_filter = 2
+theme_override_constants/separation = 0
 alignment = 1
 
 [node name="TitleNeon" type="Label" parent="UI/MainMenuScreen/TitleBox/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.45, 1, 1)
-theme_override_colors/font_outline_color = Color(0.662745, 0.235294, 1, 0.6)
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.86, 0.52, 1, 1)
+theme_override_colors/font_outline_color = Color(0.55, 0.18, 0.95, 0.75)
 theme_override_constants/outline_size = 12
-theme_override_font_sizes/font_size = 52
+theme_override_font_sizes/font_size = 54
 text = "NEON"
 horizontal_alignment = 1
 
 [node name="TitleStarfighter" type="Label" parent="UI/MainMenuScreen/TitleBox/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.92, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0.7, 1, 0.55)
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.76, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0.68, 1, 0.65)
 theme_override_constants/outline_size = 10
 theme_override_font_sizes/font_size = 38
 text = "STARFIGHTER"
 horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="UI/MainMenuScreen/TitleBox/VBox"]
+[node name="SubtitleRow" type="HBoxContainer" parent="UI/MainMenuScreen/TitleBox/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 15
-text = "★ INFINITE SPACE ARCADE ★"
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="RuleL" type="ColorRect" parent="UI/MainMenuScreen/TitleBox/VBox/SubtitleRow"]
+custom_minimum_size = Vector2(46, 2)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0, 0.941176, 1, 0.65)
+
+[node name="Subtitle" type="Label" parent="UI/MainMenuScreen/TitleBox/VBox/SubtitleRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.35, 0.95, 1, 0.95)
+theme_override_font_sizes/font_size = 12
+text = "INFINITE SPACE ARCADE"
 horizontal_alignment = 1
 
-[node name="MenuHighScoreLabel" type="Label" parent="UI/MainMenuScreen"]
+[node name="RuleR" type="ColorRect" parent="UI/MainMenuScreen/TitleBox/VBox/SubtitleRow"]
+custom_minimum_size = Vector2(46, 2)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0, 0.941176, 1, 0.65)
+
+[node name="HeroStageWrap" type="Control" parent="UI/MainMenuScreen"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -280.0
+offset_top = 274.0
+offset_right = 280.0
+offset_bottom = 890.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="MenuHeroStage" type="Control" parent="UI/MainMenuScreen/HeroStageWrap"]
 unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -220.0
-offset_top = -126.0
-offset_right = 220.0
-offset_bottom = -82.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -64.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(1, 0.8, 0, 1)
-theme_override_colors/font_outline_color = Color(0.8, 0.6, 0, 0.5)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 26
-text = "HIGH SCORE: 0"
+mouse_filter = 2
+script = ExtResource("6_menu_hero_gd")
+
+[node name="HeroTapBtn" type="Button" parent="UI/MainMenuScreen/HeroStageWrap"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -64.0
+grow_horizontal = 2
+grow_vertical = 2
+flat = true
+
+[node name="MenuHangarCardBtn" type="Button" parent="UI/MainMenuScreen/HeroStageWrap"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -195.0
+offset_top = -52.0
+offset_right = 195.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_HudPillCyan")
+theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_CyanNeonHover")
+
+[node name="Row" type="HBoxContainer" parent="UI/MainMenuScreen/HeroStageWrap/MenuHangarCardBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 14.0
+offset_right = -14.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ShipIcon" type="Control" parent="UI/MainMenuScreen/HeroStageWrap/MenuHangarCardBtn/Row"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "hangar"
+icon_color = Color(0, 0.941176, 1, 1)
+stroke_width = 2.0
+
+[node name="MenuShipBadgeLabel" type="Label" parent="UI/MainMenuScreen/HeroStageWrap/MenuHangarCardBtn/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "NEON FALCON  •  TAP HANGAR"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="MenuStatusLabel" type="Label" parent="UI/MainMenuScreen"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -240.0
-offset_top = -80.0
-offset_right = 240.0
-offset_bottom = -46.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_colors/font_color = Color(0.45, 0.92, 1, 0.95)
-theme_override_colors/font_outline_color = Color(0, 0.35, 0.5, 0.65)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 14
-text = "SECTOR 1 / 50  •  NEON FALCON"
-horizontal_alignment = 1
-vertical_alignment = 1
+[node name="ArrowIcon" type="Control" parent="UI/MainMenuScreen/HeroStageWrap/MenuHangarCardBtn/Row"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "arrow_right"
+icon_color = Color(0, 0.941176, 1, 0.9)
+stroke_width = 2.2
 
 [node name="VBox" type="VBoxContainer" parent="UI/MainMenuScreen"]
 layout_mode = 1
-anchors_preset = 8
+anchors_preset = 7
 anchor_left = 0.5
-anchor_top = 0.5
+anchor_top = 1.0
 anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -230.0
-offset_top = -10.0
-offset_right = 230.0
-offset_bottom = 380.0
+anchor_bottom = 1.0
+offset_left = -316.0
+offset_top = -324.0
+offset_right = 316.0
+offset_bottom = -42.0
 grow_horizontal = 2
-grow_vertical = 2
-theme_override_constants/separation = 16
+grow_vertical = 0
+theme_override_constants/separation = 14
 
 [node name="PlayBtn" type="Button" parent="UI/MainMenuScreen/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 78)
+custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
-theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_CyanNeon")
-theme_override_styles/focus = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_styles/normal = SubResource("StyleBoxFlat_HeroPlay")
+theme_override_styles/hover = SubResource("StyleBoxFlat_HeroPlayHover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_HeroPlayHover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_HeroPlayHover")
 
 [node name="Row" type="HBoxContainer" parent="UI/MainMenuScreen/VBox/PlayBtn"]
 layout_mode = 1
@@ -482,44 +844,76 @@ mouse_filter = 2
 theme_override_constants/separation = 16
 alignment = 1
 
-[node name="Icon" type="Label" parent="UI/MainMenuScreen/VBox/PlayBtn/Row"]
+[node name="Icon" type="Control" parent="UI/MainMenuScreen/VBox/PlayBtn/Row"]
+custom_minimum_size = Vector2(42, 42)
 layout_mode = 2
-size_flags_vertical = 1
+size_flags_vertical = 4
 mouse_filter = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 36
-text = "◎"
-vertical_alignment = 1
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "target"
+icon_color = Color(0.15, 0.98, 1, 1)
+stroke_width = 2.6
 
 [node name="Text" type="VBoxContainer" parent="UI/MainMenuScreen/VBox/PlayBtn/Row"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 1
+size_flags_vertical = 4
 mouse_filter = 2
-theme_override_constants/separation = 0
+theme_override_constants/separation = 2
 
 [node name="Title" type="Label" parent="UI/MainMenuScreen/VBox/PlayBtn/Row/Text"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
+theme_override_colors/font_color = Color(0.85, 0.99, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0.7, 1, 0.55)
+theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 26
-text = "CAMPAIGN"
+text = "LAUNCH CAMPAIGN"
 
-[node name="Sub" type="Label" parent="UI/MainMenuScreen/VBox/PlayBtn/Row/Text"]
+[node name="PlaySubLabel" type="Label" parent="UI/MainMenuScreen/VBox/PlayBtn/Row/Text"]
+unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.4, 0.75, 0.85, 0.8)
+theme_override_colors/font_color = Color(0.35, 0.88, 0.98, 0.92)
 theme_override_font_sizes/font_size = 13
-text = "STORY MODE"
+text = "SECTOR 1  •  STORY PROGRESSION"
+
+[node name="PlayTag" type="PanelContainer" parent="UI/MainMenuScreen/VBox/PlayBtn/Row"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillCyan")
+
+[node name="TagRow" type="HBoxContainer" parent="UI/MainMenuScreen/VBox/PlayBtn/Row/PlayTag"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Lbl" type="Label" parent="UI/MainMenuScreen/VBox/PlayBtn/Row/PlayTag/TagRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.3, 1, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "PLAY"
+
+[node name="Arr" type="Control" parent="UI/MainMenuScreen/VBox/PlayBtn/Row/PlayTag/TagRow"]
+custom_minimum_size = Vector2(14, 14)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "arrow_right"
+icon_color = Color(0.3, 1, 1, 1)
+stroke_width = 2.2
 
 [node name="PlayEndlessBtn" type="Button" parent="UI/MainMenuScreen/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 78)
+custom_minimum_size = Vector2(0, 70)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_MagentaNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_MagentaNeon")
-theme_override_styles/focus = SubResource("StyleBoxFlat_MagentaNeon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_MagentaHover")
 
 [node name="Row" type="HBoxContainer" parent="UI/MainMenuScreen/VBox/PlayEndlessBtn"]
 layout_mode = 1
@@ -534,191 +928,206 @@ mouse_filter = 2
 theme_override_constants/separation = 16
 alignment = 1
 
-[node name="Icon" type="Label" parent="UI/MainMenuScreen/VBox/PlayEndlessBtn/Row"]
+[node name="Icon" type="Control" parent="UI/MainMenuScreen/VBox/PlayEndlessBtn/Row"]
+custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
-size_flags_vertical = 1
+size_flags_vertical = 4
 mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 36
-text = "∞"
-vertical_alignment = 1
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "infinity"
+icon_color = Color(1, 0.15, 0.55, 1)
+stroke_width = 2.4
 
 [node name="Text" type="VBoxContainer" parent="UI/MainMenuScreen/VBox/PlayEndlessBtn/Row"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 1
+size_flags_vertical = 4
 mouse_filter = 2
-theme_override_constants/separation = 0
+theme_override_constants/separation = 1
 
 [node name="Title" type="Label" parent="UI/MainMenuScreen/VBox/PlayEndlessBtn/Row/Text"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 26
+theme_override_colors/font_color = Color(1, 0.35, 0.68, 1)
+theme_override_font_sizes/font_size = 22
 text = "ENDLESS MODE"
 
 [node name="Sub" type="Label" parent="UI/MainMenuScreen/VBox/PlayEndlessBtn/Row/Text"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.85, 0.4, 0.6, 0.8)
-theme_override_font_sizes/font_size = 13
-text = "SURVIVE FOREVER"
+theme_override_colors/font_color = Color(0.9, 0.55, 0.72, 0.85)
+theme_override_font_sizes/font_size = 12
+text = "SURVIVE INFINITE WAVES"
 
-[node name="MenuMissionBtn" type="Button" parent="UI/MainMenuScreen/VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 66)
+[node name="Arr" type="Control" parent="UI/MainMenuScreen/VBox/PlayEndlessBtn/Row"]
+custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "arrow_right"
+icon_color = Color(1, 0.3, 0.65, 0.9)
+stroke_width = 2.2
+
+[node name="DockRow" type="HBoxContainer" parent="UI/MainMenuScreen/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MenuHangarBtn" type="Button" parent="UI/MainMenuScreen/VBox/DockRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 86)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("StyleBoxFlat_DockPurple")
+theme_override_styles/hover = SubResource("StyleBoxFlat_PurpleNeon")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_PurpleNeon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_PurpleNeon")
+
+[node name="VBox" type="VBoxContainer" parent="UI/MainMenuScreen/VBox/DockRow/MenuHangarBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="Icon" type="Control" parent="UI/MainMenuScreen/VBox/DockRow/MenuHangarBtn/VBox"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "hangar"
+icon_color = Color(0.78, 0.45, 1, 1)
+stroke_width = 2.2
+
+[node name="Lbl" type="Label" parent="UI/MainMenuScreen/VBox/DockRow/MenuHangarBtn/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.84, 0.65, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "HANGAR"
+horizontal_alignment = 1
+
+[node name="MenuMissionBtn" type="Button" parent="UI/MainMenuScreen/VBox/DockRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 86)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("StyleBoxFlat_DockCyan")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_CyanNeon")
-theme_override_styles/focus = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_CyanNeonHover")
 
-[node name="Row" type="HBoxContainer" parent="UI/MainMenuScreen/VBox/MenuMissionBtn"]
+[node name="VBox" type="VBoxContainer" parent="UI/MainMenuScreen/VBox/DockRow/MenuMissionBtn"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 20.0
-offset_right = -20.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 6
 alignment = 1
 
-[node name="Icon" type="Label" parent="UI/MainMenuScreen/VBox/MenuMissionBtn/Row"]
+[node name="Icon" type="Control" parent="UI/MainMenuScreen/VBox/DockRow/MenuMissionBtn/VBox"]
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
-size_flags_vertical = 1
+size_flags_horizontal = 4
 mouse_filter = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 30
-text = "📋"
-vertical_alignment = 1
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "intel"
+icon_color = Color(0, 0.941176, 1, 1)
+stroke_width = 2.2
 
-[node name="Text" type="VBoxContainer" parent="UI/MainMenuScreen/VBox/MenuMissionBtn/Row"]
+[node name="Lbl" type="Label" parent="UI/MainMenuScreen/VBox/DockRow/MenuMissionBtn/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.45, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "INTEL"
+horizontal_alignment = 1
+
+[node name="MenuLeaderboardBtn" type="Button" parent="UI/MainMenuScreen/VBox/DockRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 86)
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 1
-mouse_filter = 2
-theme_override_constants/separation = 0
-
-[node name="Title" type="Label" parent="UI/MainMenuScreen/VBox/MenuMissionBtn/Row/Text"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 21
-text = "MISSION INTEL"
-
-[node name="Sub" type="Label" parent="UI/MainMenuScreen/VBox/MenuMissionBtn/Row/Text"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.4, 0.75, 0.85, 0.8)
-theme_override_font_sizes/font_size = 12
-text = "OBJECTIVES & BRIEFING"
-
-[node name="MenuLeaderboardBtn" type="Button" parent="UI/MainMenuScreen/VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 66)
-layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_GoldNeon")
+theme_override_styles/normal = SubResource("StyleBoxFlat_DockGold")
 theme_override_styles/hover = SubResource("StyleBoxFlat_GoldHover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_GoldNeon")
-theme_override_styles/focus = SubResource("StyleBoxFlat_GoldNeon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_GoldHover")
 
-[node name="Row" type="HBoxContainer" parent="UI/MainMenuScreen/VBox/MenuLeaderboardBtn"]
+[node name="VBox" type="VBoxContainer" parent="UI/MainMenuScreen/VBox/DockRow/MenuLeaderboardBtn"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 20.0
-offset_right = -20.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 6
 alignment = 1
 
-[node name="Icon" type="Label" parent="UI/MainMenuScreen/VBox/MenuLeaderboardBtn/Row"]
+[node name="Icon" type="Control" parent="UI/MainMenuScreen/VBox/DockRow/MenuLeaderboardBtn/VBox"]
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
-size_flags_vertical = 1
+size_flags_horizontal = 4
 mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0.8, 0, 1)
-theme_override_font_sizes/font_size = 30
-text = "🏆"
-vertical_alignment = 1
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "trophy"
+icon_color = Color(1, 0.82, 0.15, 1)
+stroke_width = 2.2
 
-[node name="Text" type="VBoxContainer" parent="UI/MainMenuScreen/VBox/MenuLeaderboardBtn/Row"]
+[node name="Lbl" type="Label" parent="UI/MainMenuScreen/VBox/DockRow/MenuLeaderboardBtn/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
+theme_override_font_sizes/font_size = 12
+text = "RANKS"
+horizontal_alignment = 1
+
+[node name="MenuSettingsBtn" type="Button" parent="UI/MainMenuScreen/VBox/DockRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 86)
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 1
-mouse_filter = 2
-theme_override_constants/separation = 0
-
-[node name="Title" type="Label" parent="UI/MainMenuScreen/VBox/MenuLeaderboardBtn/Row/Text"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0.8, 0, 1)
-theme_override_font_sizes/font_size = 21
-text = "LEADERBOARDS"
-
-[node name="Sub" type="Label" parent="UI/MainMenuScreen/VBox/MenuLeaderboardBtn/Row/Text"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.8, 0.68, 0.35, 0.8)
-theme_override_font_sizes/font_size = 12
-text = "TOP PILOTS"
-
-[node name="MenuSettingsBtn" type="Button" parent="UI/MainMenuScreen/VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 66)
-layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_MagentaNeon")
+theme_override_styles/normal = SubResource("StyleBoxFlat_DockMagenta")
 theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_MagentaNeon")
-theme_override_styles/focus = SubResource("StyleBoxFlat_MagentaNeon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_MagentaHover")
 
-[node name="Row" type="HBoxContainer" parent="UI/MainMenuScreen/VBox/MenuSettingsBtn"]
+[node name="VBox" type="VBoxContainer" parent="UI/MainMenuScreen/VBox/DockRow/MenuSettingsBtn"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 20.0
-offset_right = -20.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 6
 alignment = 1
 
-[node name="Icon" type="Label" parent="UI/MainMenuScreen/VBox/MenuSettingsBtn/Row"]
+[node name="Icon" type="Control" parent="UI/MainMenuScreen/VBox/DockRow/MenuSettingsBtn/VBox"]
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
-size_flags_vertical = 1
+size_flags_horizontal = 4
 mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 30
-text = "⚙"
-vertical_alignment = 1
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "settings"
+icon_color = Color(1, 0.25, 0.6, 1)
+stroke_width = 2.2
 
-[node name="Text" type="VBoxContainer" parent="UI/MainMenuScreen/VBox/MenuSettingsBtn/Row"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 1
-mouse_filter = 2
-theme_override_constants/separation = 0
-
-[node name="Title" type="Label" parent="UI/MainMenuScreen/VBox/MenuSettingsBtn/Row/Text"]
+[node name="Lbl" type="Label" parent="UI/MainMenuScreen/VBox/DockRow/MenuSettingsBtn/VBox"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 21
-text = "SETTINGS"
-
-[node name="Sub" type="Label" parent="UI/MainMenuScreen/VBox/MenuSettingsBtn/Row/Text"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.85, 0.4, 0.6, 0.8)
+theme_override_colors/font_color = Color(1, 0.45, 0.72, 1)
 theme_override_font_sizes/font_size = 12
-text = "AUDIO, VIDEO, CONTROLS"
+text = "SETTINGS"
+horizontal_alignment = 1
 
 ; ─── HUD (GAMEPLAY) ───────────────────────────────────────────────────
 
@@ -736,50 +1145,55 @@ mouse_filter = 2
 [node name="ScorePanel" type="PanelContainer" parent="UI/HUD"]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 16.0
-offset_top = 28.0
+offset_left = 12.0
+offset_top = 14.0
 offset_right = 192.0
-offset_bottom = 113.0
+offset_bottom = 76.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillCyan")
 
 [node name="Margin" type="MarginContainer" parent="UI/HUD/ScorePanel"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_right = 10
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_right = 4
 
 [node name="Layout" type="HBoxContainer" parent="UI/HUD/ScorePanel/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 alignment = 1
 
-[node name="Icon" type="Label" parent="UI/HUD/ScorePanel/Margin/Layout"]
+[node name="Icon" type="Control" parent="UI/HUD/ScorePanel/Margin/Layout"]
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 26
-text = "★"
-vertical_alignment = 1
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "star"
+icon_color = Color(0, 0.941176, 1, 1)
+stroke_width = 2.0
 
 [node name="VBox" type="VBoxContainer" parent="UI/HUD/ScorePanel/Margin/Layout"]
 layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
+theme_override_constants/separation = 0
 alignment = 1
 
 [node name="Title" type="Label" parent="UI/HUD/ScorePanel/Margin/Layout/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.8, 1, 0.8)
-theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0, 0.82, 1, 0.78)
+theme_override_font_sizes/font_size = 10
 text = "SCORE"
 
 [node name="ScoreLabel" type="Label" parent="UI/HUD/ScorePanel/Margin/Layout/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.75, 0.97, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0.7, 1, 0.5)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.82, 0.98, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0.6, 0.95, 0.55)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 21
 text = "0"
 horizontal_alignment = 1
 
@@ -787,46 +1201,49 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 200.0
-offset_top = 28.0
-offset_right = 520.0
-offset_bottom = 113.0
+offset_top = 14.0
+offset_right = 492.0
+offset_bottom = 76.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_PurpleNeon")
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillPurple")
 
 [node name="VBox" type="VBoxContainer" parent="UI/HUD/TitlePanel"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 2
+theme_override_constants/separation = 5
 alignment = 1
 
-[node name="Title" type="Label" parent="UI/HUD/TitlePanel/VBox"]
+[node name="TopRow" type="HBoxContainer" parent="UI/HUD/TitlePanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.6, 1, 1)
-theme_override_colors/font_outline_color = Color(0.662745, 0.235294, 1, 0.5)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 18
-text = "NEON STARFIGHTER"
-horizontal_alignment = 1
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 1
 
-[node name="Sub" type="Label" parent="UI/HUD/TitlePanel/VBox"]
+[node name="Sub" type="Label" parent="UI/HUD/TitlePanel/VBox/TopRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.662745, 0.235294, 1, 1)
+theme_override_colors/font_color = Color(0.84, 0.56, 1, 1)
 theme_override_font_sizes/font_size = 12
 text = "STAGE 1"
 horizontal_alignment = 1
 
-[node name="ObjectiveMiniLabel" type="Label" parent="UI/HUD/TitlePanel/VBox"]
+[node name="Dot" type="Label" parent="UI/HUD/TitlePanel/VBox/TopRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.5, 0.7, 0.9, 0.6)
+theme_override_font_sizes/font_size = 11
+text = "•"
+
+[node name="ObjectiveMiniLabel" type="Label" parent="UI/HUD/TitlePanel/VBox/TopRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.94, 1, 0.9)
-theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.55, 0.95, 1, 0.96)
+theme_override_font_sizes/font_size = 11
 text = "THREATS 0 / 15"
 horizontal_alignment = 1
 
 [node name="MissionProgressHUD" type="ProgressBar" parent="UI/HUD/TitlePanel/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(240, 6)
+custom_minimum_size = Vector2(248, 6)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
@@ -836,81 +1253,87 @@ show_percentage = false
 [node name="LivesPanel" type="PanelContainer" parent="UI/HUD"]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 528.0
-offset_top = 28.0
-offset_right = 704.0
-offset_bottom = 113.0
+offset_left = 500.0
+offset_top = 14.0
+offset_right = 636.0
+offset_bottom = 76.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_MagentaNeon")
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillMagenta")
 
 [node name="Margin" type="MarginContainer" parent="UI/HUD/LivesPanel"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_right = 10
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_right = 4
 
 [node name="Layout" type="HBoxContainer" parent="UI/HUD/LivesPanel/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 alignment = 1
 
-[node name="Icon" type="Label" parent="UI/HUD/LivesPanel/Margin/Layout"]
+[node name="Icon" type="Control" parent="UI/HUD/LivesPanel/Margin/Layout"]
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 26
-text = "♥"
-vertical_alignment = 1
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "heart"
+icon_color = Color(1, 0.12, 0.48, 1)
+stroke_width = 2.0
 
 [node name="VBox" type="VBoxContainer" parent="UI/HUD/LivesPanel/Margin/Layout"]
 layout_mode = 2
 mouse_filter = 2
+theme_override_constants/separation = 0
 alignment = 1
 
 [node name="Title" type="Label" parent="UI/HUD/LivesPanel/Margin/Layout/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.2, 0.5, 0.8)
-theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(1, 0.35, 0.6, 0.85)
+theme_override_font_sizes/font_size = 10
 text = "LIVES"
 
 [node name="LivesLabel" type="Label" parent="UI/HUD/LivesPanel/Margin/Layout/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.75, 0.85, 1)
+theme_override_colors/font_color = Color(1, 0.8, 0.88, 1)
 theme_override_colors/font_outline_color = Color(1, 0, 0.470588, 0.5)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 26
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 22
 text = "3"
 horizontal_alignment = 1
 
 [node name="PauseButton" type="Button" parent="UI/HUD"]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 640.0
-offset_top = 126.0
-offset_right = 704.0
-offset_bottom = 190.0
+offset_left = 644.0
+offset_top = 14.0
+offset_right = 708.0
+offset_bottom = 76.0
 theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 24
-theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_HudPillCyan")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_styles/focus = SubResource("StyleBoxFlat_CyanNeonHover")
 text = "❚❚"
 
 [node name="BossPanel" type="PanelContainer" parent="UI/HUD"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 0
-offset_left = 18.0
-offset_top = 124.0
-offset_right = 626.0
-offset_bottom = 208.0
+offset_left = 20.0
+offset_top = 84.0
+offset_right = 700.0
+offset_bottom = 138.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_MagentaNeon")
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillMagenta")
 
 [node name="VBox" type="VBoxContainer" parent="UI/HUD/BossPanel"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 4
 alignment = 1
 
 [node name="HeaderRow" type="HBoxContainer" parent="UI/HUD/BossPanel/VBox"]
@@ -919,66 +1342,47 @@ mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="WarningIcon" type="Label" parent="UI/HUD/BossPanel/VBox/HeaderRow"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 15
-text = "⚠"
-vertical_alignment = 1
-
 [node name="BossTitle" type="Label" parent="UI/HUD/BossPanel/VBox/HeaderRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 13
-text = "WARNING — BOSS DETECTED"
+theme_override_colors/font_color = Color(1, 0.25, 0.58, 1)
+theme_override_font_sizes/font_size = 11
+text = "⚠ BOSS"
 vertical_alignment = 1
 
-[node name="WarningIcon2" type="Label" parent="UI/HUD/BossPanel/VBox/HeaderRow"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 15
-text = "⚠"
-vertical_alignment = 1
-
-[node name="BossNameLabel" type="Label" parent="UI/HUD/BossPanel/VBox"]
+[node name="BossNameLabel" type="Label" parent="UI/HUD/BossPanel/VBox/HeaderRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.85, 0.95, 1)
-theme_override_font_sizes/font_size = 19
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.88, 0.95, 1)
+theme_override_font_sizes/font_size = 15
 text = "VANGUARD OUTPOST"
 horizontal_alignment = 1
 
-[node name="BarRow" type="HBoxContainer" parent="UI/HUD/BossPanel/VBox"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 10
-alignment = 1
-
-[node name="BossProgressBar" type="ProgressBar" parent="UI/HUD/BossPanel/VBox/BarRow"]
+[node name="BossHPLabel" type="Label" parent="UI/HUD/BossPanel/VBox/HeaderRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(390, 18)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.65, 0.78, 0.95)
+theme_override_font_sizes/font_size = 13
+text = "100%"
+vertical_alignment = 1
+
+[node name="BossProgressBar" type="ProgressBar" parent="UI/HUD/BossPanel/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(640, 10)
 layout_mode = 2
 mouse_filter = 2
 theme_override_font_sizes/font_size = 10
 value = 100.0
 show_percentage = false
 
-[node name="BossHPLabel" type="Label" parent="UI/HUD/BossPanel/VBox/BarRow"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.5, 0.7, 0.9)
-theme_override_font_sizes/font_size = 13
-text = "100%"
-vertical_alignment = 1
-
 [node name="ComboPill" type="PanelContainer" parent="UI/HUD"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 0
-offset_left = 18.0
-offset_top = 216.0
-offset_right = 196.0
-offset_bottom = 256.0
+offset_left = 14.0
+offset_top = 84.0
+offset_right = 166.0
+offset_bottom = 114.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_ComboBadge")
 
@@ -987,8 +1391,8 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
 theme_override_colors/font_outline_color = Color(0.5, 0.25, 0, 0.7)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 16
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 14
 text = "COMBO x2!"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -999,10 +1403,10 @@ layout_mode = 1
 anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
-offset_left = 4.0
-offset_top = -100.0
-offset_right = 24.0
-offset_bottom = 100.0
+offset_left = 2.0
+offset_top = -95.0
+offset_right = 18.0
+offset_bottom = 95.0
 grow_vertical = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_ShieldFrame")
@@ -1011,55 +1415,57 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_ShieldFrame")
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/margin_left = 2
-theme_override_constants/margin_right = 6
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_bottom = 8
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_bottom = 6
 
 [node name="VBox" type="VBoxContainer" parent="UI/HUD/ShieldUI/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 alignment = 1
 
 [node name="ShieldBar" type="VBoxContainer" parent="UI/HUD/ShieldUI/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 alignment = 1
 
 [node name="Cell5" type="Panel" parent="UI/HUD/ShieldUI/Margin/VBox/ShieldBar"]
-custom_minimum_size = Vector2(10, 20)
+custom_minimum_size = Vector2(8, 18)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="Cell4" type="Panel" parent="UI/HUD/ShieldUI/Margin/VBox/ShieldBar"]
-custom_minimum_size = Vector2(10, 20)
+custom_minimum_size = Vector2(8, 18)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="Cell3" type="Panel" parent="UI/HUD/ShieldUI/Margin/VBox/ShieldBar"]
-custom_minimum_size = Vector2(10, 20)
+custom_minimum_size = Vector2(8, 18)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="Cell2" type="Panel" parent="UI/HUD/ShieldUI/Margin/VBox/ShieldBar"]
-custom_minimum_size = Vector2(10, 20)
+custom_minimum_size = Vector2(8, 18)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="Cell1" type="Panel" parent="UI/HUD/ShieldUI/Margin/VBox/ShieldBar"]
-custom_minimum_size = Vector2(10, 20)
+custom_minimum_size = Vector2(8, 18)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Icon" type="Label" parent="UI/HUD/ShieldUI/Margin/VBox"]
+[node name="Icon" type="Control" parent="UI/HUD/ShieldUI/Margin/VBox"]
+custom_minimum_size = Vector2(12, 12)
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 14
-text = "🛡"
-horizontal_alignment = 1
-vertical_alignment = 1
+size_flags_horizontal = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "shield"
+icon_color = Color(0, 0.941176, 1, 1)
+stroke_width = 1.6
 
 [node name="BoostUI" type="PanelContainer" parent="UI/HUD"]
 unique_name_in_owner = true
@@ -1069,10 +1475,10 @@ anchor_left = 1.0
 anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
-offset_left = -24.0
-offset_top = -100.0
-offset_right = -4.0
-offset_bottom = 100.0
+offset_left = -18.0
+offset_top = -95.0
+offset_right = -2.0
+offset_bottom = 95.0
 grow_horizontal = 0
 grow_vertical = 2
 mouse_filter = 2
@@ -1081,75 +1487,102 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_BoostFrame")
 [node name="Margin" type="MarginContainer" parent="UI/HUD/BoostUI"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 6
+theme_override_constants/margin_left = 4
 theme_override_constants/margin_right = 2
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_bottom = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_bottom = 6
 
 [node name="VBox" type="VBoxContainer" parent="UI/HUD/BoostUI/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 alignment = 1
 
 [node name="BoostBar" type="VBoxContainer" parent="UI/HUD/BoostUI/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 alignment = 1
 
 [node name="Cell4" type="Panel" parent="UI/HUD/BoostUI/Margin/VBox/BoostBar"]
-custom_minimum_size = Vector2(10, 24)
+custom_minimum_size = Vector2(8, 22)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="Cell3" type="Panel" parent="UI/HUD/BoostUI/Margin/VBox/BoostBar"]
-custom_minimum_size = Vector2(10, 24)
+custom_minimum_size = Vector2(8, 22)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="Cell2" type="Panel" parent="UI/HUD/BoostUI/Margin/VBox/BoostBar"]
-custom_minimum_size = Vector2(10, 24)
+custom_minimum_size = Vector2(8, 22)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="Cell1" type="Panel" parent="UI/HUD/BoostUI/Margin/VBox/BoostBar"]
-custom_minimum_size = Vector2(10, 24)
+custom_minimum_size = Vector2(8, 22)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Icon" type="Label" parent="UI/HUD/BoostUI/Margin/VBox"]
+[node name="Icon" type="Control" parent="UI/HUD/BoostUI/Margin/VBox"]
+custom_minimum_size = Vector2(12, 12)
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 14
-text = "⚡"
-horizontal_alignment = 1
-vertical_alignment = 1
+size_flags_horizontal = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "bolt"
+icon_color = Color(1, 0, 0.470588, 1)
+stroke_width = 1.6
 
 [node name="PopupPanel" type="PanelContainer" parent="UI/HUD"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
-anchors_preset = 8
+anchors_preset = 5
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
 offset_left = -180.0
-offset_top = -45.0
+offset_top = 148.0
 offset_right = 180.0
-offset_bottom = 45.0
+offset_bottom = 194.0
 grow_horizontal = 2
-grow_vertical = 2
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_PopupBg")
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillCyan")
 
 [node name="PopupLabel" type="Label" parent="UI/HUD/PopupPanel"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.82, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 15
 text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TouchGuideBanner" type="PanelContainer" parent="UI/HUD"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -310.0
+offset_top = -72.0
+offset_right = 140.0
+offset_bottom = -34.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillCyan")
+
+[node name="TouchGuideLabel" type="Label" parent="UI/HUD/TouchGuideBanner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.95, 1, 0.88)
+theme_override_font_sizes/font_size = 11
+text = "SLIDE BELOW SHIP TO STEER  •  2x TAP OVERDRIVE"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -1181,24 +1614,24 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -265.0
-offset_top = -440.0
-offset_right = 265.0
-offset_bottom = 440.0
+offset_left = -275.0
+offset_top = -425.0
+offset_right = 275.0
+offset_bottom = 425.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_ModalCyan")
 
 [node name="Margin" type="MarginContainer" parent="UI/SettingsPanel/Card"]
 layout_mode = 2
-theme_override_constants/margin_left = 26
-theme_override_constants/margin_top = 24
-theme_override_constants/margin_right = 26
-theme_override_constants/margin_bottom = 24
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
 
 [node name="VBox" type="VBoxContainer" parent="UI/SettingsPanel/Card/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 alignment = 1
 
 [node name="Title" type="Label" parent="UI/SettingsPanel/Card/Margin/VBox"]
@@ -1206,17 +1639,17 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0.7, 1, 0.4)
 theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 34
 text = "SETTINGS"
 horizontal_alignment = 1
 
 [node name="SensitivityBox" type="VBoxContainer" parent="UI/SettingsPanel/Card/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="Label" type="Label" parent="UI/SettingsPanel/Card/Margin/VBox/SensitivityBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 16
 text = "DRAG SENSITIVITY"
 horizontal_alignment = 1
 
@@ -1227,7 +1660,7 @@ alignment = 1
 
 [node name="SensLessBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox/SensitivityBox/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(44, 42)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
@@ -1237,25 +1670,44 @@ text = "-"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 20
 text = "1.6"
 horizontal_alignment = 1
 
 [node name="SensMoreBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox/SensitivityBox/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(44, 42)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
 text = "+"
 
+[node name="TouchModeBox" type="HBoxContainer" parent="UI/SettingsPanel/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="TouchModeLabel" type="Label" parent="UI/SettingsPanel/Card/Margin/VBox/TouchModeBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "TOUCH STEERING"
+
+[node name="TouchModeToggleBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox/TouchModeBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
+text = "RELATIVE"
+
 [node name="LaserSoundBox" type="VBoxContainer" parent="UI/SettingsPanel/Card/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="Label" type="Label" parent="UI/SettingsPanel/Card/Margin/VBox/LaserSoundBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 16
 text = "LASER AUDIO STYLE"
 horizontal_alignment = 1
 
@@ -1266,7 +1718,7 @@ alignment = 1
 
 [node name="PrevSoundBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox/LaserSoundBox/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(44, 42)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
@@ -1274,16 +1726,16 @@ text = "<"
 
 [node name="SoundValueLabel" type="Label" parent="UI/SettingsPanel/Card/Margin/VBox/LaserSoundBox/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(170, 0)
+custom_minimum_size = Vector2(190, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 15
 text = "SINE CHIRP"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="NextSoundBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox/LaserSoundBox/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(44, 42)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
@@ -1291,11 +1743,11 @@ text = ">"
 
 [node name="VolumeBox" type="VBoxContainer" parent="UI/SettingsPanel/Card/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="Label" type="Label" parent="UI/SettingsPanel/Card/Margin/VBox/VolumeBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 16
 text = "MASTER AUDIO VOLUME"
 horizontal_alignment = 1
 
@@ -1306,7 +1758,7 @@ alignment = 1
 
 [node name="VolLessBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox/VolumeBox/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(44, 42)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
@@ -1316,13 +1768,13 @@ text = "-"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(70, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 18
 text = "80%"
 horizontal_alignment = 1
 
 [node name="VolMoreBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox/VolumeBox/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(44, 42)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
@@ -1330,7 +1782,7 @@ text = "+"
 
 [node name="MuteBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox/VolumeBox/HBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(80, 44)
+custom_minimum_size = Vector2(88, 42)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
@@ -1343,12 +1795,12 @@ alignment = 1
 
 [node name="HapticsLabel" type="Label" parent="UI/SettingsPanel/Card/Margin/VBox/HapticsBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 16
 text = "DEVICE HAPTICS"
 
 [node name="HapticsToggleBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox/HapticsBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 44)
+custom_minimum_size = Vector2(96, 42)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
@@ -1361,12 +1813,12 @@ alignment = 1
 
 [node name="VfxLabel" type="Label" parent="UI/SettingsPanel/Card/Margin/VBox/VfxQualityBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 16
 text = "VFX GRAPHICS"
 
 [node name="VfxToggleBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox/VfxQualityBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(105, 44)
+custom_minimum_size = Vector2(105, 42)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
@@ -1374,40 +1826,40 @@ text = "HIGH"
 
 [node name="ShipHangarBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.662745, 0.235294, 1, 1)
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 19
 theme_override_styles/normal = SubResource("StyleBoxFlat_PurpleNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_PurpleNeon")
 text = "▶ SHIP HANGAR"
 
 [node name="BossTestSelectBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_colors/font_color = Color(1.0, 0.0, 0.47, 1)
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 19
 theme_override_styles/normal = SubResource("StyleBoxFlat_MagentaNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
 text = "▶ BOSS BATTLE TEST"
 
 [node name="ResetScoresBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 19
 theme_override_styles/normal = SubResource("StyleBoxFlat_MagentaNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
 text = "RESET HIGH SCORES"
 
 [node name="SettingsBackBtn" type="Button" parent="UI/SettingsPanel/Card/Margin/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 19
 theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
 theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
 text = "BACK TO MENU"
@@ -1708,10 +2160,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -255.0
-offset_top = -175.0
-offset_right = 255.0
-offset_bottom = 175.0
+offset_left = -275.0
+offset_top = -215.0
+offset_right = 275.0
+offset_bottom = 215.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_ModalCyan")
@@ -1725,48 +2177,127 @@ theme_override_constants/margin_bottom = 26
 
 [node name="VBox" type="VBoxContainer" parent="UI/LevelCompleteScreen/Card/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 alignment = 1
 
-[node name="Title" type="Label" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
+[node name="HeaderRow" type="HBoxContainer" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Icon" type="Control" parent="UI/LevelCompleteScreen/Card/Margin/VBox/HeaderRow"]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("5_vector_icon_gd")
+icon_kind = "star"
+icon_color = Color(0, 0.941176, 1, 1)
+stroke_width = 2.4
+
+[node name="Title" type="Label" parent="UI/LevelCompleteScreen/Card/Margin/VBox/HeaderRow"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0.7, 1, 0.5)
-theme_override_constants/outline_size = 10
-theme_override_font_sizes/font_size = 38
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 34
 text = "SECTOR CLEARED!"
 horizontal_alignment = 1
 
-[node name="ShieldsRestored" type="Label" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
+[node name="ClearedStageBadge" type="Label" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.75, 0.4, 1, 1)
-theme_override_font_sizes/font_size = 18
-text = "★ SYSTEM SHIELDS RESTORED ★"
+theme_override_colors/font_color = Color(1, 0.84, 0.25, 1)
+theme_override_font_sizes/font_size = 16
+text = "STAGE 1 COMPLETE"
 horizontal_alignment = 1
 
-[node name="Spacer" type="Control" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
-custom_minimum_size = Vector2(0, 10)
+[node name="SummaryCard" type="PanelContainer" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
 layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillCyan")
+
+[node name="Margin" type="MarginContainer" parent="UI/LevelCompleteScreen/Card/Margin/VBox/SummaryCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="UI/LevelCompleteScreen/Card/Margin/VBox/SummaryCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ClearedScoreLabel" type="Label" parent="UI/LevelCompleteScreen/Card/Margin/VBox/SummaryCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "SCORE: 0"
+horizontal_alignment = 1
+
+[node name="ClearedDetailLabel" type="Label" parent="UI/LevelCompleteScreen/Card/Margin/VBox/SummaryCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.55, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "SYSTEM SHIELDS RESTORED TO 100%"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ClearedUnlockLabel" type="Label" parent="UI/LevelCompleteScreen/Card/Margin/VBox/SummaryCard/Margin/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.15, 1)
+theme_override_font_sizes/font_size = 13
+text = "NEW SHIP UNLOCKED IN HANGAR!"
+horizontal_alignment = 1
+
+[node name="ClearedNextLabel" type="Label" parent="UI/LevelCompleteScreen/Card/Margin/VBox/SummaryCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.94, 1, 0.92)
+theme_override_font_sizes/font_size = 13
+text = "NEXT: STAGE 2"
+horizontal_alignment = 1
 
 [node name="NextLevelBtn" type="Button" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
-theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
-text = "CONTINUE TO NEXT SECTOR"
+theme_override_colors/font_color = Color(0.85, 1, 1, 1)
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("StyleBoxFlat_HeroPlay")
+theme_override_styles/hover = SubResource("StyleBoxFlat_HeroPlayHover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_HeroPlayHover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_HeroPlayHover")
+text = "NEXT STAGE ▶"
 
-[node name="LevelCompleteMapBtn" type="Button" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 54)
+[node name="BtnRow" type="HBoxContainer" parent="UI/LevelCompleteScreen/Card/Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0, 0.470588, 1)
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("StyleBoxFlat_MagentaNeon")
+theme_override_constants/separation = 12
+
+[node name="LevelCompleteMapBtn" type="Button" parent="UI/LevelCompleteScreen/Card/Margin/VBox/BtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_DockCyan")
+theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
+text = "SECTOR MAP"
+
+[node name="LevelCompleteMenuBtn" type="Button" parent="UI/LevelCompleteScreen/Card/Margin/VBox/BtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.45, 0.72, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_DockMagenta")
 theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
-text = "VIEW SECTOR MAP"
+text = "MAIN MENU"
 
 ; ─── VICTORY SCREEN ───────────────────────────────────────────────────
 
@@ -2036,76 +2567,242 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.015, 0.015, 0.04, 0.88)
-
-[node name="Planet" type="ColorRect" parent="UI/LevelMapScreen"]
-z_index = -1
-offset_left = 500.0
-offset_top = 180.0
-offset_right = 720.0
-offset_bottom = 420.0
-color = Color(0.12, 0.04, 0.2, 0.8)
-
-[node name="PlanetRing" type="Line2D" parent="UI/LevelMapScreen"]
-z_index = -1
-position = Vector2(610, 300)
-width = 3.0
-default_color = Color(0.35, 0.15, 0.55, 0.35)
-points = PackedVector2Array(-110, 15, -80, 30, -40, 38, 0, 42, 40, 38, 80, 30, 110, 15)
+color = Color(0.012, 0.014, 0.038, 0.88)
 
 [node name="VBox" type="VBoxContainer" parent="UI/LevelMapScreen"]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 30.0
-offset_top = 40.0
-offset_right = -30.0
-offset_bottom = -40.0
+offset_left = 18.0
+offset_top = 22.0
+offset_right = -18.0
+offset_bottom = -22.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 12
+
+[node name="MapHeaderCard" type="PanelContainer" parent="UI/LevelMapScreen/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillCyan")
+
+[node name="Margin" type="MarginContainer" parent="UI/LevelMapScreen/VBox/MapHeaderCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="Row" type="HBoxContainer" parent="UI/LevelMapScreen/VBox/MapHeaderCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
 alignment = 1
 
-[node name="Title" type="Label" parent="UI/LevelMapScreen/VBox"]
+[node name="TitleCol" type="VBoxContainer" parent="UI/LevelMapScreen/VBox/MapHeaderCard/Margin/Row"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0.7, 1, 0.4)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 38
-text = "SECTOR MAP"
-horizontal_alignment = 1
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
 
-[node name="MapScroll" type="ScrollContainer" parent="UI/LevelMapScreen/VBox"]
+[node name="TopLine" type="HBoxContainer" parent="UI/LevelMapScreen/VBox/MapHeaderCard/Margin/Row/TitleCol"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="UI/LevelMapScreen/VBox/MapHeaderCard/Margin/Row/TitleCol/TopLine"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0.65, 1, 0.5)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 24
+text = "SECTOR MAP"
+
+[node name="SectorsClearedLabel" type="Label" parent="UI/LevelMapScreen/VBox/MapHeaderCard/Margin/Row/TitleCol/TopLine"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 0.84, 0.2, 0.95)
+theme_override_font_sizes/font_size = 13
+text = "0 / 50 CLEARED"
+
+[node name="MapProgressBar" type="ProgressBar" parent="UI/LevelMapScreen/VBox/MapHeaderCard/Margin/Row/TitleCol"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 6)
+layout_mode = 2
+mouse_filter = 2
+max_value = 50.0
+value = 1.0
+show_percentage = false
+
+[node name="MapJumpBtn" type="Button" parent="UI/LevelMapScreen/VBox/MapHeaderCard/Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(138, 46)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_DockCyan")
+theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
+text = "FRONTIER ⌖"
+
+[node name="LegendRow" type="HBoxContainer" parent="UI/LevelMapScreen/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="LegNorm" type="HBoxContainer" parent="UI/LevelMapScreen/VBox/LegendRow"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Dot" type="ColorRect" parent="UI/LevelMapScreen/VBox/LegendRow/LegNorm"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0, 0.941176, 1, 1)
+
+[node name="Lbl" type="Label" parent="UI/LevelMapScreen/VBox/LegendRow/LegNorm"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.92, 1, 0.85)
+theme_override_font_sizes/font_size = 11
+text = "STANDARD"
+
+[node name="LegBoss" type="HBoxContainer" parent="UI/LevelMapScreen/VBox/LegendRow"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Dot" type="ColorRect" parent="UI/LevelMapScreen/VBox/LegendRow/LegBoss"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(1, 0.8, 0.1, 1)
+
+[node name="Lbl" type="Label" parent="UI/LevelMapScreen/VBox/LegendRow/LegBoss"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.25, 0.9)
+theme_override_font_sizes/font_size = 11
+text = "BOSS"
+
+[node name="LegTwin" type="HBoxContainer" parent="UI/LevelMapScreen/VBox/LegendRow"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Dot" type="ColorRect" parent="UI/LevelMapScreen/VBox/LegendRow/LegTwin"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(1, 0.45, 0.05, 1)
+
+[node name="Lbl" type="Label" parent="UI/LevelMapScreen/VBox/LegendRow/LegTwin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.55, 0.2, 0.9)
+theme_override_font_sizes/font_size = 11
+text = "TWIN BOSS"
+
+[node name="LegOmega" type="HBoxContainer" parent="UI/LevelMapScreen/VBox/LegendRow"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Dot" type="ColorRect" parent="UI/LevelMapScreen/VBox/LegendRow/LegOmega"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(1, 0.15, 0.28, 1)
+
+[node name="Lbl" type="Label" parent="UI/LevelMapScreen/VBox/LegendRow/LegOmega"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 0.45, 0.95)
+theme_override_font_sizes/font_size = 11
+text = "OMEGA CORE"
+
+[node name="MapFrame" type="PanelContainer" parent="UI/LevelMapScreen/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-horizontal_scroll_mode = 3
-vertical_scroll_mode = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_HudPillPurple")
 
-[node name="MapContent" type="Control" parent="UI/LevelMapScreen/VBox/MapScroll"]
+[node name="MapScroll" type="ScrollContainer" parent="UI/LevelMapScreen/VBox/MapFrame"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="MapContent" type="Control" parent="UI/LevelMapScreen/VBox/MapFrame/MapScroll"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(660, 1100)
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
 
-[node name="SectorsClearedLabel" type="Label" parent="UI/LevelMapScreen/VBox"]
+[node name="MapBriefingCard" type="PanelContainer" parent="UI/LevelMapScreen/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 0.9)
-theme_override_font_sizes/font_size = 16
-text = "SECTORS CLEARED: 0 / 50"
-horizontal_alignment = 1
+theme_override_styles/panel = SubResource("StyleBoxFlat_ModalCyan")
 
-[node name="MapMenuBackBtn" type="Button" parent="UI/LevelMapScreen/VBox"]
+[node name="Margin" type="MarginContainer" parent="UI/LevelMapScreen/VBox/MapBriefingCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="Row" type="HBoxContainer" parent="UI/LevelMapScreen/VBox/MapBriefingCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="InfoCol" type="VBoxContainer" parent="UI/LevelMapScreen/VBox/MapBriefingCard/Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="MapBriefingStage" type="Label" parent="UI/LevelMapScreen/VBox/MapBriefingCard/Margin/Row/InfoCol"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
-theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
-text = "BACK TO MAIN MENU"
+theme_override_font_sizes/font_size = 19
+text = "STAGE 1  •  HAZARD"
+
+[node name="MapBriefingGoal" type="Label" parent="UI/LevelMapScreen/VBox/MapBriefingCard/Margin/Row/InfoCol"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.15, 1)
+theme_override_font_sizes/font_size = 13
+text = "GOAL: DESTROY 20 THREATS"
+
+[node name="MapBriefingDesc" type="Label" parent="UI/LevelMapScreen/VBox/MapBriefingCard/Margin/Row/InfoCol"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.86, 0.96, 0.9)
+theme_override_font_sizes/font_size = 12
+text = "Select a sector node to deploy."
+autowrap_mode = 2
+
+[node name="ActionsCol" type="VBoxContainer" parent="UI/LevelMapScreen/VBox/MapBriefingCard/Margin/Row"]
+custom_minimum_size = Vector2(182, 0)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 8
+
+[node name="MapLaunchBtn" type="Button" parent="UI/LevelMapScreen/VBox/MapBriefingCard/Margin/Row/ActionsCol"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 1, 1, 1)
+theme_override_font_sizes/font_size = 19
+theme_override_styles/normal = SubResource("StyleBoxFlat_HeroPlay")
+theme_override_styles/hover = SubResource("StyleBoxFlat_HeroPlayHover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_HeroPlayHover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_HeroPlayHover")
+text = "LAUNCH ▶"
+
+[node name="MapMenuBackBtn" type="Button" parent="UI/LevelMapScreen/VBox/MapBriefingCard/Margin/Row/ActionsCol"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.72, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_DockMagenta")
+theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
+text = "MAIN MENU"
 
 ; ─── SHIP HANGAR SCREEN ───────────────────────────────────────────────
 
