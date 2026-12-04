@@ -83,6 +83,29 @@
      - Fixed `player.gd` type inference (`show_trails: bool`), teleport/resume wingtip ribbon stretch guard, smooth alpha-pulse invulnerability, and double-tap activation threshold (`0.015s`).
      - Fixed `enemy.gd` thruster anchor positioning, Stealth (`enemy_type == 6`) hit-flash RGB reset, double-hit laser consumption, and null-parent/deferred spawn safety.
      - Fixed `pickup.gd` duplicate collection guard, `boss_beam.gd` duplicate damage guard, `main.gd` `add_score()` kill increment before `update_objectives()`, Boss Test mode campaign unlock guard, and emulated tap bleed-through on GameOver/Victory.
+* **Home Screen Showcase, Non-Blocking Mobile HUD & Anti-Occlusion Touch Controls (Verified):**
+  1. **AAA Home Screen Redesign (`main.tscn`, `main.gd`, `menu_hero_stage.gd`, `ui_vector_icon.gd`):**
+     - Replaced stacked flat menu slabs with a 3-zone portrait mobile arcade layout: top telemetry pills (`%MenuTopTelemetry`: `HIGH SCORE` + `SECTOR X / 50`), frameless translucent Neon Title Crest (`TitleBox`), centerpiece live animated ship hangar pad (`%MenuHeroStage` rendering the player's equipped ship with tapered additive Polygon2D thruster flames, orbital radar rings, and 1-tap `%MenuHangarCardBtn` / `%HeroTapBtn` access to Ship Hangar), primary glowing `LAUNCH CAMPAIGN` hero CTA (`%PlayBtn`), secondary `ENDLESS MODE` CTA, and 4-tile vector Tactical Dock (`HANGAR`, `INTEL`, `RANKS`, `SETTINGS`).
+     - Added reusable procedural anti-aliased `UIVectorIcon` component (`ui_vector_icon.gd`) replacing OS emoji glyphs across Home Screen buttons, top HUD icons, and edge bar icons (`ShieldUI`, `BoostUI`), and added `_hangar_return_state` tracking in `main.gd` so Hangar returns cleanly to whichever screen opened it (`STATE_MAIN_MENU` or `STATE_SETTINGS_PANEL`). Also attached `planet.gdshader` and hid placeholder `LevelMapScreen/Planet` square cleanly.
+     - Cleaned JSON float `.0` score suffixes across menu high score, leaderboard rows, and final score readouts, and tightened button shadow crispness across `main.tscn`.
+  2. **Non-Blocking Sleek Mobile HUD (`main.tscn`, `main.gd`, `ui_fx.gd`):**
+     - Compressed top HUD (`%ScorePanel`, `%TitlePanel`, `%LivesPanel`, `%PauseButton`) into a unified 62px slim header strip, slimmed `%BossPanel` (54px), positioned `%PopupPanel` above center combat (`y = 148..194`), auto-shifted `%ComboPill` cleanly below `%BossPanel` during boss encounters, moved `%BombButton` from bottom-center (`EMP (N)`) to an ergonomic bottom-right corner pod (`PRESET_BOTTOM_RIGHT`), added auto-fading `%TouchGuideBanner` (`_show_touch_guide`/`_dismiss_touch_guide`), and added mobile bottom safe-area inset support (`UIFX.apply_safe_bottom_inset`).
+  3. **Anti-Occlusion Relative Touch Steering & Ship Clearance (`player.gd`, `player.tscn`, `main.gd`):**
+     - Raised player resting Y height (`REST_Y_OFFSET = 215.0` -> `y = 1065` at 720x1280, matching Gameplay, Test Flight `enter_playground()`, and `main.tscn`) to keep a clear bottom thumb deck beneath the ship and shield aura.
+     - Implemented **Relative Touch Steering (`relative_touch_mode = true` default, persisted in `settings.json` and toggleable in Settings via `%TouchModeToggleBtn`: `RELATIVE` / `DIRECT`)**, translating finger delta (`dx * rel_gain`) from anywhere on screen without snapping the ship under the user's thumb, plus subtle translucent `_touch_ring` fingertip reticle feedback.
+
+* **Game Progression Logic Fix, Boss Destruction Cinematics & Holographic Sector Map UI (Verified):**
+  1. **Enemy, Boss & Progression Logic Fixes (`main.gd`, `enemy.gd`):**
+     - Fixed `add_score()` resetting `spawn_timer.wait_time` back up to `1.16s` on kill #1 of high stages (e.g. Stage 48) via unified level + wave progress `_update_spawn_rate()`.
+     - Fixed absurd high-stage wave length (`255+` kills) via `get_level_goal_kills()` (`15+lvl*5` early -> brisk `~40-75` cap at endgame stages), immediate `_trigger_boss_wave_entrance()` when reaching kill objective, brisk boss vertical entry (`maxf(speed * 3.4, 240.0)`), and live remaining-boss scan in `on_boss_defeated()` so multi-boss waves never stall.
+     - Fixed `does_level_have_boss()` missing Stages **20 & 25** and synchronized `_get_boss_profiles_for_level()` + `get_boss_info_for_level()` + `update_mission_intel()` + `spawn_enemy()` so all 50 stages, Map, Intel, Boss Test, and gameplay match (e.g. Stage 48 spawns Goliath + Carrier duo, Stage 49 spawns Carrier + Dreadnought).
+     - Reset `_is_stage_clearing`, `_boss_spawn_queued`, `is_boss_active`, `active_bosses`, `level_50_phase`, and entities cleanly across `start_game()`, `start_game_at_level()`, `advance_level()`, and `set_state()`.
+  2. **Destruction Sequence & Upgraded Stage Complete Screen (`main.gd`, `enemy.gd`, `main.tscn`):**
+     - Added staggered multi-blast boss destruction celebration (`_spawn_boss_death_fireworks()`, shockwaves, trauma, shield restore pulse, cleared stray hazards, and floating `BOSS DESTROYED!` / `STAGE CLEARED!` banner via `_clear_seq_id` token) over `1.05s–2.35s` before transitioning screens.
+     - Upgraded `%LevelCompleteScreen` with `%ClearedStageBadge`, `%ClearedScoreLabel`, `%ClearedDetailLabel`, `%ClearedUnlockLabel` (milestone hangar unlock alert), `%ClearedNextLabel`, dynamic `%NextLevelBtn` (`NEXT STAGE N ▶`), `%LevelCompleteMapBtn`, and `%LevelCompleteMenuBtn`.
+  3. **Holographic Docked Sector Map & Constellation Path Routes (`main.tscn`, `main.gd`):**
+     - Replaced floating briefing overlay with a 3-tier docked `%LevelMapScreen` layout (`%MapHeaderCard` + `%MapProgressBar` + `%MapJumpBtn`, legend strip, centered 650px glowing constellation path inside `%MapScroll` with pulsing frontier halo and Sector I–V header dividers, and docked `%MapBriefingCard` + `%MapLaunchBtn`).
+     - Fixed root cause hiding map path lines behind backdrop overlays: removed negative `z_index` (`-3..-1`) that drew `Line2D` routes under `Overlay` (`0.82` alpha) and `MapFrame` (`0.66` alpha). Rebuilt `render_level_map()` with ordered `z_index = 0` layers inside `%MapContent` (`MapBgLayer`, `PathsLayer`, `BannersLayer`, `NodesLayer`, `OverlayLayer`) and smooth cubic Bezier curves (`_build_map_route_curve()` + `_add_map_chevron()`) distinguishing conquered glowing beams, amber dashed frontier breach links, and locked sensor dashes, plus `_map_selected_ring` reticle and collision-free Sector I–V banner placement.
 
 ## 3. Active Tasks / Known Issues (TODO)
 * [x] Mobile touch emulation and aspect ratio protection configured.
@@ -93,14 +116,17 @@
 * [x] Double-tap fire rate overdrive & player input runtime error completely fixed and verified.
 * [x] Visual & Juice Overhaul wired, debugged, and verified (`ALL_VFX_AND_UI_CHECKS_PASSED`).
 * [x] Holographic Glassmorphic UI, safe-area inset, focus navigation, and animated HUD overhaul verified.
-* [x] Signed Android APK rebuilt and verified after VFX & UI overhaul (`NeonStarfighter.apk`).
+* [x] Home screen Hero Ship Showcase, vector icons, slim non-blocking HUD, and anti-occlusion Relative Touch Steering verified (headless checks + live 720x1280 PNG screenshots).
+* [x] Stage 20/25/48 boss spawning, spawn-rate scaling, multi-boss tracking, destruction sequence cinematics, upgraded LevelComplete, and Holographic Sector Map UI verified (`ALL_VFX_AND_UI_CHECKS_PASSED`).
+* [x] Signed Android APK rebuilt and verified after progression, destruction sequence & Sector Map overhaul (`NeonStarfighter.apk`).
 
 ## 4. Current Architecture Details
 * `main.tscn` / `main.gd` - Handles the Game State Machine (Menu, Map, Playing, Game Over, Victory, Settings, Ship Hangar, Ship Playground, Boss Test) and event-driven UI updates. Always preserve `%UniqueName` references.
-* `ui_fx.gd` - `UIFX` utility class driving holographic overlay shader parameters, `offset_transform_*` spring button feedback, unscaled modal entrance tweens, focus targeting, and mobile notch safe-area insets.
+* `ui_fx.gd` - `UIFX` utility class driving holographic overlay shader parameters, `offset_transform_*` spring button feedback, unscaled modal entrance tweens, focus targeting, and mobile top/bottom safe-area insets.
+* `menu_hero_stage.gd` / `ui_vector_icon.gd` - Procedural home-screen equipped starfighter showcase (`MenuHeroStage`) and anti-aliased neon vector UI icon control (`UIVectorIcon`).
 * `vfx_manager.gd` - `VFXManager` node created by `main.gd`. Owns `GameCamera`, camera trauma/hit-stop, floating text, hit sparks/rings, combo tracking (`combo_changed`), chromatic shockwaves, overdrive speed-lines, and damage vignette. Respects `vfx_quality_high`.
 * `shaders/` - Procedural GL Compatibility shaders: `space_nebula.gdshader`, `planet.gdshader`, `shockwave.gdshader`, `overdrive_fx.gdshader`, and `ui_holo.gdshader`.
-* `player.tscn` / `player.gd` - Player movement, multi-touch drag/double-tap input, banking, procedural `VFXOverlay` (hex shield aura, muzzle flash, wingtip ribbons), bomb mechanics, and shooting timer.
+* `player.tscn` / `player.gd` - Player movement (`REST_Y_OFFSET = 215.0`), relative/direct multi-touch drag (`relative_touch_mode`) & double-tap input, banking, procedural `VFXOverlay` (hex shield aura, muzzle flash, wingtip ribbons, `_touch_ring`), bomb mechanics, and shooting timer.
 * `enemy.tscn` / `enemy.gd` - Enemies and stage-based Boss profiles with additive glow, facets, thrusters, rage phases, and impact feedback.
 * `ship_hangar.gd` - Attached to `%ShipHangarScreen`. Defines 10 procedural ships with weapon/visual profiles, centered preview pivot, and glassmorphic stat chips.
 
