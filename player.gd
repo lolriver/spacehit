@@ -31,8 +31,13 @@ var custom_bullet_width: float = 3.0
 var custom_bullet_glow_width: float = 10.0
 var custom_boosters: Array = []
 
-# Sensitivity control
+signal steering_started
+
+const REST_Y_OFFSET: float = 215.0 # Hover cleanly above bottom thumb deck so fingers never hide the ship
+
+# Sensitivity & Touch Control Mode
 var sensitivity: float = 1.6 # Can be adjusted (1.0 to 3.0) via Settings
+var relative_touch_mode: bool = true # Default: relative drag anywhere so thumb never occludes ship
 
 # State variables
 var is_invulnerable: bool = false
@@ -50,6 +55,9 @@ var _active_taps: Dictionary = {} # key -> { "time": float, "pos": Vector2 }
 var _active_drag_key: int = -999
 var _is_dragging: bool = false
 var _drag_target_x: float = 360.0
+var _last_pointer_x: float = 360.0
+var _drag_anchor_pos: Vector2 = Vector2(360.0, 1160.0)
+var _touch_ring: Line2D = null
 var last_clean_tap_time: float = 0.0
 var last_clean_tap_pos: Vector2 = Vector2.ZERO
 var double_tap_threshold: float = 0.40 # 400ms window between clean taps
@@ -154,6 +162,22 @@ func _init_vfx_overlay() -> void:
 	_trail_right.end_cap_mode = Line2D.LINE_CAP_ROUND
 	_vfx_overlay.add_child(_trail_right)
 
+	# Whisper-thin translucent fingertip feedback reticle (never obscures view)
+	_touch_ring = Line2D.new()
+	_touch_ring.top_level = true
+	_touch_ring.z_index = 12
+	_touch_ring.closed = true
+	_touch_ring.width = 1.5
+	_touch_ring.material = _add_mat
+	_touch_ring.default_color = Color(0.0, 0.94, 1.0, 0.22)
+	var r_pts := PackedVector2Array()
+	for i in 16:
+		var a := TAU * float(i) / 16.0
+		r_pts.append(Vector2(cos(a), sin(a)) * 18.0)
+	_touch_ring.points = r_pts
+	_touch_ring.visible = false
+	_vfx_overlay.add_child(_touch_ring)
+
 func _is_player_active() -> bool:
 	if not is_processing():
 		return false
@@ -187,6 +211,8 @@ func _reset_input_state() -> void:
 	_is_dragging = false
 	last_clean_tap_time = 0.0
 	last_clean_tap_pos = Vector2.ZERO
+	if _touch_ring:
+		_touch_ring.visible = false
 	_clear_trails()
 
 func _is_over_hud_button(pos: Vector2) -> bool:
@@ -230,10 +256,20 @@ func reset_player_stats(level: int = 1) -> void:
 	set_deferred("monitorable", true)
 	
 	var viewport_size = get_viewport_rect().size
-	position = Vector2(viewport_size.x / 2.0, viewport_size.y - 120.0)
+	position = Vector2(viewport_size.x / 2.0, viewport_size.y - REST_Y_OFFSET)
 	_drag_target_x = position.x
 	
 	call_deferred("update_hud")
+
+func _apply_drag_pointer_pos(ptr_pos: Vector2) -> void:
+	if relative_touch_mode:
+		var dx: float = ptr_pos.x - _last_pointer_x
+		_last_pointer_x = ptr_pos.x
+		var gain: float = clampf(0.95 + (sensitivity - 1.0) * 0.45, 0.95, 2.0)
+		_drag_target_x = clampf(_drag_target_x + dx * gain, half_width, viewport_width - half_width)
+	else:
+		_drag_target_x = clampf(ptr_pos.x, half_width, viewport_width - half_width)
+	_drag_anchor_pos = ptr_pos
 
 func _input(event: InputEvent) -> void:
 	# Only handle input while player is active on screen (gameplay or test flight)
@@ -247,12 +283,12 @@ func _input(event: InputEvent) -> void:
 	# Handle continuous drag motion for the active steering pointer
 	if event is InputEventScreenDrag:
 		if _is_dragging and event.index == _active_drag_key:
-			_drag_target_x = event.position.x
+			_apply_drag_pointer_pos(event.position)
 		return
 	elif event is InputEventMouseMotion:
 		if _is_dragging and _active_drag_key == MOUSE_POINTER_KEY:
 			if event.button_mask == 0 or (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-				_drag_target_x = event.position.x
+				_apply_drag_pointer_pos(event.position)
 			else:
 				_is_dragging = false
 				_active_drag_key = -999
@@ -284,7 +320,11 @@ func _input(event: InputEvent) -> void:
 		if not _is_dragging:
 			_is_dragging = true
 			_active_drag_key = pointer_key
-			_drag_target_x = tap_pos.x
+			_last_pointer_x = tap_pos.x
+			_drag_anchor_pos = tap_pos
+			# Relative mode anchors at the ship's current X so touching never causes sudden sideways snap
+			_drag_target_x = position.x if relative_touch_mode else clampf(tap_pos.x, half_width, viewport_width - half_width)
+			steering_started.emit()
 
 		_active_taps[pointer_key] = {
 			"time": Time.get_ticks_msec() / 1000.0,
@@ -322,16 +362,27 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_vfx_time = fmod(_vfx_time + delta, 100.0)
+	var main_scene = _get_main()
+	var in_playground: bool = main_scene != null and main_scene.get("playground_active") as bool
+	var vfx = main_scene.get("vfx_manager") if main_scene else null
 
 	# 1. Movement + Ship Banking & Perspective Lean
 	var prev_x: float = position.x
 	if _is_dragging:
 		var target_x: float = clampf(_drag_target_x, half_width, viewport_width - half_width)
-		var actual_speed: float = sensitivity * 15.0 * speed_multiplier
+		var actual_speed: float = sensitivity * (22.0 if relative_touch_mode else 15.0) * speed_multiplier
 		if is_boosting:
 			actual_speed *= 1.8 # 80% faster movement slide when boosting!
 		var weight: float = 1.0 - exp(-actual_speed * delta)
 		position.x = lerpf(position.x, target_x, weight)
+
+	if _touch_ring:
+		_touch_ring.visible = _is_dragging and relative_touch_mode and visible and (vfx == null or bool(vfx.high_vfx_enabled))
+		if _touch_ring.visible:
+			_touch_ring.global_position = _drag_anchor_pos
+			var pulse := 0.92 + 0.08 * sin(_vfx_time * 8.0)
+			_touch_ring.scale = Vector2(pulse, pulse)
+			_touch_ring.default_color = Color(1.0, 0.25, 0.65, 0.26) if is_boosting else Color(0.0, 0.94, 1.0, 0.20)
 
 	var vel_x: float = (position.x - prev_x) / maxf(delta, 0.0001)
 	var target_rot: float = clampf(vel_x * 0.00038, -0.22, 0.22)
@@ -361,9 +412,6 @@ func _process(delta: float) -> void:
 			visible = true
 
 	# 3. Boost Overdrive Firing Speed Handler
-	var main_scene = _get_main()
-	var in_playground: bool = main_scene != null and main_scene.get("playground_active") as bool
-	var vfx = main_scene.get("vfx_manager") if main_scene else null
 	var want_boost = is_double_tap_boosting
 	var base_rate = custom_fire_rate if custom_fire_rate > 0.0 else 0.2
 	if want_boost and boost > 0.0:
