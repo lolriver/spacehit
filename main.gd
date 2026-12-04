@@ -74,6 +74,8 @@ var briefing_desc: Label = null
 var briefing_goal: Label = null
 var map_player_ship: Node2D = null
 var map_ship_tween: Tween = null
+var _map_selected_ring: Line2D = null
+var _map_ring_tween: Tween = null
 
 var viewport_width: float = 720.0
 var bomb_button: Button = null
@@ -109,6 +111,18 @@ const UIFXScript = preload("res://ui_fx.gd")
 var equipped_ship_index: int = 0
 var haptics_enabled: bool = true
 var vfx_quality_high: bool = true
+var relative_touch_mode: bool = true
+var _hangar_return_state: int = GameState.STATE_SETTINGS_PANEL
+var _combo_base_y: float = 84.0
+var _touch_guide_seq: int = 0
+var _is_stage_clearing: bool = false
+var _clear_seq_id: int = 0
+var _boss_spawn_queued: bool = false
+var _last_cleared_stage: int = 1
+var _last_cleared_was_boss: bool = false
+var _last_cleared_boss_label: String = ""
+var _unlocked_ship_notice: String = ""
+var _map_scroll_points: PackedVector2Array = PackedVector2Array()
 var campaign_ship_art: Node2D = null
 var campaign_ship_boosters: Array = []
 var _campaign_hidden_player_children: Array = []
@@ -144,6 +158,12 @@ func _ready() -> void:
 
 	%PlayBtn.pressed.connect(start_campaign_mode)
 	%PlayEndlessBtn.pressed.connect(start_endless_mode)
+	if has_node("%MenuHangarBtn"):
+		%MenuHangarBtn.pressed.connect(func(): _open_hangar_from(GameState.STATE_MAIN_MENU))
+	if has_node("%MenuHangarCardBtn"):
+		%MenuHangarCardBtn.pressed.connect(func(): _open_hangar_from(GameState.STATE_MAIN_MENU))
+	if has_node("%HeroTapBtn"):
+		%HeroTapBtn.pressed.connect(func(): _open_hangar_from(GameState.STATE_MAIN_MENU))
 	%MenuMissionBtn.pressed.connect(func(): set_state(GameState.STATE_MISSION_PANEL))
 	%MenuLeaderboardBtn.pressed.connect(func(): set_state(GameState.STATE_LEADERBOARD_PANEL))
 	%MenuSettingsBtn.pressed.connect(func(): set_state(GameState.STATE_SETTINGS_PANEL))
@@ -153,45 +173,57 @@ func _ready() -> void:
 	%PauseQuitBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
 
 	%MapMenuBackBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
+	if has_node("%MapLaunchBtn"):
+		%MapLaunchBtn.pressed.connect(func(): start_game_at_level(selected_map_level))
+	if has_node("%MapJumpBtn"):
+		%MapJumpBtn.pressed.connect(_jump_to_map_frontier)
+	if has_node("%LevelCompleteMenuBtn"):
+		%LevelCompleteMenuBtn.pressed.connect(func():
+			is_boss_test_mode = false
+			set_state(GameState.STATE_MAIN_MENU)
+		)
 
 	bomb_button = Button.new()
 	bomb_button.name = "BombButton"
 	bomb_button.unique_name_in_owner = true
-	bomb_button.text = "BOMB (1)"
-	bomb_button.add_theme_font_size_override("font_size", 24)
-	bomb_button.add_theme_color_override("font_color", Color(1, 0.8, 0.1))
+	bomb_button.text = "EMP (1)"
+	bomb_button.add_theme_font_size_override("font_size", 20)
+	bomb_button.add_theme_color_override("font_color", Color(1, 0.85, 0.15))
 	var bb_style = StyleBoxFlat.new()
-	bb_style.bg_color = Color(0.2, 0.05, 0.0, 0.82)
-	bb_style.border_width_bottom = 3
-	bb_style.border_width_left = 3
-	bb_style.border_width_right = 3
-	bb_style.border_width_top = 3
-	bb_style.border_color = Color(1, 0.8, 0.1)
-	bb_style.shadow_color = Color(1, 0.78, 0.1, 0.35)
-	bb_style.shadow_size = 10
-	bb_style.set_corner_radius_all(15)
+	bb_style.bg_color = Color(0.14, 0.04, 0.0, 0.78)
+	bb_style.border_width_bottom = 2
+	bb_style.border_width_left = 2
+	bb_style.border_width_right = 2
+	bb_style.border_width_top = 2
+	bb_style.border_color = Color(1, 0.82, 0.12, 0.9)
+	bb_style.shadow_color = Color(1, 0.78, 0.1, 0.25)
+	bb_style.shadow_size = 8
+	bb_style.set_corner_radius_all(14)
 	bomb_button.add_theme_stylebox_override("normal", bb_style)
 	var bb_hover := bb_style.duplicate()
-	bb_hover.bg_color = Color(0.35, 0.1, 0.0, 0.92)
-	bb_hover.border_color = Color(1.0, 0.92, 0.3, 1.0)
+	bb_hover.bg_color = Color(0.32, 0.09, 0.0, 0.92)
+	bb_hover.border_color = Color(1.0, 0.94, 0.35, 1.0)
 	var bb_disabled := bb_style.duplicate()
-	bb_disabled.bg_color = Color(0.08, 0.05, 0.05, 0.5)
-	bb_disabled.border_color = Color(0.35, 0.25, 0.15, 0.45)
+	bb_disabled.bg_color = Color(0.06, 0.04, 0.04, 0.45)
+	bb_disabled.border_color = Color(0.35, 0.25, 0.15, 0.4)
 	bomb_button.add_theme_stylebox_override("hover", bb_hover)
 	bomb_button.add_theme_stylebox_override("pressed", bb_hover)
 	bomb_button.add_theme_stylebox_override("focus", bb_style)
 	bomb_button.add_theme_stylebox_override("disabled", bb_disabled)
-	bomb_button.custom_minimum_size = Vector2(170, 62)
-	bomb_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	bomb_button.offset_left = -85.0
-	bomb_button.offset_top = -84.0
-	bomb_button.offset_right = 85.0
-	bomb_button.offset_bottom = -22.0
+	bomb_button.custom_minimum_size = Vector2(136, 62)
+	bomb_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	bomb_button.offset_left = -152.0
+	bomb_button.offset_top = -86.0
+	bomb_button.offset_right = -16.0
+	bomb_button.offset_bottom = -24.0
 	bomb_button.pressed.connect(_on_bomb_button_pressed)
 	$UI/HUD.add_child(bomb_button)
+	bomb_button.owner = self
 
 	%SensLessBtn.pressed.connect(func(): adjust_sensitivity(-0.2))
 	%SensMoreBtn.pressed.connect(func(): adjust_sensitivity(0.2))
+	if has_node("%TouchModeToggleBtn"):
+		%TouchModeToggleBtn.pressed.connect(toggle_touch_mode)
 	%PrevSoundBtn.pressed.connect(func(): cycle_laser_style(-1))
 	%NextSoundBtn.pressed.connect(func(): cycle_laser_style(1))
 	if has_node("%VolLessBtn"):
@@ -213,13 +245,17 @@ func _ready() -> void:
 		%BossTestBackBtn.pressed.connect(func(): set_state(GameState.STATE_SETTINGS_PANEL))
 
 	# Ship Hangar
-	%ShipHangarBtn.pressed.connect(func(): set_state(GameState.STATE_SHIP_HANGAR))
+	%ShipHangarBtn.pressed.connect(func(): _open_hangar_from(GameState.STATE_SETTINGS_PANEL))
 	%HangarPrevBtn.pressed.connect(func(): if ship_hangar: ship_hangar.prev_ship())
 	%HangarNextBtn.pressed.connect(func(): if ship_hangar: ship_hangar.next_ship())
-	%HangarBackBtn.pressed.connect(func(): set_state(GameState.STATE_SETTINGS_PANEL))
+	%HangarBackBtn.pressed.connect(func(): set_state(_hangar_return_state))
 	%PlaygroundBtn.pressed.connect(func(): set_state(GameState.STATE_SHIP_PLAYGROUND))
 	%PlaygroundBackBtn.pressed.connect(func(): set_state(GameState.STATE_SHIP_HANGAR))
 	ship_hangar = %ShipHangarScreen
+	if player and player.has_signal("steering_started"):
+		player.steering_started.connect(_dismiss_touch_guide)
+	if player:
+		player.relative_touch_mode = relative_touch_mode
 
 	%CloseLeaderboardBtn.pressed.connect(close_sub_panel)
 	%CloseMissionBtn.pressed.connect(close_sub_panel)
@@ -268,32 +304,58 @@ func _setup_ui_polish() -> void:
 		if rect:
 			UIFXScript.apply_holo_backdrop(rect, spec[1], spec[2], 0.13, vfx_quality_high)
 
-	# Style compact HUD stage progress bar cleanly
-	var m_bar := get_node_or_null("%MissionProgressHUD") as ProgressBar
-	if m_bar:
-		var sb_bg := StyleBoxFlat.new()
-		sb_bg.bg_color = Color(0.03, 0.05, 0.12, 0.75)
-		sb_bg.set_corner_radius_all(3)
-		var sb_fill := StyleBoxFlat.new()
-		sb_fill.bg_color = Color(0.0, 0.94, 1.0, 0.95)
-		sb_fill.shadow_color = Color(0.0, 0.94, 1.0, 0.5)
-		sb_fill.shadow_size = 4
-		sb_fill.set_corner_radius_all(3)
-		m_bar.add_theme_stylebox_override("background", sb_bg)
-		m_bar.add_theme_stylebox_override("fill", sb_fill)
+	# Style compact HUD stage progress bar & Map progress bar cleanly
+	for pb_name in ["%MissionProgressHUD", "%MapProgressBar"]:
+		var m_bar := get_node_or_null(pb_name) as ProgressBar
+		if m_bar:
+			var sb_bg := StyleBoxFlat.new()
+			sb_bg.bg_color = Color(0.03, 0.05, 0.12, 0.75)
+			sb_bg.set_corner_radius_all(3)
+			var sb_fill := StyleBoxFlat.new()
+			sb_fill.bg_color = Color(0.0, 0.94, 1.0, 0.95)
+			sb_fill.shadow_color = Color(0.0, 0.94, 1.0, 0.4)
+			sb_fill.shadow_size = 4
+			sb_fill.set_corner_radius_all(3)
+			m_bar.add_theme_stylebox_override("background", sb_bg)
+			m_bar.add_theme_stylebox_override("fill", sb_fill)
 
 	# Tactile spring hover/press polish + SFX across all static UI buttons
 	var ui_root := get_node_or_null("UI")
 	if ui_root:
 		UIFXScript.wire_buttons_recursive(ui_root, true)
 
-	# Mobile safe-area top inset so notched/punch-hole screens never clip HUD bars
+	# Mobile safe-area top & bottom insets so notched / gesture-bar screens never clip UI
 	var top_cards: Array = []
-	for p_name in ["%ScorePanel", "%TitlePanel", "%LivesPanel", "%PauseButton", "%BossPanel", "%ComboPill"]:
+	for p_name in ["%MenuTopTelemetry", "%ScorePanel", "%TitlePanel", "%LivesPanel", "%PauseButton", "%BossPanel", "%ComboPill", "%PopupPanel"]:
 		if has_node(p_name):
 			top_cards.append(get_node(p_name))
 	if not top_cards.is_empty():
-		UIFXScript.apply_safe_top_inset(top_cards, 28.0)
+		UIFXScript.apply_safe_top_inset(top_cards, 14.0)
+
+	var combo_node := get_node_or_null("%ComboPill") as Control
+	if combo_node:
+		_combo_base_y = combo_node.offset_top
+
+	var bottom_cards: Array = []
+	if bomb_button:
+		bottom_cards.append(bomb_button)
+	if has_node("%TouchGuideBanner"):
+		bottom_cards.append(%TouchGuideBanner)
+	if has_node("%PlaygroundBackBtn"):
+		bottom_cards.append(%PlaygroundBackBtn)
+	if has_node("%PlaygroundStats"):
+		bottom_cards.append(%PlaygroundStats)
+	var menu_dock := get_node_or_null("UI/MainMenuScreen/VBox") as Control
+	if menu_dock:
+		bottom_cards.append(menu_dock)
+	if not bottom_cards.is_empty():
+		UIFXScript.apply_safe_bottom_inset(bottom_cards, 22.0)
+
+func _open_hangar_from(return_state: int) -> void:
+	_hangar_return_state = return_state
+	if has_node("%HangarBackBtn"):
+		%HangarBackBtn.text = "BACK TO MENU" if return_state == GameState.STATE_MAIN_MENU else "BACK TO SETTINGS"
+	set_state(GameState.STATE_SHIP_HANGAR)
 
 func _animate_title() -> void:
 	var title_box = %MainMenuScreen.get_node_or_null("TitleBox")
@@ -364,7 +426,7 @@ func _handle_android_back_button() -> void:
 		GameState.STATE_SHIP_PLAYGROUND:
 			set_state(GameState.STATE_SHIP_HANGAR)
 		GameState.STATE_SHIP_HANGAR:
-			set_state(GameState.STATE_SETTINGS_PANEL)
+			set_state(_hangar_return_state)
 		GameState.STATE_BOSS_TEST_SELECT:
 			set_state(GameState.STATE_SETTINGS_PANEL)
 		GameState.STATE_LEVEL_COMPLETE, GameState.STATE_VICTORY, GameState.STATE_GAME_OVER:
@@ -434,8 +496,12 @@ func set_state(new_state: int) -> void:
 	%BossTestSelectScreen.visible = (new_state == GameState.STATE_BOSS_TEST_SELECT)
 
 	if new_state == GameState.STATE_MAIN_MENU:
+		_clear_seq_id += 1
+		_is_stage_clearing = false
+		_boss_spawn_queued = false
 		clear_game_entities()
 		is_boss_active = false
+		active_bosses = 0
 		_last_boost_vfx = false
 		if vfx_manager:
 			vfx_manager.clear_screen_fx()
@@ -451,8 +517,12 @@ func set_state(new_state: int) -> void:
 		_update_menu_status_badge()
 		_animate_title()
 	elif new_state == GameState.STATE_LEVEL_MAP:
+		_clear_seq_id += 1
+		_is_stage_clearing = false
+		_boss_spawn_queued = false
 		clear_game_entities()
 		is_boss_active = false
+		active_bosses = 0
 		_last_boost_vfx = false
 		if vfx_manager:
 			vfx_manager.clear_screen_fx()
@@ -481,6 +551,7 @@ func set_state(new_state: int) -> void:
 		if %Sub:
 			%Sub.text = "STAGE " + str(current_level)
 		update_objectives()
+		_update_combo_position()
 		_last_boost_vfx = bool(player and player.is_boosting)
 		sync_environment_vfx()
 	elif new_state == GameState.STATE_PAUSED:
@@ -493,25 +564,26 @@ func set_state(new_state: int) -> void:
 	elif new_state == GameState.STATE_MISSION_PANEL:
 		update_mission_intel()
 	elif new_state == GameState.STATE_NAME_ENTRY:
-		%NameEntryScoreLabel.text = "FINAL SCORE: " + str(score)
+		%NameEntryScoreLabel.text = "FINAL SCORE: " + str(int(score))
 		%NameInput.text = ""
 	elif new_state == GameState.STATE_LEVEL_COMPLETE:
+		_clear_seq_id += 1
+		_is_stage_clearing = false
+		_boss_spawn_queued = false
+		is_boss_active = false
+		active_bosses = 0
 		clear_game_entities()
 		_last_boost_vfx = false
 		if vfx_manager:
 			vfx_manager.clear_screen_fx()
+		if boss_panel:
+			boss_panel.hide()
 		if player:
 			player.hide()
 			player.set_process(false)
 			if player.has_node("ShootTimer"):
 				player.get_node("ShootTimer").stop()
-		if %NextLevelBtn:
-			%NextLevelBtn.visible = not is_boss_test_mode
-		if %LevelCompleteMapBtn:
-			if is_boss_test_mode:
-				%LevelCompleteMapBtn.text = "BACK TO TEST SELECTION"
-			else:
-				%LevelCompleteMapBtn.text = "MAP" 
+		_populate_level_complete_screen() 
 	elif new_state == GameState.STATE_SHIP_HANGAR:
 		if ship_hangar and ship_hangar.has_method("enter_hangar"):
 			ship_hangar.enter_hangar()
@@ -554,15 +626,65 @@ func _animate_and_focus_state(new_state: int) -> void:
 
 	if screen:
 		UIFXScript.animate_screen_enter(screen)
-		if new_state == GameState.STATE_NAME_ENTRY and %NameInput:
+		if new_state == GameState.STATE_MAIN_MENU and %PlayBtn:
+			%PlayBtn.call_deferred("grab_focus")
+		elif new_state == GameState.STATE_NAME_ENTRY and %NameInput:
 			%NameInput.call_deferred("grab_focus")
 		else:
 			UIFXScript.focus_first_interactive(screen)
 
 func _update_sectors_cleared_label() -> void:
-	var label = %SectorsClearedLabel
+	var cleared := clampi(max_unlocked_level - 1, 0, 50)
+	var label = get_node_or_null("%SectorsClearedLabel")
 	if label:
-		label.text = "SECTORS CLEARED: " + str(max_unlocked_level - 1) + " / 50"
+		label.text = "%d / 50 CLEARED" % cleared
+	var bar = get_node_or_null("%MapProgressBar") as ProgressBar
+	if bar:
+		bar.max_value = 50.0
+		bar.value = float(cleared)
+
+func _populate_level_complete_screen() -> void:
+	var cleared_stage := clampi(_last_cleared_stage if _last_cleared_stage > 0 else current_level, 1, 50)
+	var next_stage := mini(50, cleared_stage + 1)
+
+	if has_node("%ClearedStageBadge"):
+		var sector_idx := clampi((cleared_stage - 1) / 10 + 1, 1, 5)
+		%ClearedStageBadge.text = "STAGE %d COMPLETE  •  SECTOR %d" % [cleared_stage, sector_idx]
+
+	if has_node("%ClearedScoreLabel"):
+		%ClearedScoreLabel.text = "SCORE: " + str(int(score))
+
+	if has_node("%ClearedDetailLabel"):
+		if _last_cleared_was_boss and _last_cleared_boss_label != "":
+			%ClearedDetailLabel.text = "%s DESTROYED  •  SHIELDS RESTORED" % _last_cleared_boss_label
+		elif _last_cleared_was_boss:
+			%ClearedDetailLabel.text = "SECTOR BOSS DESTROYED  •  SHIELDS RESTORED"
+		else:
+			%ClearedDetailLabel.text = "ALL SECTOR THREATS CLEARED  •  SHIELDS RESTORED"
+
+	if has_node("%ClearedUnlockLabel"):
+		if _unlocked_ship_notice != "":
+			%ClearedUnlockLabel.text = "NEW SHIP UNLOCKED: " + _unlocked_ship_notice
+			%ClearedUnlockLabel.visible = true
+		else:
+			%ClearedUnlockLabel.visible = false
+
+	if has_node("%ClearedNextLabel"):
+		if is_boss_test_mode:
+			%ClearedNextLabel.text = "TEST SIMULATION COMPLETE"
+		elif does_level_have_boss(next_stage):
+			var next_info := get_boss_info_for_level(next_stage)
+			%ClearedNextLabel.text = "NEXT: STAGE %d  [BOSS: %s]" % [next_stage, str(next_info.desc).to_upper()]
+		else:
+			%ClearedNextLabel.text = "NEXT: STAGE %d  [COMBAT WAVE]" % next_stage
+
+	if %NextLevelBtn:
+		%NextLevelBtn.visible = not is_boss_test_mode
+		%NextLevelBtn.text = "NEXT STAGE %d ▶" % next_stage
+	if %LevelCompleteMapBtn:
+		%LevelCompleteMapBtn.text = "TEST SELECT" if is_boss_test_mode else "SECTOR MAP"
+	if has_node("%LevelCompleteMenuBtn"):
+		%LevelCompleteMenuBtn.visible = not is_boss_test_mode
 
 func clear_game_entities() -> void:
 	if spawn_timer and current_state != GameState.STATE_PLAYING:
@@ -573,19 +695,25 @@ func clear_game_entities() -> void:
 			child.queue_free()
 
 func start_game() -> void:
+	_clear_seq_id += 1
+	_is_stage_clearing = false
+	_boss_spawn_queued = false
+	is_boss_active = false
+	active_bosses = 0
+	level_50_phase = 0
 	clear_game_entities()
+	if boss_panel:
+		boss_panel.hide()
+		boss_panel.modulate = Color.WHITE
 	if vfx_manager:
 		vfx_manager.clear_screen_fx()
 	score = 0
 	current_level = 1
-	level_goal_kills = 15
+	_show_touch_guide()
+	level_goal_kills = get_level_goal_kills(current_level)
 	level_current_kills = 0
-	is_boss_active = false
-	active_bosses = 0
-	level_50_phase = 0
 	survival_timer = 0.0
-	if boss_panel:
-		boss_panel.hide()
+	_update_spawn_rate()
 
 	update_score_label()
 	update_objectives()
@@ -593,14 +721,53 @@ func start_game() -> void:
 	if player:
 		player.reset_player_stats(current_level)
 		player.sensitivity = sensitivity
+		player.relative_touch_mode = relative_touch_mode
+	_show_touch_guide()
 
 	set_state(GameState.STATE_PLAYING)
+
+func get_level_goal_kills(lvl: int) -> int:
+	if lvl <= 5:
+		return 15 + lvl * 5
+	elif lvl <= 15:
+		return 40 + (lvl - 5) * 3
+	elif does_level_have_boss(lvl):
+		return 40 + mini(lvl - 15, 35)
+	return 55 + mini(lvl - 15, 35)
+
+func _update_spawn_rate() -> void:
+	if not spawn_timer:
+		return
+	var level_base: float = maxf(0.24, 1.15 - float(current_level) * 0.03)
+	var wave_prog: float = clampf(float(level_current_kills) / float(maxi(1, level_goal_kills)), 0.0, 1.0)
+	spawn_timer.wait_time = maxf(0.18, level_base - wave_prog * 0.16)
+
+func _trigger_boss_wave_entrance() -> void:
+	if _is_stage_clearing or is_boss_active or _boss_spawn_queued:
+		return
+	_boss_spawn_queued = true
+	var seq := _clear_seq_id
+	if spawn_timer:
+		spawn_timer.stop()
+	var mini_lbl := get_node_or_null("%ObjectiveMiniLabel") as Label
+	if mini_lbl:
+		mini_lbl.text = "BOSS INCOMING!"
+		mini_lbl.add_theme_color_override("font_color", Color(1.0, 0.3, 0.55, 1.0))
+	show_popup("WARNING — BOSS APPROACHING!")
+	var t := get_tree().create_timer(0.65, false)
+	t.timeout.connect(func():
+		if seq == _clear_seq_id and current_state == GameState.STATE_PLAYING and not _is_stage_clearing and not is_boss_active:
+			_boss_spawn_queued = false
+			spawn_enemy()
+			if spawn_timer and current_state == GameState.STATE_PLAYING and not _is_stage_clearing:
+				spawn_timer.start()
+	)
 
 func _on_spawn_timer_timeout() -> void:
 	spawn_enemy()
 
 func spawn_enemy() -> void:
-	if current_state != GameState.STATE_PLAYING or get_tree().paused:
+	if current_state != GameState.STATE_PLAYING or get_tree().paused or _is_stage_clearing:
 		return
 
 	var should_spawn_boss = false
@@ -610,11 +777,7 @@ func spawn_enemy() -> void:
 		should_spawn_boss = does_level_have_boss(current_level)
 
 		if should_spawn_boss:
-			if current_level >= 40 and current_level <= 45 and current_level % 2 == 0:
-				bosses_to_spawn = 2
-			elif current_level >= 46 and current_level <= 49:
-				bosses_to_spawn = 2
-			elif current_level >= 50:
+			if current_level >= 50:
 				if level_50_phase == 0:
 					level_50_phase = 1
 					bosses_to_spawn = 3
@@ -622,35 +785,33 @@ func spawn_enemy() -> void:
 					bosses_to_spawn = 3
 				elif level_50_phase == 2:
 					bosses_to_spawn = 1
+			else:
+				bosses_to_spawn = maxi(1, get_boss_count(current_level))
 
 	if should_spawn_boss:
 		if not is_boss_active:
+			_boss_spawn_queued = false
 			is_boss_active = true
 			active_bosses = bosses_to_spawn
+			var profiles: Array[int] = _get_boss_profiles_for_level(current_level)
+			if current_level >= 50 and level_50_phase == 2:
+				profiles = [4]
 
 			for i in range(bosses_to_spawn):
 				var boss = enemy_scene.instantiate()
 				boss.enemy_type = 5
-				
-				# Set boss profile for variety
-				if current_level >= 50:
-					if bosses_to_spawn == 3:
-						# Wave 1: Vanguard (1), Goliath (2), Carrier (3)
-						boss.boss_profile = i + 1
-					else:
-						# Wave 2: Dreadnought (4)
-						boss.boss_profile = 4
-						
+				boss.boss_profile = profiles[i % profiles.size()] if not profiles.is_empty() else 1
+
 				if bosses_to_spawn == 1:
-					boss.position = Vector2(360.0, -120.0)
+					boss.position = Vector2(360.0, -90.0)
 					boss.boss_target_y = 290.0
 					if current_level >= 50 and level_50_phase == 2:
 						boss.add_to_group("final_boss")
 				elif bosses_to_spawn == 2:
-					boss.position = Vector2(200.0 + i * 320.0, -120.0 - (i % 2) * 40.0)
-					boss.boss_target_y = 280.0 + (i % 2) * 50.0
+					boss.position = Vector2(195.0 + i * 330.0, -90.0 - (i % 2) * 35.0)
+					boss.boss_target_y = 280.0 + (i % 2) * 45.0
 				elif bosses_to_spawn == 3:
-					boss.position = Vector2(120.0 + i * 240.0, -120.0 - (i % 2) * 60.0)
+					boss.position = Vector2(120.0 + i * 240.0, -90.0 - (i % 2) * 45.0)
 					boss.boss_target_y = 270.0 if i == 1 else 320.0
 				boss.speed = 70.0
 				add_child(boss)
@@ -753,7 +914,7 @@ func spawn_enemy() -> void:
 		add_child(enemy)
 
 func add_score(amount: int) -> void:
-	if current_state != GameState.STATE_PLAYING:
+	if current_state != GameState.STATE_PLAYING or _is_stage_clearing:
 		return
 	score += amount
 	update_score_label()
@@ -766,16 +927,11 @@ func add_score(amount: int) -> void:
 
 	if level_current_kills >= level_goal_kills:
 		if not does_level_have_boss(current_level):
-			trigger_level_clear()
-		else:
-			pass
+			trigger_level_clear(false)
+		elif not _boss_spawn_queued:
+			_trigger_boss_wave_entrance()
 	else:
-		var new_wait_time = 1.2 - (score / 10.0) * 0.04
-		var min_wait = 0.35
-		if current_level >= 10: min_wait = 0.18
-		elif current_level >= 5: min_wait = 0.22
-		elif current_level >= 2: min_wait = 0.28
-		spawn_timer.wait_time = max(min_wait, new_wait_time)
+		_update_spawn_rate()
 
 func update_score_label() -> void:
 	if score_label:
@@ -794,7 +950,7 @@ func update_objectives() -> void:
 		return
 
 	if is_boss_active:
-		mini_lbl.text = "⚔ BOSS ENGAGED ⚔"
+		mini_lbl.text = "BOSS ACTIVE"
 		mini_lbl.add_theme_color_override("font_color", Color(1.0, 0.35, 0.65, 1.0))
 		bar.max_value = 1
 		bar.value = 1
@@ -821,6 +977,7 @@ func _on_combo_changed(count: int) -> void:
 		return
 	var mult := 3 if count >= 6 else (2 if count >= 3 else 1)
 	lbl.text = "COMBO x%d!  (%dX)" % [count, mult]
+	_update_combo_position()
 	pill.visible = true
 	pill.pivot_offset_ratio = Vector2(0.5, 0.5)
 	if _combo_tw and _combo_tw.is_valid():
@@ -829,6 +986,49 @@ func _on_combo_changed(count: int) -> void:
 	_combo_tw = pill.create_tween()
 	_combo_tw.set_ignore_time_scale(true)
 	_combo_tw.tween_property(pill, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _update_combo_position() -> void:
+	var pill := get_node_or_null("%ComboPill") as Control
+	if not pill:
+		return
+	var h := pill.offset_bottom - pill.offset_top
+	var top_y := _combo_base_y + (62.0 if is_boss_active else 0.0)
+	pill.offset_top = top_y
+	pill.offset_bottom = top_y + h
+
+func _show_touch_guide() -> void:
+	var banner := get_node_or_null("%TouchGuideBanner") as Control
+	if not banner:
+		return
+	_touch_guide_seq += 1
+	var seq := _touch_guide_seq
+	var lbl := banner.get_node_or_null("TouchGuideLabel") as Label
+	if lbl:
+		lbl.text = "SLIDE BELOW SHIP TO STEER  •  2x TAP OVERDRIVE" if relative_touch_mode else "TOUCH ANYWHERE TO STEER  •  2x TAP OVERDRIVE"
+	banner.modulate.a = 0.0
+	banner.visible = true
+	var tw := banner.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(banner, "modulate:a", 0.92, 0.25)
+	var timer := get_tree().create_timer(4.0, true, false, true)
+	timer.timeout.connect(func():
+		if seq == _touch_guide_seq:
+			_dismiss_touch_guide()
+	)
+
+func _dismiss_touch_guide() -> void:
+	var banner := get_node_or_null("%TouchGuideBanner") as Control
+	if not banner or not banner.visible:
+		return
+	_touch_guide_seq += 1
+	var seq := _touch_guide_seq
+	var tw := banner.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(banner, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(func():
+		if seq == _touch_guide_seq and is_instance_valid(banner):
+			banner.visible = false
+	)
 
 func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) -> void:
 	if lives_label:
@@ -840,10 +1040,10 @@ func update_player_stats(lives: int, shield: int, boost: float, bombs: int = 0) 
 			tween.tween_property(lives_label, "modulate", Color(1, 1, 1, 1), 0.3)
 
 	if bomb_button:
-		bomb_button.text = "BOMB (" + str(bombs) + ")"
+		bomb_button.text = "EMP (" + str(bombs) + ")"
 		bomb_button.disabled = (bombs <= 0)
 		if bombs > 0:
-			bomb_button.add_theme_color_override("font_color", Color(1, 0.8, 0.1))
+			bomb_button.add_theme_color_override("font_color", Color(1, 0.85, 0.15))
 		else:
 			bomb_button.add_theme_color_override("font_color", Color(0.45, 0.4, 0.35))
 
@@ -915,6 +1115,7 @@ func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 	is_boss_active = true
 	sync_environment_vfx()
 	update_objectives()
+	_update_combo_position()
 	if boss_panel and boss_progress_bar:
 		# If the health bar is already visible (multi-boss wave),
 		# accumulate the max health to show the combined total bar!
@@ -934,7 +1135,7 @@ func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 		SoundManager.play("boss_entrance")
 		if vfx_manager:
 			vfx_manager.add_trauma(0.38)
-			vfx_manager.spawn_floating_text(Vector2(viewport_width * 0.5, 220.0), "WARNING: BOSS", Color(1.0, 0.15, 0.45), 1.3)
+			vfx_manager.spawn_floating_text(Vector2(viewport_width * 0.5, 265.0), "WARNING: BOSS", Color(1.0, 0.15, 0.45), 1.3)
 		boss_max_health = max_hp
 		boss_health = max_hp
 		boss_name = p_boss_name
@@ -1003,62 +1204,179 @@ func update_boss_health(hp: int, max_hp: int) -> void:
 			style_boss_fill.bg_color = Color(1.0, 0.0, 0.47, 1.0)
 			style_boss_fill.shadow_color = Color(1.0, 0.0, 0.47, 0.6)
 
-func on_boss_defeated() -> void:
-	active_bosses = max(0, active_bosses - 1)
+func _spawn_boss_death_fireworks(origin: Vector2, col: Color, is_final: bool = false) -> void:
+	if not is_inside_tree():
+		return
+	var seq := _clear_seq_id
+	var explosion_scene := preload("res://explosion.tscn")
+	var delays := [0.16, 0.34, 0.56, 0.82, 1.08, 1.38] if is_final else [0.18, 0.38, 0.62, 0.90]
+	for idx in range(delays.size()):
+		var delay: float = delays[idx]
+		var is_big: bool = (idx == delays.size() - 1)
+		var timer := get_tree().create_timer(delay, true, false, true)
+		timer.timeout.connect(func():
+			if seq != _clear_seq_id or not is_inside_tree():
+				return
+			var offset := Vector2.ZERO if is_big else Vector2(randf_range(-85.0, 85.0), randf_range(-65.0, 65.0))
+			var blast_pos := origin + offset
+			if explosion_scene:
+				var ex := explosion_scene.instantiate()
+				ex.global_position = blast_pos
+				ex.scale = Vector2.ONE * (3.6 if is_big else randf_range(1.4, 2.2))
+				ex.ring_color = Color(1.0, 0.92, 0.45, 1.0) if is_big else col
+				add_child(ex)
+			SoundManager.play("explosion" if is_big else "enemy_destroy", -2.0 if is_big else -6.0)
+			trigger_haptic(180 if is_big else 60)
+			if vfx_manager:
+				vfx_manager.add_trauma(0.90 if is_big else 0.38)
+				vfx_manager.spawn_hit_sparks(blast_pos, Color(1.0, 0.9, 0.4) if is_big else col, 14 if is_big else 7)
+				if is_big:
+					vfx_manager.spawn_shockwave(blast_pos, 0.055, 1.25)
+					vfx_manager.spawn_expanding_ring(blast_pos, Color(1.0, 0.9, 0.4, 0.95), 24.0, 9.0, 0.5, 4.5)
+				else:
+					vfx_manager.spawn_expanding_ring(blast_pos, col, 16.0, 4.2, 0.32, 3.0)
+		)
+
+func on_boss_defeated(dead_boss: Node = null) -> void:
+	var remaining := 0
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(n) and n != dead_boss and not n.is_queued_for_deletion():
+			if n.get("enemy_type") == 5 and int(n.get("health")) > 0:
+				remaining += 1
+
+	active_bosses = mini(maxi(0, active_bosses - 1), remaining)
 	if active_bosses > 0:
+		update_boss_health(0, 1)
 		return
 
-	trigger_haptic(200)
+	trigger_haptic(220)
 
 	is_boss_active = false
+	_boss_spawn_queued = false
+	_update_combo_position()
 	sync_environment_vfx()
 	if boss_panel:
 		var tween = create_tween()
+		tween.set_ignore_time_scale(true)
 		tween.tween_property(boss_panel, "modulate", Color(4, 4, 4, 1), 0.1)
-		tween.tween_property(boss_panel, "modulate", Color(1, 1, 1, 0), 0.4).set_ease(Tween.EASE_IN)
+		tween.tween_property(boss_panel, "modulate", Color(1, 1, 1, 0), 0.35).set_ease(Tween.EASE_IN)
 		tween.tween_callback(boss_panel.hide)
 
 	if current_level >= 50 and level_50_phase == 1:
 		level_50_phase = 2
-		show_popup("WARNING: MASSIVE ENERGY DETECTED!")
-		get_tree().create_timer(3.0).timeout.connect(func():
-			if current_state == GameState.STATE_PLAYING:
+		var seq := _clear_seq_id
+		show_popup("WARNING: OMEGA CORE APPROACHING!")
+		get_tree().create_timer(2.4, false).timeout.connect(func():
+			if seq == _clear_seq_id and current_state == GameState.STATE_PLAYING and not _is_stage_clearing:
 				level_goal_kills += 1
 				level_current_kills += 1
 				spawn_enemy()
 		)
 		return
 
-	trigger_level_clear()
+	var focus_pos: Vector2 = dead_boss.global_position if (dead_boss and is_instance_valid(dead_boss)) else Vector2(360.0, 300.0)
+	var accent_col: Color = dead_boss.get("_accent_color") if (dead_boss and "_accent_color" in dead_boss) else Color(1.0, 0.35, 0.65)
+	trigger_level_clear(true, focus_pos, accent_col)
 
-func trigger_level_clear() -> void:
-	SoundManager.play("level_clear")
+func trigger_level_clear(was_boss: bool = false, focus_pos: Vector2 = Vector2(360.0, 310.0), accent_col: Color = Color(0.0, 0.94, 1.0)) -> void:
+	if _is_stage_clearing:
+		return
+	_is_stage_clearing = true
+	_clear_seq_id += 1
+	var seq := _clear_seq_id
+
+	if spawn_timer:
+		spawn_timer.stop()
+
+	# Clear stray enemy projectiles and non-boss minions cleanly so victory celebration is safe
+	for b in get_tree().get_nodes_in_group("enemy_bullets"):
+		if is_instance_valid(b):
+			b.queue_free()
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(e) and not e.is_queued_for_deletion():
+			if e.get("enemy_type") != 5:
+				if vfx_manager:
+					vfx_manager.spawn_hit_sparks(e.global_position, Color(0.4, 0.9, 1.0), 6)
+				e.queue_free()
+
+	_last_cleared_stage = current_level
+	_last_cleared_was_boss = was_boss
+	_last_cleared_boss_label = ""
+	if was_boss:
+		var info := get_boss_info_for_level(current_level)
+		_last_cleared_boss_label = String(info.desc).to_upper()
+
+	# Check whether clearing this stage unlocks a new hangar starfighter
+	_unlocked_ship_notice = ""
+	var prev_unlocked := max_unlocked_level
+	if not is_boss_test_mode and current_level >= max_unlocked_level:
+		max_unlocked_level = mini(50, current_level + 1)
+		save_settings()
+		if max_unlocked_level > prev_unlocked and ship_hangar:
+			for s_idx in range(ship_hangar.UNLOCK_LEVELS.size()):
+				if int(ship_hangar.UNLOCK_LEVELS[s_idx]) == max_unlocked_level:
+					var sd: Dictionary = ship_hangar.get_ship_by_index(s_idx)
+					_unlocked_ship_notice = String(sd.get("name", ""))
+					break
+
 	if player:
 		player.shield = player.max_shield
+		player._shield_pulse = 1.0
+		player.make_invulnerable(3.0)
 		player.update_hud()
 
-	if not is_boss_test_mode and current_level >= max_unlocked_level:
-		max_unlocked_level = current_level + 1
-		save_settings()
+	SoundManager.play("level_clear")
 
-	if is_endless_mode:
-		show_popup("STAGE CLEARED! DIFFICULTY UP!")
-		advance_level()
-	else:
-		if current_level >= 50:
+	if vfx_manager:
+		if was_boss:
+			vfx_manager.spawn_expanding_ring(focus_pos, accent_col, 24.0, 7.5, 0.55, 4.0)
+		var msg := "OMEGA CORE DESTROYED!" if (was_boss and current_level >= 50) else (
+			"STAGE %d BOSS DESTROYED!" % current_level if was_boss else "STAGE %d CLEARED!" % current_level
+		)
+		vfx_manager.spawn_floating_text(
+			Vector2(viewport_width * 0.5, 420.0),
+			msg,
+			Color(1.0, 0.88, 0.25) if was_boss else Color(0.15, 0.96, 1.0),
+			1.35
+		)
+		if not was_boss and player:
+			vfx_manager.spawn_expanding_ring(player.global_position, Color(0.0, 0.95, 1.0, 0.9), 20.0, 6.0, 0.45, 3.0)
+	show_popup("SECTOR %d SECURED!" % current_level)
+
+	var wait_duration := (2.35 if current_level >= 50 else 1.75) if was_boss else 1.05
+	var done_timer := get_tree().create_timer(wait_duration, true, false, true)
+	done_timer.timeout.connect(func():
+		if seq != _clear_seq_id or current_state != GameState.STATE_PLAYING:
+			return
+		_is_stage_clearing = false
+		if is_endless_mode:
+			show_popup("WAVE %d CLEARED! DIFFICULTY UP!" % current_level)
+			advance_level()
+		elif current_level >= 50:
 			if %VictoryScoreLabel:
-				%VictoryScoreLabel.text = "FINAL SCORE: " + str(score)
+				%VictoryScoreLabel.text = "FINAL SCORE: " + str(int(score))
 			set_state(GameState.STATE_VICTORY)
 		else:
 			set_state(GameState.STATE_LEVEL_COMPLETE)
+	)
 
 func advance_level() -> void:
+	_clear_seq_id += 1
+	_is_stage_clearing = false
+	_boss_spawn_queued = false
+	is_boss_active = false
+	active_bosses = 0
+	level_50_phase = 0
+	clear_game_entities()
+	if boss_panel:
+		boss_panel.hide()
+		boss_panel.modulate = Color.WHITE
+
 	current_level += 1
-	level_goal_kills = 15 + current_level * 5
+	level_goal_kills = get_level_goal_kills(current_level)
 	level_current_kills = 0
 	survival_timer = 0.0
-
-	spawn_timer.wait_time = max(0.18, 1.2 - (current_level * 0.05))
+	_update_spawn_rate()
 
 	if %Sub:
 		%Sub.text = "STAGE " + str(current_level)
@@ -1070,12 +1388,15 @@ func advance_level() -> void:
 		player.max_lives = 3 + bonus
 		player.shield = player.max_shield
 		player.boost = player.max_boost
+		player.is_invulnerable = false
+		player.modulate = Color.WHITE
 		player.update_hud()
 
+	_show_touch_guide()
 	set_state(GameState.STATE_PLAYING)
 
 func trigger_game_over() -> void:
-	if current_state == GameState.STATE_GAME_OVER or current_state == GameState.STATE_NAME_ENTRY:
+	if _is_stage_clearing or current_state == GameState.STATE_GAME_OVER or current_state == GameState.STATE_NAME_ENTRY:
 		return
 
 	SoundManager.play("game_over")
@@ -1202,6 +1523,10 @@ func load_settings() -> void:
 						haptics_enabled = bool(json.data.get("haptics_enabled", true))
 					if json.data.has("vfx_quality_high"):
 						vfx_quality_high = bool(json.data.get("vfx_quality_high", true))
+					if json.data.has("relative_touch"):
+						relative_touch_mode = bool(json.data.get("relative_touch", true))
+					if player:
+						player.relative_touch_mode = relative_touch_mode
 					if SoundManager:
 						if json.data.has("master_volume"):
 							SoundManager.set_volume(float(json.data.get("master_volume", 0.8)))
@@ -1211,14 +1536,19 @@ func load_settings() -> void:
 					_update_volume_label()
 					_update_haptics_label()
 					_update_vfx_label()
+					_update_touch_mode_label()
 					return
 
 	sensitivity = 1.6
+	relative_touch_mode = true
+	if player:
+		player.relative_touch_mode = relative_touch_mode
 	%SensValueLabel.text = "%.1f" % sensitivity
 	_update_sound_label()
 	_update_volume_label()
 	_update_haptics_label()
 	_update_vfx_label()
+	_update_touch_mode_label()
 
 func save_settings() -> void:
 	var file = FileAccess.open("user://settings.json", FileAccess.WRITE)
@@ -1230,6 +1560,7 @@ func save_settings() -> void:
 			"equipped_ship": equipped_ship_index,
 			"haptics_enabled": haptics_enabled,
 			"vfx_quality_high": vfx_quality_high,
+			"relative_touch": relative_touch_mode,
 			"master_volume": SoundManager.master_volume if SoundManager else 0.8,
 			"is_muted": SoundManager.is_muted if SoundManager else false
 		}
@@ -1276,6 +1607,18 @@ func toggle_vfx_quality() -> void:
 	apply_vfx_quality()
 	save_settings()
 
+func toggle_touch_mode() -> void:
+	relative_touch_mode = not relative_touch_mode
+	if player:
+		player.relative_touch_mode = relative_touch_mode
+	_update_touch_mode_label()
+	save_settings()
+
+func _update_touch_mode_label() -> void:
+	if has_node("%TouchModeToggleBtn"):
+		%TouchModeToggleBtn.text = "RELATIVE" if relative_touch_mode else "DIRECT"
+		%TouchModeToggleBtn.add_theme_color_override("font_color", Color(0, 0.94, 1) if relative_touch_mode else Color(1.0, 0.72, 0.25))
+
 func _update_vfx_label() -> void:
 	if has_node("%VfxToggleBtn"):
 		%VfxToggleBtn.text = "HIGH" if vfx_quality_high else "LITE"
@@ -1287,6 +1630,9 @@ func apply_vfx_quality() -> void:
 		vfx_manager.set_vfx_quality(vfx_quality_high)
 	if starfield and starfield.has_method("set_vfx_quality"):
 		starfield.set_vfx_quality(vfx_quality_high)
+	var hero := get_node_or_null("%MenuHeroStage")
+	if hero and hero.has_method("set_vfx_quality"):
+		hero.set_vfx_quality(vfx_quality_high)
 	UIFXScript.set_holo_quality(vfx_quality_high)
 	sync_environment_vfx()
 
@@ -1340,17 +1686,33 @@ func reset_high_scores() -> void:
 
 func update_menu_high_score() -> void:
 	if high_scores.size() > 0 and %MenuHighScoreLabel:
-		%MenuHighScoreLabel.text = "HIGH SCORE: " + str(high_scores[0]["score"])
+		%MenuHighScoreLabel.text = "HIGH SCORE: " + str(int(high_scores[0]["score"]))
 
 func _update_menu_status_badge() -> void:
-	var status_lbl := get_node_or_null("%MenuStatusLabel") as Label
-	if not status_lbl:
-		return
 	var ship_name := "NEON FALCON"
+	var pattern := "SINGLE"
+	var ship_design: Dictionary = {}
 	if ship_hangar and ship_hangar.has_method("get_ship_by_index"):
-		var sdata: Dictionary = ship_hangar.get_ship_by_index(equipped_ship_index)
-		ship_name = String(sdata.get("name", ship_name))
-	status_lbl.text = "SECTOR %d / 50  •  %s" % [clampi(max_unlocked_level, 1, 50), ship_name]
+		ship_design = ship_hangar.get_ship_by_index(equipped_ship_index)
+		ship_name = String(ship_design.get("name", ship_name))
+		pattern = String(ship_design.get("laser_pattern", "single")).to_upper()
+
+	var clamped_sec := clampi(max_unlocked_level, 1, 50)
+	var status_lbl := get_node_or_null("%MenuStatusLabel") as Label
+	if status_lbl:
+		status_lbl.text = "SECTOR %d / 50" % clamped_sec
+
+	var ship_badge := get_node_or_null("%MenuShipBadgeLabel") as Label
+	if ship_badge:
+		ship_badge.text = "%s  •  %s LASER" % [ship_name, pattern]
+
+	var play_sub := get_node_or_null("%PlaySubLabel") as Label
+	if play_sub:
+		play_sub.text = "SECTOR %d / 50  •  STORY MODE" % clamped_sec
+
+	var hero := get_node_or_null("%MenuHeroStage")
+	if hero and hero.has_method("set_ship_design") and not ship_design.is_empty():
+		hero.set_ship_design(ship_design)
 
 func check_high_score_eligibility() -> bool:
 	if score <= 0:
@@ -1424,7 +1786,7 @@ func render_leaderboard_list() -> void:
 		hbox.add_child(pilot_lbl)
 
 		var pts_lbl := Label.new()
-		pts_lbl.text = str(entry["score"])
+		pts_lbl.text = str(int(entry["score"]))
 		pts_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		pts_lbl.add_theme_font_size_override("font_size", 20)
 		pts_lbl.add_theme_color_override("font_color", accent)
@@ -1436,38 +1798,42 @@ func update_mission_intel() -> void:
 	if not %MissionLevelLabel:
 		return
 
-	%MissionLevelLabel.text = "STAGE " + str(current_level)
+	var target_stage := clampi(max_unlocked_level if current_state != GameState.STATE_PLAYING else current_level, 1, 50)
+	%MissionLevelLabel.text = "STAGE " + str(target_stage)
 
-	if current_level % 5 == 0:
-		%MissionProgressLabel.text = "GOAL: ELIMINATE BOSS TARGET"
-		match current_level % 20:
-			5:
-				%MissionDescLabel.text = "Boss Fight: Vanguard Outpost. Heavy hexagonal satellite firing dual angled lasers. Dodging meteors is critical."
-			10:
-				%MissionDescLabel.text = "Boss Fight: Goliath Cruiser. Triangular dreadnought firing 3-way spread lasers. Triggers a reflecting cyan plasma shield periodically."
-			15:
-				%MissionDescLabel.text = "Boss Fight: Carrier Leviathan. Massive transport ship spawning supportive fighter jets and shooting homing purple lasers."
-			0:
-				%MissionDescLabel.text = "Boss Fight: Hyperion Dreadnought. Ultimate fortress firing sweeping radial rings and drawing center charging death beams."
-	else:
-		%MissionProgressLabel.text = "GOAL PROGRESS: %d / %d" % [level_current_kills, level_goal_kills]
-		match current_level:
+	if does_level_have_boss(target_stage):
+		var info := get_boss_info_for_level(target_stage)
+		var goal_kills := get_level_goal_kills(target_stage)
+		%MissionProgressLabel.text = "WAVE %d KILLS -> BOSS: %s" % [goal_kills, String(info.desc).to_upper()]
+		match int(info.profile):
 			1:
-				%MissionDescLabel.text = "Objective: Destroy 15 falling hazards. Maintain shield recharge cycles to clear the outer sector."
+				%MissionDescLabel.text = "Boss Encounter: Vanguard Outpost. Hexagonal orbital fortress firing dual angled lasers while dropping meteors."
 			2:
-				%MissionDescLabel.text = "Objective: Destroy 20 hazard variants. Small, ultra-fast meteors detected. Enhance firing speeds using Boost Overdrive."
+				%MissionDescLabel.text = "Boss Encounter: Goliath Cruiser. Heavy dreadnought firing 3-way spreads with periodic cyan deflecting shields."
 			3:
-				%MissionDescLabel.text = "Objective: Destroy 25 hazard variants. Shooting Stars detected: they charge directly towards your ship X position."
+				%MissionDescLabel.text = "Boss Encounter: Carrier Leviathan. Launches support fighters and homing plasma bolts across lanes."
 			4:
-				%MissionDescLabel.text = "Objective: Destroy 30 threats. Fighter ships detected: they move in a zig-zag flight pattern and shoot bullets downwards."
+				%MissionDescLabel.text = "Boss Encounter: Hyperion Dreadnought. Fires sweeping radial bursts and center death beams."
+	else:
+		var goal := get_level_goal_kills(target_stage)
+		%MissionProgressLabel.text = "OBJECTIVE: DESTROY %d THREATS" % goal
+		match target_stage:
+			1:
+				%MissionDescLabel.text = "Clear falling hazards and calibrate steering in the outer sector."
+			2:
+				%MissionDescLabel.text = "Ultra-fast meteors detected. Double-tap anywhere to toggle Boost Overdrive."
+			3:
+				%MissionDescLabel.text = "Shooting Stars active: watch their white charge flash before they dive toward your lane."
+			4:
+				%MissionDescLabel.text = "Interceptor Fighters active: zig-zagging hostiles firing downward plasma bolts."
 			6:
-				%MissionDescLabel.text = "Objective: Destroy 35 hazards. Hunter Drones active: they lock onto your horizontal position to fire continuous green streams."
+				%MissionDescLabel.text = "Hunter Drones active: they track your horizontal lane with green suppressive fire."
 			7:
-				%MissionDescLabel.text = "Objective: Destroy 40 hazards. Stealth Bombers active: they remain mostly invisible but fade in to fire 3-way spreads."
+				%MissionDescLabel.text = "Stealth Bombers active: translucent hulls decloak cleanly before releasing 3-way spreads."
 			8:
-				%MissionDescLabel.text = "Objective: Destroy 45 hazards. Gravity Mines active: shooting them detonates a dangerous radial burst of 8 shrapnel bullets."
+				%MissionDescLabel.text = "Gravity Mines active: destroying them detonates an 8-way shrapnel burst."
 			_:
-				%MissionDescLabel.text = "Objective: Destroy %d threats. High threat levels. Mixed fleet active including standard, fast, heavy, stealth, mines, and drones." % level_goal_kills
+				%MissionDescLabel.text = "Destroy %d escalating enemy waves across standard, heavy, stealth, mine, and hunter squadrons." % goal
 
 func _input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
@@ -1494,426 +1860,420 @@ func render_level_map() -> void:
 
 	if map_ship_tween and map_ship_tween.is_valid():
 		map_ship_tween.kill()
+	if _map_ring_tween and _map_ring_tween.is_valid():
+		_map_ring_tween.kill()
 	map_ship_tween = null
+	_map_ring_tween = null
 	map_player_ship = null
+	_map_selected_ring = null
 
-	if %SectorsClearedLabel:
-		%SectorsClearedLabel.visible = false
-	if %MapMenuBackBtn:
-		%MapMenuBackBtn.visible = false
-
-	var scroll_container = map_content.get_parent()
-	if scroll_container is ScrollContainer:
+	var scroll_container = get_node_or_null("%MapScroll") as ScrollContainer
+	if scroll_container:
 		scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll_container.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-		
-	var level_map_screen = scroll_container.get_parent().get_parent()
-	if level_map_screen:
-		var planet = level_map_screen.get_node_or_null("Planet")
-		if planet:
-			planet.visible = false
-		var planet_ring = level_map_screen.get_node_or_null("PlanetRing")
-		if planet_ring:
-			planet_ring.visible = false
+		scroll_container.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 
 	for child in map_content.get_children():
 		child.queue_free()
 
-	var num_levels = 50
-	var points = PackedVector2Array()
+	var num_levels := 50
+	var points := PackedVector2Array()
+	var map_w := 650.0
+	var center_x := map_w * 0.5
+	var spacing_y := 112.0
+	var end_y := 120.0
+	var start_y := end_y + float(num_levels - 1) * spacing_y
+	var total_h := start_y + 150.0
 
-	var spacing_y = 110.0
-	var end_y = 100.0
-	var start_y = end_y + (num_levels - 1) * spacing_y
+	map_content.custom_minimum_size = Vector2(map_w, total_h)
 
-	map_content.custom_minimum_size = Vector2(720, start_y + 450)
-	
-	var grid_lines = Node2D.new()
-	grid_lines.z_index = -2
-	map_content.add_child(grid_lines)
-	
-	for gx in range(0, 721, 90):
-		var line = Line2D.new()
-		line.points = PackedVector2Array([Vector2(gx, 0), Vector2(gx, start_y + 450)])
+	# Keep all map layers at z_index = 0 and sort strictly by tree order so MapScroll clips cleanly
+	# and paths render ABOVE MapFrame / Overlay instead of getting buried behind them.
+	var bg_layer := Control.new()
+	bg_layer.name = "MapBgLayer"
+	bg_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg_layer.size = Vector2(map_w, total_h)
+	map_content.add_child(bg_layer)
+
+	var paths_layer := Control.new()
+	paths_layer.name = "PathsLayer"
+	paths_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paths_layer.size = Vector2(map_w, total_h)
+	map_content.add_child(paths_layer)
+
+	var banners_layer := Control.new()
+	banners_layer.name = "BannersLayer"
+	banners_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banners_layer.size = Vector2(map_w, total_h)
+	map_content.add_child(banners_layer)
+
+	var nodes_layer := Control.new()
+	nodes_layer.name = "NodesLayer"
+	nodes_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nodes_layer.size = Vector2(map_w, total_h)
+	map_content.add_child(nodes_layer)
+
+	var overlay_layer := Control.new()
+	overlay_layer.name = "OverlayLayer"
+	overlay_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay_layer.size = Vector2(map_w, total_h)
+	map_content.add_child(overlay_layer)
+
+	for gx in range(40, int(map_w), 85):
+		var line := Line2D.new()
+		line.points = PackedVector2Array([Vector2(gx, 0), Vector2(gx, total_h)])
 		line.width = 1.0
-		line.default_color = Color(0.0, 0.94, 1.0, 0.03)
-		grid_lines.add_child(line)
-		
-	for gy in range(0, int(start_y + 450), 90):
-		var line = Line2D.new()
-		line.points = PackedVector2Array([Vector2(0, gy), Vector2(720, gy)])
-		line.width = 1.0
-		line.default_color = Color(0.0, 0.94, 1.0, 0.03)
-		grid_lines.add_child(line)
+		line.default_color = Color(0.0, 0.94, 1.0, 0.075)
+		bg_layer.add_child(line)
 
-	var dust = CPUParticles2D.new()
-	dust.amount = 80
-	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dust.emission_rect_extents = Vector2(360, (start_y + 450) / 2.0)
-	dust.position = Vector2(360, (start_y + 450) / 2.0)
-	dust.direction = Vector2(0, 1)
-	dust.spread = 180.0
-	dust.gravity = Vector2(0, -10)
-	dust.initial_velocity_min = 5.0
-	dust.initial_velocity_max = 15.0
-	dust.scale_amount_min = 1.0
-	dust.scale_amount_max = 3.0
-	dust.color = Color(0.4, 0.8, 1.0, 0.15)
-	map_content.add_child(dust)
+	for gy in range(0, int(total_h), 112):
+		var line := Line2D.new()
+		line.points = PackedVector2Array([Vector2(0, gy), Vector2(map_w, gy)])
+		line.width = 1.0
+		line.default_color = Color(0.0, 0.94, 1.0, 0.065)
+		bg_layer.add_child(line)
 
 	for i in range(num_levels):
-		var x = 360.0 + sin(i * 1.4) * 160.0
-		var y = start_y - i * spacing_y
+		var x := center_x + sin(float(i) * 1.25) * 145.0
+		var y := start_y - float(i) * spacing_y
 		points.append(Vector2(x, y))
+	_map_scroll_points = points
 
-	var sectors = [
-		{"name": "SECTOR I: VANGUARD BORDER", "color": Color(0.0, 0.94, 1.0, 1.0), "start_idx": 0, "end_idx": 9},
-		{"name": "SECTOR II: GOLIATH OUTPOST", "color": Color(0.0, 1.0, 0.5, 1.0), "start_idx": 10, "end_idx": 19},
-		{"name": "SECTOR III: CARRIER NEBULA", "color": Color(0.8, 0.1, 1.0, 1.0), "start_idx": 20, "end_idx": 29},
-		{"name": "SECTOR IV: HYPERION REACH", "color": Color(1.0, 0.6, 0.0, 1.0), "start_idx": 30, "end_idx": 39},
-		{"name": "SECTOR V: THE OMEGA SINGULARITY", "color": Color(1.0, 0.15, 0.3, 1.0), "start_idx": 40, "end_idx": 49}
+	var sectors := [
+		{"name": "SECTOR I  •  VANGUARD BORDER", "color": Color(0.0, 0.94, 1.0, 1.0), "start_idx": 0, "end_idx": 9},
+		{"name": "SECTOR II  •  GOLIATH OUTPOST", "color": Color(0.1, 1.0, 0.58, 1.0), "start_idx": 10, "end_idx": 19},
+		{"name": "SECTOR III  •  CARRIER NEBULA", "color": Color(0.78, 0.25, 1.0, 1.0), "start_idx": 20, "end_idx": 29},
+		{"name": "SECTOR IV  •  HYPERION REACH", "color": Color(1.0, 0.65, 0.12, 1.0), "start_idx": 30, "end_idx": 39},
+		{"name": "SECTOR V  •  OMEGA SINGULARITY", "color": Color(1.0, 0.2, 0.38, 1.0), "start_idx": 40, "end_idx": 49}
 	]
 
-	for sec in sectors:
-		var sec_points = PackedVector2Array()
-		for idx in range(sec.start_idx, min(sec.end_idx + 2, num_levels)):
-			sec_points.append(points[idx])
-		
-		if sec_points.size() > 1:
-			var sec_path = Line2D.new()
-			sec_path.points = sec_points
-			sec_path.width = 4.0
-			sec_path.default_color = Color(sec.color.r, sec.color.g, sec.color.b, 0.4)
-			map_content.add_child(sec_path)
-			
-			var sec_glow = Line2D.new()
-			sec_glow.points = sec_points
-			sec_glow.width = 14.0
-			sec_glow.default_color = Color(sec.color.r, sec.color.g, sec.color.b, 0.1)
-			map_content.add_child(sec_glow)
+	# Constellation curved path edges connecting every sector node 1 -> 50
+	for i in range(num_levels - 1):
+		var src_lvl := i + 1
+		var dst_lvl := i + 2
+		var sec_src: Dictionary = sectors[mini(i / 10, sectors.size() - 1)]
+		var sec_dst: Dictionary = sectors[mini((i + 1) / 10, sectors.size() - 1)]
+		var src_col: Color = sec_src.color
+		var dst_col: Color = sec_dst.color
+		var route_col := src_col.lerp(dst_col, 0.5)
+		var curve_pts := _build_map_route_curve(points[i], points[i + 1], spacing_y, 16)
+
+		if dst_lvl <= max_unlocked_level:
+			# Conquered / Unlocked Neon Laser Hyperlane
+			var glow_line := Line2D.new()
+			glow_line.points = curve_pts
+			glow_line.width = 16.0
+			glow_line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			glow_line.end_cap_mode = Line2D.LINE_CAP_ROUND
+			glow_line.joint_mode = Line2D.LINE_JOINT_ROUND
+			glow_line.default_color = Color(route_col.r, route_col.g, route_col.b, 0.26)
+			paths_layer.add_child(glow_line)
+
+			var core_line := Line2D.new()
+			core_line.points = curve_pts
+			core_line.width = 5.5
+			core_line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			core_line.end_cap_mode = Line2D.LINE_CAP_ROUND
+			core_line.joint_mode = Line2D.LINE_JOINT_ROUND
+			core_line.default_color = Color(route_col.r, route_col.g, route_col.b, 0.94)
+			paths_layer.add_child(core_line)
+
+			var fil_line := Line2D.new()
+			fil_line.points = curve_pts
+			fil_line.width = 2.0
+			fil_line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			fil_line.end_cap_mode = Line2D.LINE_CAP_ROUND
+			fil_line.joint_mode = Line2D.LINE_JOINT_ROUND
+			fil_line.default_color = Color(lerpf(route_col.r, 1.0, 0.72), lerpf(route_col.g, 1.0, 0.72), lerpf(route_col.b, 1.0, 0.72), 0.90)
+			paths_layer.add_child(fil_line)
+
+			_add_map_chevron(paths_layer, curve_pts, Color(lerpf(route_col.r, 1.0, 0.65), lerpf(route_col.g, 1.0, 0.65), lerpf(route_col.b, 1.0, 0.65), 0.95), 2.8)
+		elif src_lvl == max_unlocked_level:
+			# Active Frontier Target Route (glowing amber breach trail toward next locked stage)
+			var breach_col := Color(1.0, 0.74, 0.16, 1.0)
+			var guide := Line2D.new()
+			guide.points = curve_pts
+			guide.width = 9.0
+			guide.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			guide.end_cap_mode = Line2D.LINE_CAP_ROUND
+			guide.joint_mode = Line2D.LINE_JOINT_ROUND
+			guide.default_color = Color(breach_col.r, breach_col.g, breach_col.b, 0.22)
+			paths_layer.add_child(guide)
+
+			for dash_range in [[2, 4], [5, 7], [9, 11], [12, 14]]:
+				var dash := Line2D.new()
+				var d_pts := PackedVector2Array()
+				for k in range(dash_range[0], dash_range[1] + 1):
+					d_pts.append(curve_pts[k])
+				dash.points = d_pts
+				dash.width = 4.2
+				dash.begin_cap_mode = Line2D.LINE_CAP_ROUND
+				dash.end_cap_mode = Line2D.LINE_CAP_ROUND
+				dash.default_color = Color(1.0, 0.85, 0.30, 0.95)
+				paths_layer.add_child(dash)
+
+			_add_map_chevron(paths_layer, curve_pts, Color(1.0, 0.92, 0.48, 0.98), 2.8)
+		else:
+			# Future Uncharted Route (subtle rail + clear tactical sensor dashes up to Stage 50)
+			var rail := Line2D.new()
+			rail.points = curve_pts
+			rail.width = 2.0
+			rail.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			rail.end_cap_mode = Line2D.LINE_CAP_ROUND
+			rail.joint_mode = Line2D.LINE_JOINT_ROUND
+			rail.default_color = Color(route_col.r, route_col.g, route_col.b, 0.24)
+			paths_layer.add_child(rail)
+
+			for dash_range in [[2, 4], [5, 7], [9, 11], [12, 14]]:
+				var dash := Line2D.new()
+				var d_pts := PackedVector2Array()
+				for k in range(dash_range[0], dash_range[1] + 1):
+					d_pts.append(curve_pts[k])
+				dash.points = d_pts
+				dash.width = 3.2
+				dash.begin_cap_mode = Line2D.LINE_CAP_ROUND
+				dash.end_cap_mode = Line2D.LINE_CAP_ROUND
+				dash.default_color = Color(route_col.r, route_col.g, route_col.b, 0.62)
+				paths_layer.add_child(dash)
+
+			_add_map_chevron(paths_layer, curve_pts, Color(route_col.r, route_col.g, route_col.b, 0.72), 2.2)
 
 	for s_idx in range(sectors.size()):
 		var sec = sectors[s_idx]
-		var start_pos = points[sec.start_idx]
-		
-		var title_label = Label.new()
+		var start_pos: Vector2 = points[sec.start_idx]
+		var dock_right := false
+		var banner_y := start_pos.y + 42.0
+
+		if s_idx > 0:
+			var boundary_y := start_pos.y + (spacing_y * 0.5)
+			banner_y = boundary_y - 14.0
+			var bridge_mid_x := (points[sec.start_idx - 1].x + start_pos.x) * 0.5
+			dock_right = bridge_mid_x < center_x
+			var boundary_line := Line2D.new()
+			boundary_line.points = PackedVector2Array([Vector2(18, boundary_y), Vector2(map_w - 18, boundary_y)])
+			boundary_line.width = 1.5
+			boundary_line.default_color = Color(sec.color.r, sec.color.g, sec.color.b, 0.34)
+			bg_layer.add_child(boundary_line)
+
+		var banner := PanelContainer.new()
+		banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		banner.custom_minimum_size = Vector2(236.0, 0.0)
+		banner.position = Vector2(map_w - 254.0 if dock_right else 18.0, banner_y)
+		var b_style := StyleBoxFlat.new()
+		b_style.bg_color = Color(0.015, 0.025, 0.06, 0.92)
+		if dock_right:
+			b_style.border_width_right = 3
+		else:
+			b_style.border_width_left = 3
+		b_style.border_color = Color(sec.color.r, sec.color.g, sec.color.b, 0.90)
+		b_style.set_corner_radius_all(6)
+		b_style.content_margin_left = 10
+		b_style.content_margin_right = 10
+		b_style.content_margin_top = 4
+		b_style.content_margin_bottom = 4
+		banner.add_theme_stylebox_override("panel", b_style)
+
+		var title_label := Label.new()
+		title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		title_label.text = sec.name
-		title_label.position = Vector2(40.0, start_pos.y + 45.0)
-		title_label.add_theme_font_size_override("font_size", 16)
+		title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if dock_right else HORIZONTAL_ALIGNMENT_LEFT
+		title_label.add_theme_font_size_override("font_size", 12)
 		title_label.add_theme_color_override("font_color", sec.color)
-		title_label.add_theme_color_override("font_outline_color", Color(0,0,0,0.85))
-		title_label.add_theme_constant_override("outline_size", 4)
-		map_content.add_child(title_label)
+		banner.add_child(title_label)
+		banners_layer.add_child(banner)
 
-		if s_idx < sectors.size() - 1:
-			var boundary_y = start_pos.y - (spacing_y / 2.0)
-			var boundary_line = Line2D.new()
-			boundary_line.points = PackedVector2Array([Vector2(20, boundary_y), Vector2(700, boundary_y)])
-			boundary_line.width = 2.0
-			boundary_line.default_color = Color(sec.color.r, sec.color.g, sec.color.b, 0.15)
-			map_content.add_child(boundary_line)
-
-	var style_unlocked_base = StyleBoxFlat.new()
-	style_unlocked_base.bg_color = Color(0.01, 0.08, 0.12, 1.0)
+	var style_unlocked_base := StyleBoxFlat.new()
+	style_unlocked_base.bg_color = Color(0.015, 0.06, 0.11, 0.95)
 	style_unlocked_base.border_width_left = 2
 	style_unlocked_base.border_width_top = 2
 	style_unlocked_base.border_width_right = 2
 	style_unlocked_base.border_width_bottom = 2
-	style_unlocked_base.set_corner_radius_all(22)
 
-	var style_locked = StyleBoxFlat.new()
-	style_locked.bg_color = Color(0.02, 0.02, 0.03, 0.6)
-	style_locked.border_width_left = 2
-	style_locked.border_width_top = 2
-	style_locked.border_width_right = 2
-	style_locked.border_width_bottom = 2
-	style_locked.border_color = Color(0.12, 0.15, 0.18, 0.35)
-	style_locked.set_corner_radius_all(22)
+	var style_locked := StyleBoxFlat.new()
+	style_locked.bg_color = Color(0.018, 0.022, 0.045, 0.65)
+	style_locked.border_width_left = 1
+	style_locked.border_width_top = 1
+	style_locked.border_width_right = 1
+	style_locked.border_width_bottom = 1
+	style_locked.border_color = Color(0.18, 0.24, 0.34, 0.45)
 
-	var style_current = StyleBoxFlat.new()
-	style_current.bg_color = Color(0.25, 0.02, 0.08, 1.0)
+	var style_current := StyleBoxFlat.new()
+	style_current.bg_color = Color(0.12, 0.03, 0.10, 0.96)
 	style_current.border_width_left = 3
 	style_current.border_width_top = 3
 	style_current.border_width_right = 3
 	style_current.border_width_bottom = 3
-	style_current.border_color = Color(1.0, 0.0, 0.47, 1.0)
-	style_current.shadow_color = Color(1.0, 0.0, 0.47, 0.7)
-	style_current.shadow_size = 14
-	style_current.set_corner_radius_all(22)
 
 	for i in range(num_levels):
-		var level_num = i + 1
-		var boss_count = get_boss_count(level_num)
-		var is_boss = boss_count > 0
-		
-		# Find this node's sector
+		var level_num := i + 1
+		var boss_count := get_boss_count(level_num)
+		var is_boss := boss_count > 0
+
 		var sector = sectors[0]
 		for sec in sectors:
 			if level_num - 1 >= sec.start_idx and level_num - 1 <= sec.end_idx:
 				sector = sec
 				break
 
-		var btn = Button.new()
-		var btn_size = 50.0
-		if boss_count == 3:
-			btn_size = 80.0
+		var btn_size := 50.0
+		if level_num == 50:
+			btn_size = 76.0
 		elif boss_count == 2:
-			btn_size = 68.0
+			btn_size = 64.0
 		elif boss_count == 1:
-			btn_size = 58.0
-			
+			btn_size = 56.0
+
+		var btn := Button.new()
+		btn.name = "StageBtn_%d" % level_num
 		btn.custom_minimum_size = Vector2(btn_size, btn_size)
 		btn.size = Vector2(btn_size, btn_size)
 		btn.position = points[i] - (Vector2(btn_size, btn_size) / 2.0)
 
-		var is_unlocked = (level_num <= max_unlocked_level)
-		var is_highest = (level_num == max_unlocked_level)
+		var is_unlocked := (level_num <= max_unlocked_level)
+		var is_highest := (level_num == clampi(max_unlocked_level, 1, num_levels))
+
+		var tier_col: Color = sector.color
+		if level_num == 50:
+			tier_col = Color(1.0, 0.16, 0.30, 1.0)
+		elif boss_count == 2:
+			tier_col = Color(1.0, 0.48, 0.08, 1.0)
+		elif boss_count == 1:
+			tier_col = Color(1.0, 0.82, 0.15, 1.0)
+
+		btn.text = str(level_num)
+		btn.add_theme_font_size_override("font_size", 24 if level_num == 50 else (19 if is_boss else 16))
 
 		if is_unlocked:
-			if level_num == 50:
-				btn.text = "💀"
-			else:
-				btn.text = str(level_num)
-			btn.add_theme_color_override("font_color", Color.WHITE)
-			if level_num == 50:
-				btn.add_theme_font_size_override("font_size", 36)
-			else:
-				btn.add_theme_font_size_override("font_size", 22 if is_boss else 18)
+			btn.add_theme_color_override("font_color", Color(0.95, 0.99, 1.0) if not is_boss else Color(1.0, 0.94, 0.78))
 			if is_highest:
-				var s_curr = style_current.duplicate()
-				s_curr.set_corner_radius_all(btn_size / 2.0 - 2)
-				if boss_count == 3:
-					s_curr.border_color = Color(1.0, 0.2, 0.2, 1.0)
-					s_curr.shadow_color = Color(1.0, 0.0, 0.0, 0.85)
-					s_curr.shadow_size = 26
-					s_curr.border_width_left = 4
-					s_curr.border_width_top = 4
-					s_curr.border_width_right = 4
-					s_curr.border_width_bottom = 4
-				elif boss_count == 2:
-					s_curr.border_color = Color(1.0, 0.45, 0.0, 1.0)
-					s_curr.shadow_color = Color(1.0, 0.4, 0.0, 0.75)
-					s_curr.shadow_size = 20
-					s_curr.border_width_left = 4
-					s_curr.border_width_top = 4
-					s_curr.border_width_right = 4
-					s_curr.border_width_bottom = 4
-				elif boss_count == 1:
-					s_curr.border_color = Color(1.0, 0.8, 0.1, 1.0)
-					s_curr.shadow_color = Color(1.0, 0.75, 0.0, 0.65)
-					s_curr.shadow_size = 14
-					s_curr.border_width_left = 3
-					s_curr.border_width_top = 3
-					s_curr.border_width_right = 3
-					s_curr.border_width_bottom = 3
+				# Pulsing frontier outer ring
+				var halo := Line2D.new()
+				halo.closed = true
+				halo.width = 2.0
+				halo.default_color = Color(tier_col.r, tier_col.g, tier_col.b, 0.65)
+				halo.position = points[i]
+				var h_pts := PackedVector2Array()
+				for k in 24:
+					var a := TAU * float(k) / 24.0
+					h_pts.append(Vector2(cos(a), sin(a)) * (btn_size * 0.5 + 8.0))
+				halo.points = h_pts
+				overlay_layer.add_child(halo)
+				var h_tw := halo.create_tween().set_loops()
+				h_tw.tween_property(halo, "scale", Vector2(1.16, 1.16), 0.75).set_trans(Tween.TRANS_SINE)
+				h_tw.tween_property(halo, "scale", Vector2(0.98, 0.98), 0.75).set_trans(Tween.TRANS_SINE)
+
+				var s_curr := style_current.duplicate()
+				s_curr.set_corner_radius_all(int(btn_size * 0.5))
+				s_curr.border_color = tier_col
+				s_curr.shadow_color = Color(tier_col.r, tier_col.g, tier_col.b, 0.6)
+				s_curr.shadow_size = 14
 				btn.add_theme_stylebox_override("normal", s_curr)
 				btn.add_theme_stylebox_override("hover", s_curr)
 				btn.add_theme_stylebox_override("pressed", s_curr)
 				btn.add_theme_stylebox_override("focus", s_curr)
 			else:
-				var s = style_unlocked_base.duplicate()
-				s.set_corner_radius_all(btn_size / 2.0 - 2)
-				
-				if boss_count == 3:
-					s.border_color = Color(1.0, 0.2, 0.2, 1.0)
-					s.shadow_color = Color(1.0, 0.0, 0.0, 0.85)
-					s.shadow_size = 26
-					s.border_width_left = 4
-					s.border_width_top = 4
-					s.border_width_right = 4
-					s.border_width_bottom = 4
-				elif boss_count == 2:
-					s.border_color = Color(1.0, 0.45, 0.0, 1.0)
-					s.shadow_color = Color(1.0, 0.4, 0.0, 0.75)
-					s.shadow_size = 20
-					s.border_width_left = 4
-					s.border_width_top = 4
-					s.border_width_right = 4
-					s.border_width_bottom = 4
-				elif boss_count == 1:
-					s.border_color = Color(1.0, 0.8, 0.1, 1.0)
-					s.shadow_color = Color(1.0, 0.75, 0.0, 0.65)
-					s.shadow_size = 14
+				var s := style_unlocked_base.duplicate()
+				s.set_corner_radius_all(int(btn_size * 0.5))
+				s.border_color = tier_col
+				s.shadow_color = Color(tier_col.r, tier_col.g, tier_col.b, 0.32)
+				s.shadow_size = 8
+				if is_boss:
 					s.border_width_left = 3
 					s.border_width_top = 3
 					s.border_width_right = 3
 					s.border_width_bottom = 3
-				else:
-					s.border_color = sector.color
-					s.shadow_color = Color(sector.color.r, sector.color.g, sector.color.b, 0.4)
-					s.shadow_size = 8
 				btn.add_theme_stylebox_override("normal", s)
 				btn.add_theme_stylebox_override("hover", s)
 				btn.add_theme_stylebox_override("pressed", s)
 				btn.add_theme_stylebox_override("focus", s)
 
-			# Highlight & select level details on press, instead of starting instantly
-			var target_ship_pos = Vector2(points[i].x, points[i].y - (btn_size / 2.0) - 22.0)
+			var target_ship_pos := Vector2(points[i].x, points[i].y - (btn_size / 2.0) - 22.0)
 			btn.pressed.connect(func():
 				SoundManager.play("pickup_shield")
 				trigger_haptic(30)
 				select_level_on_map(level_num, target_ship_pos)
 			)
 		else:
-			btn.text = "🔒"
-			btn.add_theme_color_override("font_disabled_color", Color(0.2, 0.25, 0.3, 0.4))
-			var s = style_locked.duplicate()
-			s.set_corner_radius_all(btn_size / 2.0 - 2)
-			
-			if boss_count == 3:
-				s.border_color = Color(0.4, 0.05, 0.05, 0.5)
-				s.border_width_left = 4
-				s.border_width_top = 4
-				s.border_width_right = 4
-				s.border_width_bottom = 4
-			elif boss_count == 2:
-				s.border_color = Color(0.35, 0.18, 0.0, 0.4)
-				s.border_width_left = 3
-				s.border_width_top = 3
-				s.border_width_right = 3
-				s.border_width_bottom = 3
-			else:
-				s.border_color = Color(sector.color.r * 0.25, sector.color.g * 0.25, sector.color.b * 0.25, 0.25)
-				if is_boss:
-					s.border_width_left = 3
-					s.border_width_top = 3
-					s.border_width_right = 3
-					s.border_width_bottom = 3
-			btn.add_theme_stylebox_override("disabled", s)
+			btn.add_theme_color_override("font_disabled_color", Color(tier_col.r, tier_col.g, tier_col.b, 0.35))
+			var s_lock := style_locked.duplicate()
+			s_lock.set_corner_radius_all(int(btn_size * 0.5))
+			s_lock.border_color = Color(tier_col.r, tier_col.g, tier_col.b, 0.28)
+			if is_boss:
+				s_lock.border_width_left = 2
+				s_lock.border_width_top = 2
+				s_lock.border_width_right = 2
+				s_lock.border_width_bottom = 2
+			btn.add_theme_stylebox_override("disabled", s_lock)
 			btn.disabled = true
 
-		map_content.add_child(btn)
+		nodes_layer.add_child(btn)
 
-		if level_num == 50:
-			var num_label = Label.new()
-			num_label.text = "50"
-			num_label.position = btn.position + Vector2(btn_size / 2.0 - 25, -34)
-			num_label.add_theme_font_size_override("font_size", 22)
-			num_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
-			num_label.add_theme_color_override("font_outline_color", Color.BLACK)
-			num_label.add_theme_constant_override("outline_size", 8)
-			num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			num_label.custom_minimum_size = Vector2(50, 20)
-			map_content.add_child(num_label)
+	UIFXScript.wire_buttons_recursive(nodes_layer, true)
 
-	if level_map_screen and (not briefing_panel or not is_instance_valid(briefing_panel)):
-		briefing_panel = PanelContainer.new()
-		var sb = StyleBoxFlat.new()
-		sb.bg_color = Color(0.01, 0.04, 0.08, 0.94)
-		sb.border_width_top = 2
-		sb.border_color = Color(0.0, 0.94, 1.0, 0.5)
-		sb.shadow_color = Color(0.0, 0.94, 1.0, 0.15)
-		sb.shadow_size = 12
-		sb.corner_radius_top_left = 16
-		sb.corner_radius_top_right = 16
-		briefing_panel.add_theme_stylebox_override("panel", sb)
-		
-		briefing_panel.layout_mode = 1
-		briefing_panel.anchors_preset = 12
-		briefing_panel.anchor_top = 0.72
-		briefing_panel.anchor_bottom = 1.0
-		
-		var margin = MarginContainer.new()
-		margin.add_theme_constant_override("margin_left", 20)
-		margin.add_theme_constant_override("margin_right", 20)
-		margin.add_theme_constant_override("margin_top", 16)
-		margin.add_theme_constant_override("margin_bottom", 16)
-		briefing_panel.add_child(margin)
-		
-		var hbox = HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 16)
-		margin.add_child(hbox)
-		
-		var details_vbox = VBoxContainer.new()
-		details_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		details_vbox.add_theme_constant_override("separation", 2)
-		hbox.add_child(details_vbox)
-		
-		briefing_title = Label.new()
-		briefing_title.text = "STAGE -"
-		briefing_title.add_theme_font_size_override("font_size", 20)
-		briefing_title.add_theme_color_override("font_color", Color(0, 0.94, 1.0))
-		briefing_title.add_theme_constant_override("outline_size", 3)
-		details_vbox.add_child(briefing_title)
-		
-		briefing_goal = Label.new()
-		briefing_goal.text = "GOAL: -"
-		briefing_goal.add_theme_font_size_override("font_size", 13)
-		briefing_goal.add_theme_color_override("font_color", Color(1.0, 0.8, 0.0))
-		details_vbox.add_child(briefing_goal)
-		
-		briefing_desc = Label.new()
-		briefing_desc.text = "Select a sector to load mission data..."
-		briefing_desc.add_theme_font_size_override("font_size", 12)
-		briefing_desc.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9, 0.85))
-		briefing_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
-		briefing_desc.custom_minimum_size = Vector2(0, 48)
-		details_vbox.add_child(briefing_desc)
-		
-		var controls_vbox = VBoxContainer.new()
-		controls_vbox.custom_minimum_size = Vector2(170, 0)
-		controls_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-		controls_vbox.add_theme_constant_override("separation", 8)
-		hbox.add_child(controls_vbox)
-		
-		var launch_btn = Button.new()
-		launch_btn.text = "LAUNCH"
-		launch_btn.custom_minimum_size = Vector2(0, 46)
-		var sb_launch = StyleBoxFlat.new()
-		sb_launch.bg_color = Color(0.0, 0.25, 0.2, 0.9)
-		sb_launch.border_width_left = 2
-		sb_launch.border_width_top = 2
-		sb_launch.border_width_right = 2
-		sb_launch.border_width_bottom = 2
-		sb_launch.border_color = Color(0.0, 0.94, 1.0, 1.0)
-		sb_launch.set_corner_radius_all(8)
-		launch_btn.add_theme_stylebox_override("normal", sb_launch)
-		launch_btn.pressed.connect(func(): start_game_at_level(selected_map_level))
-		controls_vbox.add_child(launch_btn)
-		
-		var back_btn = Button.new()
-		back_btn.text = "MAIN MENU"
-		back_btn.custom_minimum_size = Vector2(0, 32)
-		var sb_back = StyleBoxFlat.new()
-		sb_back.bg_color = Color(0.02, 0.02, 0.04, 0.8)
-		sb_back.border_width_left = 1
-		sb_back.border_width_top = 1
-		sb_back.border_width_right = 1
-		sb_back.border_width_bottom = 1
-		sb_back.border_color = Color(0.3, 0.35, 0.4, 0.4)
-		back_btn.add_theme_stylebox_override("normal", sb_back)
-		back_btn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
-		controls_vbox.add_child(back_btn)
-		
-		level_map_screen.add_child(briefing_panel)
+	_map_selected_ring = Line2D.new()
+	_map_selected_ring.closed = true
+	_map_selected_ring.width = 2.5
+	_map_selected_ring.default_color = Color(0.82, 0.99, 1.0, 0.92)
+	var sel_pts := PackedVector2Array()
+	for k in 28:
+		var ang := TAU * float(k) / 28.0
+		sel_pts.append(Vector2(cos(ang), sin(ang)) * 38.0)
+	_map_selected_ring.points = sel_pts
+	overlay_layer.add_child(_map_selected_ring)
 
-	UIFXScript.wire_buttons_recursive(map_content, true)
-	if briefing_panel:
-		UIFXScript.wire_buttons_recursive(briefing_panel, true)
-
-	# Create selector marker representing the player's starfighter on the campaign map
 	map_player_ship = _create_map_selector_marker()
-	map_content.add_child(map_player_ship)
+	overlay_layer.add_child(map_player_ship)
 
-	var init_level = clampi(max_unlocked_level, 1, num_levels)
-	var init_idx = init_level - 1
-	var init_btn_size = 50.0
-	var init_boss_count = get_boss_count(init_level)
-	if init_boss_count == 3: init_btn_size = 80.0
-	elif init_boss_count == 2: init_btn_size = 68.0
-	elif init_boss_count == 1: init_btn_size = 58.0
-
-	var init_pos = Vector2(points[init_idx].x, points[init_idx].y - (init_btn_size / 2.0) - 22.0)
+	var init_level := clampi(max_unlocked_level, 1, num_levels)
+	var init_idx := init_level - 1
+	var init_btn_size := 76.0 if init_level == 50 else (64.0 if get_boss_count(init_level) == 2 else (56.0 if get_boss_count(init_level) == 1 else 50.0))
+	var init_pos := Vector2(points[init_idx].x, points[init_idx].y - (init_btn_size / 2.0) - 22.0)
 	map_player_ship.position = init_pos
+	_map_selected_ring.position = points[init_idx]
 	select_level_on_map(init_level, init_pos)
+	_jump_to_map_frontier()
 
-	if scroll_container is ScrollContainer:
-		scroll_container.set_deferred("scroll_vertical", int(points[init_idx].y - 200))
+func _build_map_route_curve(p0: Vector2, p1: Vector2, spacing_y: float, segments: int = 16) -> PackedVector2Array:
+	var c1 := p0 + Vector2(0.0, -spacing_y * 0.48)
+	var c2 := p1 + Vector2(0.0, spacing_y * 0.48)
+	var pts := PackedVector2Array()
+	for s in range(segments + 1):
+		var t := float(s) / float(segments)
+		pts.append(p0.bezier_interpolate(c1, c2, p1, t))
+	return pts
+
+func _add_map_chevron(parent: Node, curve_pts: PackedVector2Array, col: Color, w: float = 2.4) -> void:
+	if curve_pts.size() < 5:
+		return
+	var mid := curve_pts.size() / 2
+	var mid_pt := curve_pts[mid]
+	var dir := (curve_pts[mini(mid + 1, curve_pts.size() - 1)] - curve_pts[maxi(mid - 1, 0)]).normalized()
+	if dir.length_squared() < 0.001:
+		dir = Vector2.UP
+	var perp := Vector2(-dir.y, dir.x)
+	var chev := Line2D.new()
+	chev.points = PackedVector2Array([
+		mid_pt - dir * 5.5 + perp * 6.5,
+		mid_pt + dir * 4.5,
+		mid_pt - dir * 5.5 - perp * 6.5,
+	])
+	chev.width = w
+	chev.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	chev.end_cap_mode = Line2D.LINE_CAP_ROUND
+	chev.joint_mode = Line2D.LINE_JOINT_ROUND
+	chev.default_color = col
+	parent.add_child(chev)
+
+func _jump_to_map_frontier() -> void:
+	var scroll_container = get_node_or_null("%MapScroll") as ScrollContainer
+	if not scroll_container or _map_scroll_points.is_empty():
+		return
+	var init_idx := clampi(max_unlocked_level - 1, 0, _map_scroll_points.size() - 1)
+	var target_y := maxi(0, int(_map_scroll_points[init_idx].y - 280.0))
+	scroll_container.set_deferred("scroll_vertical", target_y)
 
 func _create_map_selector_marker() -> Node2D:
 	var root_node = Node2D.new()
 	root_node.name = "MapSelectorMarker"
-	root_node.z_index = 10
 
 	var visual_container = Node2D.new()
 	visual_container.name = "VisualContainer"
@@ -1991,6 +2351,14 @@ func _create_map_selector_marker() -> Node2D:
 
 func select_level_on_map(level_num: int, target_pos: Vector2) -> void:
 	update_map_briefing(level_num)
+	if _map_selected_ring and is_instance_valid(_map_selected_ring) and level_num >= 1 and level_num <= _map_scroll_points.size():
+		if _map_ring_tween and _map_ring_tween.is_valid():
+			_map_ring_tween.kill()
+		var node_center := _map_scroll_points[level_num - 1]
+		var target_scale := 1.15 if level_num == 50 else (0.98 if get_boss_count(level_num) == 2 else (0.88 if get_boss_count(level_num) == 1 else 0.78))
+		_map_ring_tween = create_tween().set_parallel(true)
+		_map_ring_tween.tween_property(_map_selected_ring, "position", node_center, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_map_ring_tween.tween_property(_map_selected_ring, "scale", Vector2(target_scale, target_scale), 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if map_player_ship and is_instance_valid(map_player_ship):
 		if map_ship_tween and map_ship_tween.is_valid():
 			map_ship_tween.kill()
@@ -1999,49 +2367,71 @@ func select_level_on_map(level_num: int, target_pos: Vector2) -> void:
 
 func update_map_briefing(level_num: int) -> void:
 	selected_map_level = level_num
-	var is_boss = does_level_have_boss(level_num)
-	var sector_color = Color(0.0, 0.94, 1.0)
-	if level_num > 40: sector_color = Color(1.0, 0.15, 0.3)
-	elif level_num > 30: sector_color = Color(1.0, 0.6, 0.0)
-	elif level_num > 20: sector_color = Color(0.8, 0.1, 1.0)
-	elif level_num > 10: sector_color = Color(0.0, 1.0, 0.5)
-		
-	if briefing_title:
-		briefing_title.text = "STAGE " + str(level_num) + (" [BOSS]" if is_boss else " [HAZARD]")
-		briefing_title.add_theme_color_override("font_color", Color(1.0, 0.0, 0.47) if is_boss else sector_color)
-	
-	if briefing_goal:
-		if is_boss: briefing_goal.text = "GOAL: ELIMINATE BOSS"
-		else: briefing_goal.text = "GOAL: DESTROY %d METEORS" % (15 + level_num * 5)
-		
-	if briefing_desc:
-		var desc = "Standard hazard mission."
+	var boss_count := get_boss_count(level_num)
+	var is_boss := boss_count > 0
+	var sector_color := Color(0.0, 0.94, 1.0)
+	if level_num > 40: sector_color = Color(1.0, 0.2, 0.38)
+	elif level_num > 30: sector_color = Color(1.0, 0.65, 0.12)
+	elif level_num > 20: sector_color = Color(0.78, 0.25, 1.0)
+	elif level_num > 10: sector_color = Color(0.1, 1.0, 0.58)
+
+	var title_lbl := get_node_or_null("%MapBriefingStage") as Label
+	var goal_lbl := get_node_or_null("%MapBriefingGoal") as Label
+	var desc_lbl := get_node_or_null("%MapBriefingDesc") as Label
+	var launch_btn := get_node_or_null("%MapLaunchBtn") as Button
+	var kills_needed := get_level_goal_kills(level_num)
+
+	if title_lbl:
+		var tag := "FINAL OMEGA" if level_num >= 50 else ("TWIN BOSS" if boss_count == 2 else ("BOSS STAGE" if is_boss else "COMBAT WAVE"))
+		title_lbl.text = "STAGE %d  •  %s" % [level_num, tag]
+		title_lbl.add_theme_color_override("font_color", Color(1.0, 0.32, 0.58) if is_boss else sector_color)
+
+	if goal_lbl:
 		if is_boss:
-			if level_num >= 40: desc = "FINAL BOSS: THE OMEGA CORE."
-			elif level_num >= 35: desc = "Boss Fight: Carrier Leviathan fleet support."
-			else: desc = "Boss Fight: Heavy Capital Ship detected."
+			var info := get_boss_info_for_level(level_num)
+			goal_lbl.text = "%d KILLS -> %s" % [kills_needed, String(info.desc).to_upper()]
+		else:
+			goal_lbl.text = "OBJECTIVE: DESTROY %d THREATS" % kills_needed
+
+	if desc_lbl:
+		var desc := "Clear hostiles and defend the star lane."
+		if level_num >= 50:
+			desc = "Multi-phase showdown: Vanguard, Goliath & Carrier fleet followed by THE OMEGA CORE."
+		elif boss_count == 2:
+			var binfo := get_boss_info_for_level(level_num)
+			desc = "Clear %d vanguard threats then neutralize twin capital bosses: %s." % [kills_needed, String(binfo.desc)]
+		elif is_boss:
+			var binfo := get_boss_info_for_level(level_num)
+			desc = "Break through %d hostiles then defeat %s." % [kills_needed, String(binfo.desc)]
 		else:
 			match level_num:
-				1: desc = "Clear the outer sector."
-				2: desc = "Avoid ultra-fast meteors."
-				3: desc = "Watch for charging Shooting Stars."
-				4: desc = "Fighter ships in zig-zag patterns."
-		briefing_desc.text = desc
+				1: desc = "Outer sector patrol. Slide below ship to steer."
+				2: desc = "High-speed meteors incoming. Double-tap for Overdrive."
+				3: desc = "Watch for diving Shooting Stars targeting your lane."
+				4: desc = "Interceptor fighters weave horizontally and fire ahead."
+		desc_lbl.text = desc
+
+	if launch_btn:
+		launch_btn.text = "LAUNCH %d ▶" % level_num
 
 func start_game_at_level(level_num: int) -> void:
+	_clear_seq_id += 1
+	_is_stage_clearing = false
+	_boss_spawn_queued = false
+	is_boss_active = false
+	active_bosses = 0
+	level_50_phase = 0
 	clear_game_entities()
 	if vfx_manager:
 		vfx_manager.clear_screen_fx()
 	current_level = level_num
 	score = 0
-	level_goal_kills = 15 + current_level * 5
+	level_goal_kills = get_level_goal_kills(current_level)
 	level_current_kills = 0
-	is_boss_active = false
-	active_bosses = 0
-	level_50_phase = 0
 	survival_timer = 0.0
 	if boss_panel:
 		boss_panel.hide()
+		boss_panel.modulate = Color.WHITE
 
 	update_score_label()
 	update_objectives()
@@ -2049,9 +2439,10 @@ func start_game_at_level(level_num: int) -> void:
 	if player:
 		player.reset_player_stats(current_level)
 		player.sensitivity = sensitivity
+		player.relative_touch_mode = relative_touch_mode
+	_show_touch_guide()
 
-	if spawn_timer:
-		spawn_timer.wait_time = max(0.18, 1.2 - (current_level * 0.05))
+	_update_spawn_rate()
 
 	if %Sub:
 		%Sub.text = "STAGE " + str(current_level)
@@ -2059,15 +2450,15 @@ func start_game_at_level(level_num: int) -> void:
 	set_state(GameState.STATE_PLAYING)
 
 func does_level_have_boss(lvl: int) -> bool:
-	if lvl < 15:
-		return lvl % 5 == 0
-	if lvl >= 15 and lvl <= 25:
-		return lvl in [15, 18, 21, 24]
-	if lvl >= 26 and lvl <= 34:
-		return lvl % 2 == 0
-	if lvl >= 35:
+	if lvl % 5 == 0:
 		return true
-	return false
+	if lvl < 15:
+		return false
+	if lvl <= 25:
+		return lvl in [15, 18, 20, 21, 24, 25]
+	if lvl <= 34:
+		return lvl % 2 == 0
+	return true
 
 func get_boss_count(lvl: int) -> int:
 	if not does_level_have_boss(lvl):
@@ -2077,6 +2468,50 @@ func get_boss_count(lvl: int) -> int:
 	if (lvl >= 46 and lvl <= 49) or (lvl >= 40 and lvl <= 45 and lvl % 2 == 0):
 		return 2
 	return 1
+
+func _boss_profile_name(profile: int) -> String:
+	match profile:
+		1: return "Vanguard"
+		2: return "Goliath"
+		3: return "Carrier"
+		4: return "Dreadnought"
+	return "Vanguard"
+
+func _boss_profile_color(profile: int) -> Color:
+	match profile:
+		1: return Color(1.0, 0.0, 0.47)
+		2: return Color(1.0, 0.6, 0.0)
+		3: return Color(0.0, 1.0, 0.8)
+		4: return Color(0.66, 0.23, 1.0)
+	return Color(1.0, 0.0, 0.47)
+
+func _get_boss_profiles_for_level(lvl: int) -> Array[int]:
+	var count := get_boss_count(lvl)
+	var profiles: Array[int] = []
+	if count <= 0:
+		return profiles
+	if lvl >= 50:
+		profiles = [1, 2, 3]
+		return profiles
+	if count == 2:
+		if lvl >= 46:
+			var pairs := [[2, 3], [3, 4], [2, 4]]
+			var p: Array = pairs[lvl % pairs.size()]
+			profiles = [int(p[0]), int(p[1])]
+		else:
+			var lead := ((lvl / 2 - 1) % 3) + 1
+			profiles = [lead, 4]
+		return profiles
+
+	var p_single := 1
+	if lvl % 20 == 5: p_single = 1
+	elif lvl % 20 == 10: p_single = 2
+	elif lvl % 20 == 15: p_single = 3
+	elif lvl % 20 == 0: p_single = 4
+	else:
+		p_single = ((lvl - 1) % 4) + 1
+	profiles.append(p_single)
+	return profiles
 
 
 # ── Ship Playground ────────────────────────────────────────────────────
@@ -2130,12 +2565,14 @@ func enter_playground() -> void:
 	panel_style.border_color = Color(playground_ship_accent.r, playground_ship_accent.g, playground_ship_accent.b, 0.9)
 	%PlaygroundStats.add_theme_stylebox_override("panel", panel_style)
 
-	# Show player at bottom center
+	# Show player safely above thumb & bottom HUD pods
 	if player:
 		player.is_invulnerable = false
 		player.is_boosting = false
 		player.is_double_tap_boosting = false
-		player.position = Vector2(viewport_width / 2.0, get_viewport_rect().size.y - 120.0)
+		player.sensitivity = sensitivity
+		player.relative_touch_mode = relative_touch_mode
+		player.position = Vector2(viewport_width / 2.0, get_viewport_rect().size.y - player.REST_Y_OFFSET)
 		player._drag_target_x = player.position.x
 		player._reset_input_state()
 		player.show()
@@ -2856,45 +3293,22 @@ func _special_prism_beam() -> void:
 const BOSS_TEST_LEVELS = [5, 10, 15, 18, 20, 21, 24, 25, 26, 28, 30, 32, 34, 35, 40, 45, 50]
 
 func get_boss_info_for_level(lvl: int) -> Dictionary:
-	var name = "Vanguard Outpost"
-	var count = get_boss_count(lvl)
-	var profile = 1
-	
-	if lvl % 20 == 5:
-		name = "Vanguard"
-		profile = 1
-	elif lvl % 20 == 10:
-		name = "Goliath"
-		profile = 2
-	elif lvl % 20 == 15:
-		name = "Carrier"
-		profile = 3
-	elif lvl % 20 == 0:
-		name = "Dreadnought"
-		profile = 4
-	else:
-		name = "Vanguard"
-		profile = 1
-		
-	var desc = "%s" % [name]
-	if count > 1:
-		desc += " (x%d)" % count
-	if lvl == 50:
-		desc = "Final Showdown (Sequential)"
-		
-	var color = Color(1.0, 0.0, 0.47) # Vanguard (Pink)
-	if profile == 2:
-		color = Color(1.0, 0.6, 0.0) # Goliath (Orange)
-	elif profile == 3:
-		color = Color(0.0, 1.0, 0.8) # Carrier (Cyan)
-	elif profile == 4:
-		color = Color(0.66, 0.23, 1.0) # Dreadnought (Purple)
-		
+	var profiles := _get_boss_profiles_for_level(lvl)
+	var lead_profile := profiles[0] if not profiles.is_empty() else 1
+	var primary_name := _boss_profile_name(lead_profile)
+	var desc := primary_name
+
+	if lvl >= 50:
+		desc = "Omega Armada + Omega Core"
+	elif profiles.size() == 2:
+		var second_name := _boss_profile_name(profiles[1])
+		desc = "%s + %s" % [primary_name, second_name]
+
 	return {
-		"name": name,
+		"name": primary_name,
 		"desc": desc,
-		"color": color,
-		"profile": profile
+		"color": _boss_profile_color(lead_profile),
+		"profile": lead_profile
 	}
 
 func populate_boss_test_list() -> void:

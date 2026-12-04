@@ -146,8 +146,8 @@ static func _find_focus_target(node: Node, allow_flat: bool = false) -> Control:
 			return found
 	return null
 
-static func apply_safe_top_inset(controls: Array, base_top: float = 30.0) -> void:
-	if not OS.has_feature("mobile"):
+static func apply_safe_top_inset(controls: Array, base_top: float = 20.0) -> void:
+	if not OS.has_feature("mobile") or controls.is_empty():
 		return
 	var safe := Rect2(DisplayServer.get_display_safe_area())
 	var win := Rect2(Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size()))
@@ -168,3 +168,27 @@ static func apply_safe_top_inset(controls: Array, base_top: float = 30.0) -> voi
 		if c is Control:
 			(c as Control).offset_top += delta
 			(c as Control).offset_bottom += delta
+
+static func apply_safe_bottom_inset(controls: Array, base_bottom: float = 20.0) -> void:
+	if not OS.has_feature("mobile") or controls.is_empty():
+		return
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	var win := Rect2(Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size()))
+	if win.size.y <= 0.0 or not controls[0] is Control:
+		return
+	var ref_ctrl := controls[0] as Control
+	if not ref_ctrl.is_inside_tree():
+		return
+	var inner := safe.intersection(win)
+	var vp_h := ref_ctrl.get_viewport_rect().size.y
+	var inset_bottom := maxi(0, int((win.end.y - inner.end.y) * (vp_h / win.size.y)))
+	if inset_bottom <= 0:
+		return
+	var delta := maxf(0.0, float(inset_bottom) - base_bottom + 8.0)
+	if delta <= 0.0:
+		return
+	for c in controls:
+		if c is Control:
+			var ctrl := c as Control
+			ctrl.offset_top -= delta
+			ctrl.offset_bottom -= delta
