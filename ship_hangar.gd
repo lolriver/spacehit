@@ -229,11 +229,11 @@ func build_ship(idx: int) -> void:
 		var req_lvl = UNLOCK_LEVELS[idx]
 		
 		if player_max < req_lvl:
-			equip_btn.text = "🔒 UNLOCKS AT SECTOR %d" % req_lvl
+			equip_btn.text = "LOCKED • SECTOR %d" % req_lvl
 			equip_btn.disabled = true
 			equip_btn.add_theme_color_override("font_color", Color(0.7, 0.4, 0.4, 0.8))
 		elif idx == equipped_idx:
-			equip_btn.text = "✓ EQUIPPED"
+			equip_btn.text = "ACTIVE • EQUIPPED"
 			equip_btn.disabled = true
 			equip_btn.add_theme_color_override("font_color", Color(0.2, 1.0, 0.5, 1.0))
 		else:
