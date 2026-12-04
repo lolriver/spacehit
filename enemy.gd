@@ -83,7 +83,7 @@ func _ready() -> void:
 		elif stage % 20 == 10: boss_profile = 2
 		elif stage % 20 == 15: boss_profile = 3
 		elif stage % 20 == 0: boss_profile = 4
-		else: boss_profile = 1 # Fallback
+		else: boss_profile = ((stage - 1) % 4) + 1
 	
 	# Configure polygon vertices, colors, scale, and stats
 	setup_type_properties()
@@ -478,7 +478,8 @@ func _physics_process(delta: float) -> void:
 				rotation = clampf((old_x - position.x) * 0.08, -0.25, 0.25)
 		5: # Boss Movement Control
 			if not is_boss_arrived:
-				position.y += speed * delta
+				var descend_speed: float = maxf(speed * 3.4, 240.0)
+				position.y += descend_speed * delta
 				if position.y >= boss_target_y:
 					position.y = boss_target_y
 					is_boss_arrived = true
@@ -740,22 +741,24 @@ func take_damage(amount: int = 1) -> void:
 			explosion.ring_color = _accent_color
 			SoundManager.play("enemy_destroy")
 			
-			# If Boss, add huge explosion sound, shockwave, hit-stop, and trauma
+		# If Boss, add dramatic explosion burst, hit-stop, shockwave, and trauma
 			if enemy_type == 5:
 				SoundManager.play("explosion")
-				explosion.scale = Vector2(3.0, 3.0)
+				explosion.scale = Vector2(3.2, 3.2)
 				if vfx:
-					vfx.add_trauma(0.85)
-					vfx.hit_stop(0.085, 0.05)
-					vfx.spawn_shockwave(global_position, 0.04, 1.0)
-					vfx.spawn_expanding_ring(global_position, _accent_color, 26.0, 6.5, 0.45, 4.5)
+					vfx.add_trauma(0.95)
+					vfx.hit_stop(0.11, 0.08)
+					vfx.spawn_shockwave(global_position, 0.048, 1.15)
+					vfx.spawn_expanding_ring(global_position, _accent_color, 26.0, 7.2, 0.55, 4.5)
 				elif main_scene and "shake_intensity" in main_scene:
 					main_scene.shake_intensity = 35.0
-				# Spawn secondary explosions for visual feedback
-				for offset in [Vector2(-40, -40), Vector2(40, 40), Vector2(-40, 40), Vector2(40, -40)]:
+				# Notify main for staggered multi-blast destruction sequence before queue_free
+				if main_scene and main_scene.has_method("_spawn_boss_death_fireworks"):
+					main_scene._spawn_boss_death_fireworks(global_position, _accent_color, is_in_group("final_boss"))
+				for offset in [Vector2(-45, -40), Vector2(45, 40), Vector2(-45, 40), Vector2(45, -40)]:
 					var ex = explosion_scene.instantiate()
 					ex.global_position = global_position + offset
-					ex.scale = Vector2(1.5, 1.5)
+					ex.scale = Vector2(1.6, 1.6)
 					ex.ring_color = _accent_color
 					parent.call_deferred("add_child", ex)
 			elif enemy_type == 2:
@@ -779,10 +782,10 @@ func take_damage(amount: int = 1) -> void:
 		if enemy_type == 7:
 			trigger_mine_explosion()
 		
-		# Notify Boss dead
+		# Notify Boss dead (pass self so main verifies remaining live bosses accurately)
 		if enemy_type == 5:
 			if main_scene and main_scene.has_method("on_boss_defeated"):
-				main_scene.on_boss_defeated()
+				main_scene.on_boss_defeated(self)
 				
 		check_spawn_pickup()
 		call_deferred("queue_free")
