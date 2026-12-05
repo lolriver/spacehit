@@ -119,11 +119,13 @@
 
 * **Higher-Stage Enemy, Squadron & Boss Escalations — Stages 15–49 (`enemy.gd`, `main.gd`) (Verified):**
   - Preserved `Stages 1–14` enemies and classic **Stage 5 Vanguard / Stage 10 Goliath** bosses untouched at default behavior (verified zero `BossAuraRing`, `is_elite`, or Lancer/Squadron spawns below Stage 15).
-  - **New Enemy Type & Tactical Squadrons (`main.gd`, `enemy.gd`):**
-    1. Added **Orbital Lancer (`enemy_type == 9`)** unlocked at **Stage 28+**: diamond-spear sniper that glides past HUD clearance (`y >= 115`), locks briefly, fires a sleek `scale.x = 0.36` laser beam rail, then dives.
-    2. Added **`_spawn_tactical_squadron()`** every 6th wave tick on **Stages 15+**: cycles **V-Wedge Dive**, **Crossfire / Dual-Lancer Escort**, and **Pincer Sweep** formations with subtle top-edge warp rings.
-    3. Added **Elite Unit Roll (`is_elite`, Stage 20+)**: adds `+2 HP`, rotating golden hexagon `_elite_halo`, `2×` score value, elevated `55%` pickup chance floor, and shockwave/ring/spark kill burst; upgraded late-stage normal archetypes (**Stage 20+** Kamikaze trajectory sight line, **Stage 26+** Fighter twin V-bolts, **Stage 28+** Heavy 3-way split, **Stage 35+** Stealth decloak ring & Hunter lock reticle).
-    4. Added sector threat callouts via `_show_stage_tier_callout()` and dynamic Stage `20+` / `28+` intel text in `update_mission_intel()`.
+  - **Distinct Sector Progression & New Enemy Classes (`10, 11, 12`, `main.gd`, `enemy.gd`):**
+    1. **Orbital Lancer (`enemy_type == 9`, Stages `28+`):** Diamond-spear sniper that clears the top HUD (`y >= 115`), locks, fires a slim `scale.x = 0.36` laser rail, and dives.
+    2. **Aegis Sentinel (`enemy_type == 10`, Stages `30+` — Sector IV Hyperion Reach):** Armored amber-gold cruiser with a cycling `SentinelShieldRing` cyan barrier (`1.25s` laser deflection vs `2.0s` vulnerable core + 3-bolt gold fan).
+    3. **Plasma Weaver (`enemy_type == 11`, Stages `35+` — Sector IV Apex):** Spinning 4-point violet prism (`WeaverCore`) firing alternating `+` / `×` 4-way plasma volleys and a 4-shard death blossom on defeat.
+    4. **Rift Reaper (`enemy_type == 12`, Stages `40+` — Sector V Omega Singularity Exclusive):** Swept crimson scythe interceptor that telegraphs a horizontal warp line (`_telegraph_line` + destination ring), phase-blinks across lanes (`_reaper_warp_count`), and fires aimed 3-bolt snap fans.
+    5. **Zero-Filler Late Waves & Sector Squadrons:** Retired basic asteroids (`0, 1, 2`) from Stages `30+` (`0..4` from Stages `35+`), accelerated squadron spawns to every 4th wave at Stages `30+`, and added 4 dedicated Sector IV (`Aegis Phalanx`, `Dual Rail Crossfire`, `Prism Vortex Diamond`, `Minefield Funnel`) + 4 dedicated Sector V (`Twin Rift Ambush`, `Singularity Cross-Matrix`, `Omega Vanguard 4-Ship Strike`, `Crimson Lance & Shield Bastion`) formations.
+    6. **Elites, Archetype Upgrades, Callouts & Map Briefings:** Stages `20+` Elite champions (`+2 HP`, spinning gold `_elite_halo`, `2×` score, `55%` pickup floor); stage-tiered attack upgrades (Kamikaze sights, Fighter V-bolts, Heavy 3-splits, Stealth/Hunter FX); and unified `_describe_wave_intel()` / `_sector_wave_tag()` across Mission Intel and Map Briefings.
   - **Higher-Stage Boss Evolutions (`Stages 15–49`):**
     - Upgraded `Stages 15+` capital bosses with spinning octagonal **`BossAuraRing`**, enraged shockwave + hit-stop corona transitions, enhanced attacks (**Vanguard `21+`/`25+`** 4-way X-spread & enraged Kamikazes, **Goliath `18+`/`25+`** shield ring VFX & 5-way fan, **Carrier `25+`/`28+`** 3-way homing & Drone spawns, **Dreadnought `28+`/`35+`** 10-way spiral bursts & alternating twin flanking beams), and raised `BossHPOverlay` clearance (`-88` / `-98`) cleanly above `BossAuraRing`.
 
@@ -140,7 +142,7 @@
 * [x] Stage 20/25/48 boss spawning, spawn-rate scaling, multi-boss tracking, destruction sequence cinematics, upgraded LevelComplete, and Holographic Sector Map UI verified (`ALL_VFX_AND_UI_CHECKS_PASSED`).
 * [x] Signed Android APK rebuilt and verified after progression, destruction sequence & Sector Map overhaul (`NeonStarfighter.apk`).
 * [x] Stage 50 Omega Core 3-phase unique boss fight (`omega_core.tscn` / `omega_core.gd`), all-50-stage rulebook audit & signed Android APK verified.
-* [x] Stage 15–49 tiered enemies (`Orbital Lancer`, `Elite` units, tactical squadrons) & escalated high-tier boss evolutions verified while preserving Stages 1–14 classic defaults.
+* [x] Stage 15–49 tiered enemies (`Orbital Lancer`, `Aegis Sentinel`, `Plasma Weaver`, `Rift Reaper`, `Elite` units, sector-specific squadrons & briefings) and escalated high-tier boss evolutions verified while preserving Stages 1–14 classic defaults.
 
 ## 4. Current Architecture Details
 * `main.tscn` / `main.gd` - Handles the Game State Machine (Menu, Map, Playing, Game Over, Victory, Settings, Ship Hangar, Ship Playground, Boss Test) and event-driven UI updates. Always preserve `%UniqueName` references.
@@ -149,7 +151,7 @@
 * `vfx_manager.gd` - `VFXManager` node created by `main.gd`. Owns `GameCamera`, camera trauma/hit-stop, floating text, hit sparks/rings, combo tracking (`combo_changed`), chromatic shockwaves, overdrive speed-lines, and damage vignette. Respects `vfx_quality_high`.
 * `shaders/` - Procedural GL Compatibility shaders: `space_nebula.gdshader`, `planet.gdshader`, `shockwave.gdshader`, `overdrive_fx.gdshader`, and `ui_holo.gdshader`.
 * `player.tscn` / `player.gd` - Player movement (`REST_Y_OFFSET = 215.0`), relative/direct multi-touch drag (`relative_touch_mode`) & double-tap input, banking, procedural `VFXOverlay` (hex shield aura, muzzle flash, wingtip ribbons, `_touch_ring`), bomb mechanics, and shooting timer.
-* `enemy.tscn` / `enemy.gd` - Enemies (`0..9`, including `Orbital Lancer`, `is_elite` champions, stage-scaled attacks) and stage-based Boss profiles (`BossAuraRing` on Stages 15+, additive glow, facets, thrusters, rage phases, per-boss `BossHPOverlay` bars, and impact feedback).
+* `enemy.tscn` / `enemy.gd` - Enemies (`0..12`, including `Orbital Lancer`, `Aegis Sentinel`, `Plasma Weaver`, `Rift Reaper`, `is_elite` champions, stage-scaled attacks) and stage-based Boss profiles (`BossAuraRing` on Stages 15+, additive glow, facets, thrusters, rage phases, per-boss `BossHPOverlay` bars, and impact feedback).
 * `omega_core.tscn` / `omega_core.gd` - Dedicated Stage 50 Phase-2 Final Boss (`THE OMEGA CORE`) with rotating outer armor ring, destructible flanking shield pylons, Double-Helix bullet corridor, Gravity Mines, Overheat 2× Crit windows, `SAFE` beam sweeps, and Supernova finale.
 * `ship_hangar.gd` - Attached to `%ShipHangarScreen`. Defines 10 procedural ships with weapon/visual profiles, centered preview pivot, and glassmorphic stat chips.
 
