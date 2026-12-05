@@ -2,6 +2,7 @@ extends Node2D
 
 @export var enemy_scene: PackedScene = preload("res://enemy.tscn")
 @export var laser_scene: PackedScene = preload("res://laser.tscn")
+const OMEGA_CORE_SCENE: PackedScene = preload("res://omega_core.tscn")
 
 @onready var spawn_timer: Timer = $SpawnTimer
 @onready var score_label: Label = %ScoreLabel
@@ -794,9 +795,17 @@ func spawn_enemy() -> void:
 			_boss_spawn_queued = false
 			is_boss_active = true
 			active_bosses = bosses_to_spawn
-			var profiles: Array[int] = _get_boss_profiles_for_level(current_level)
 			if current_level >= 50 and level_50_phase == 2:
-				profiles = [4]
+				var omega := OMEGA_CORE_SCENE.instantiate()
+				omega.position = Vector2(360.0, -110.0)
+				omega.boss_target_y = 290.0
+				omega.max_health = 675
+				omega.health = 675
+				omega.speed = 95.0
+				add_child(omega)
+				return
+
+			var profiles: Array[int] = _get_boss_profiles_for_level(current_level)
 
 			for i in range(bosses_to_spawn):
 				var boss = enemy_scene.instantiate()
@@ -806,8 +815,6 @@ func spawn_enemy() -> void:
 				if bosses_to_spawn == 1:
 					boss.position = Vector2(360.0, -90.0)
 					boss.boss_target_y = 290.0
-					if current_level >= 50 and level_50_phase == 2:
-						boss.add_to_group("final_boss")
 				elif bosses_to_spawn == 2:
 					boss.position = Vector2(195.0 + i * 330.0, -90.0 - (i % 2) * 35.0)
 					boss.boss_target_y = 280.0 + (i % 2) * 45.0
@@ -1854,7 +1861,7 @@ func update_mission_intel() -> void:
 		var goal_kills := get_level_goal_kills(target_stage)
 		if target_stage >= 50:
 			%MissionProgressLabel.text = "WAVE %d KILLS -> 3 ARMADA BOSSES -> OMEGA CORE" % goal_kills
-			%MissionDescLabel.text = "Final Sector Showdown (2 Phases): Defeat Phase 1 triple fleet (Vanguard + Goliath + Carrier), then destroy THE OMEGA CORE (3x Armor)."
+			%MissionDescLabel.text = "Final Showdown: Clear Phase 1 fleet, then battle the 3-stage OMEGA CORE (destroy Shield Pylons, weave Helix Storm, crit Overheat)."
 		elif b_count == 2:
 			%MissionProgressLabel.text = "WAVE %d KILLS -> TWIN BOSSES: %s" % [goal_kills, String(info.desc).to_upper()]
 			%MissionDescLabel.text = "Twin Boss Rules: Clear %d enemies, then defeat both capital ships (%s) simultaneously." % [goal_kills, String(info.desc)]
@@ -2451,7 +2458,7 @@ func update_map_briefing(level_num: int) -> void:
 	if desc_lbl:
 		var desc := "Clear hostiles and defend the star lane."
 		if level_num >= 50:
-			desc = "Multi-phase showdown: Vanguard, Goliath & Carrier fleet followed by THE OMEGA CORE."
+			desc = "2-Act Finale: Vanguard/Goliath/Carrier fleet, then 3-phase OMEGA CORE (Pylons, Helix Storm, Meltdown)."
 		elif boss_count == 2:
 			var binfo := get_boss_info_for_level(level_num)
 			desc = "Clear %d vanguard threats then neutralize twin capital bosses: %s." % [kills_needed, String(binfo.desc)]
