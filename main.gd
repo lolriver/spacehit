@@ -507,7 +507,7 @@ func set_state(new_state: int) -> void:
 			vfx_manager.clear_screen_fx()
 		sync_environment_vfx()
 		if boss_panel:
-			boss_panel.hide()
+			_hide_boss_panel_immediately()
 		if player:
 			player.hide()
 			player.set_process(false)
@@ -528,7 +528,7 @@ func set_state(new_state: int) -> void:
 			vfx_manager.clear_screen_fx()
 		sync_environment_vfx()
 		if boss_panel:
-			boss_panel.hide()
+			_hide_boss_panel_immediately()
 		if player:
 			player.hide()
 			player.set_process(false)
@@ -577,7 +577,7 @@ func set_state(new_state: int) -> void:
 		if vfx_manager:
 			vfx_manager.clear_screen_fx()
 		if boss_panel:
-			boss_panel.hide()
+			_hide_boss_panel_immediately()
 		if player:
 			player.hide()
 			player.set_process(false)
@@ -599,7 +599,7 @@ func set_state(new_state: int) -> void:
 			vfx_manager.clear_screen_fx()
 		sync_environment_vfx()
 		if boss_panel:
-			boss_panel.hide()
+			_hide_boss_panel_immediately()
 		if player:
 			player.hide()
 			player.set_process(false)
@@ -703,8 +703,7 @@ func start_game() -> void:
 	level_50_phase = 0
 	clear_game_entities()
 	if boss_panel:
-		boss_panel.hide()
-		boss_panel.modulate = Color.WHITE
+		_hide_boss_panel_immediately()
 	if vfx_manager:
 		vfx_manager.clear_screen_fx()
 	score = 0
@@ -768,6 +767,8 @@ func _on_spawn_timer_timeout() -> void:
 
 func spawn_enemy() -> void:
 	if current_state != GameState.STATE_PLAYING or get_tree().paused or _is_stage_clearing:
+		return
+	if _boss_spawn_queued and not is_boss_active:
 		return
 
 	var should_spawn_boss = false
@@ -1110,6 +1111,18 @@ func spawn_player_hit_effect(hit_position: Vector2) -> void:
 
 var boss_name: String = ""
 var boss_entrance_tween: Tween = null
+var _boss_panel_fading: bool = false
+var _boss_wave_max_hp: int = 0
+
+func _hide_boss_panel_immediately() -> void:
+	if boss_entrance_tween and boss_entrance_tween.is_valid():
+		boss_entrance_tween.kill()
+	boss_entrance_tween = null
+	_boss_panel_fading = false
+	_boss_wave_max_hp = 0
+	if boss_panel:
+		boss_panel.hide()
+		boss_panel.modulate = Color.WHITE
 
 func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 	is_boss_active = true
@@ -1117,10 +1130,10 @@ func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 	update_objectives()
 	_update_combo_position()
 	if boss_panel and boss_progress_bar:
-		# If the health bar is already visible (multi-boss wave),
-		# accumulate the max health to show the combined total bar!
-		if boss_panel.visible:
-			boss_max_health += max_hp
+		# Accumulate HP only for multi-boss units joining the SAME active wave (not while fading out).
+		if boss_panel.visible and not _boss_panel_fading and active_bosses > 1 and _boss_wave_max_hp > 0:
+			_boss_wave_max_hp += max_hp
+			boss_max_health = _boss_wave_max_hp
 			boss_health += max_hp
 			boss_progress_bar.max_value = boss_max_health
 			boss_progress_bar.value = boss_health
@@ -1132,10 +1145,15 @@ func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 				hp_lbl.text = "100%"
 			return
 
+		if boss_entrance_tween and boss_entrance_tween.is_valid():
+			boss_entrance_tween.kill()
+		_boss_panel_fading = false
+
 		SoundManager.play("boss_entrance")
 		if vfx_manager:
 			vfx_manager.add_trauma(0.38)
-			vfx_manager.spawn_floating_text(Vector2(viewport_width * 0.5, 265.0), "WARNING: BOSS", Color(1.0, 0.15, 0.45), 1.3)
+			vfx_manager.spawn_floating_text(Vector2(viewport_width * 0.5, 265.0), "WARNING: " + p_boss_name, Color(1.0, 0.15, 0.45), 1.25)
+		_boss_wave_max_hp = max_hp
 		boss_max_health = max_hp
 		boss_health = max_hp
 		boss_name = p_boss_name
@@ -1150,46 +1168,49 @@ func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 		if hp_label:
 			hp_label.text = "100%"
 
+		if style_boss_fill:
+			style_boss_fill.bg_color = Color(1.0, 0.0, 0.47, 1.0)
+			style_boss_fill.shadow_color = Color(1.0, 0.0, 0.47, 0.6)
+
 		boss_panel.modulate = Color(1, 1, 1, 0)
 		boss_panel.show()
 
-		if boss_entrance_tween:
-			boss_entrance_tween.kill()
 		boss_entrance_tween = create_tween()
 		boss_entrance_tween.tween_property(boss_panel, "modulate", Color(3, 1, 1, 1), 0.15).set_ease(Tween.EASE_OUT)
 		boss_entrance_tween.tween_property(boss_panel, "modulate", Color(1, 1, 1, 1), 0.3).set_ease(Tween.EASE_IN)
 
 func update_boss_health(hp: int, max_hp: int) -> void:
-	# Calculate total combined health of all bosses on screen to avoid clashing health updates
+	# Calculate total combined health across living bosses against wave max HP so killing 1 boss never jumps % back to 100%
 	var total_health = 0
-	var total_max_health = 0
-	
+	var summed_max_health = 0
+
 	var bosses = get_tree().get_nodes_in_group("enemies")
 	for boss in bosses:
-		if boss.get("enemy_type") == 5:
-			total_health += boss.health
-			total_max_health += boss.max_health
-			
-	if total_max_health > 0:
+		if is_instance_valid(boss) and not boss.is_queued_for_deletion() and boss.get("enemy_type") == 5:
+			total_health += maxi(0, int(boss.health))
+			summed_max_health += int(boss.max_health)
+
+	if summed_max_health > 0 or _boss_wave_max_hp > 0:
+		var effective_max := maxi(_boss_wave_max_hp, summed_max_health)
 		boss_health = total_health
-		boss_max_health = total_max_health
+		boss_max_health = effective_max
 		if boss_progress_bar:
-			boss_progress_bar.max_value = total_max_health
+			boss_progress_bar.max_value = effective_max
 			boss_progress_bar.value = total_health
-			
+
 		var hp_label = get_node_or_null("%BossHPLabel")
 		if hp_label:
-			var pct = int(round(float(total_health) / float(total_max_health) * 100.0))
-			hp_label.text = str(pct) + "%"
+			var pct = int(round(float(total_health) / float(maxi(1, effective_max)) * 100.0))
+			hp_label.text = str(clampi(pct, 0, 100)) + "%"
 	else:
 		# Fallback if no bosses found (already cleared)
-		boss_health = hp
+		boss_health = maxi(0, hp)
 		if boss_progress_bar:
-			boss_progress_bar.value = hp
+			boss_progress_bar.value = boss_health
 		var hp_label = get_node_or_null("%BossHPLabel")
 		if hp_label:
-			var pct = int(round(float(hp) / float(max_hp) * 100.0))
-			hp_label.text = str(pct) + "%"
+			var pct = int(round(float(boss_health) / float(maxi(1, max_hp)) * 100.0))
+			hp_label.text = str(clampi(pct, 0, 100)) + "%"
 
 	var hp_ratio = float(boss_health) / float(boss_max_health) if boss_max_health > 0 else 1.0
 	if style_boss_fill:
@@ -1253,24 +1274,49 @@ func on_boss_defeated(dead_boss: Node = null) -> void:
 
 	is_boss_active = false
 	_boss_spawn_queued = false
+	_boss_wave_max_hp = 0
 	_update_combo_position()
 	sync_environment_vfx()
 	if boss_panel:
-		var tween = create_tween()
-		tween.set_ignore_time_scale(true)
-		tween.tween_property(boss_panel, "modulate", Color(4, 4, 4, 1), 0.1)
-		tween.tween_property(boss_panel, "modulate", Color(1, 1, 1, 0), 0.35).set_ease(Tween.EASE_IN)
-		tween.tween_callback(boss_panel.hide)
+		if boss_entrance_tween and boss_entrance_tween.is_valid():
+			boss_entrance_tween.kill()
+		_boss_panel_fading = true
+		boss_entrance_tween = create_tween()
+		boss_entrance_tween.set_ignore_time_scale(true)
+		boss_entrance_tween.tween_property(boss_panel, "modulate", Color(4, 4, 4, 1), 0.1)
+		boss_entrance_tween.tween_property(boss_panel, "modulate", Color(1, 1, 1, 0), 0.35).set_ease(Tween.EASE_IN)
+		boss_entrance_tween.tween_callback(func():
+			_boss_panel_fading = false
+			if is_instance_valid(boss_panel):
+				boss_panel.hide()
+				boss_panel.modulate = Color.WHITE
+		)
 
 	if current_level >= 50 and level_50_phase == 1:
 		level_50_phase = 2
+		_boss_spawn_queued = true
+		if spawn_timer:
+			spawn_timer.stop()
+		# Clear lingering Phase-1 bullets and escort fighters during Phase-2 intro beat
+		for b in get_tree().get_nodes_in_group("enemy_bullets"):
+			if is_instance_valid(b):
+				b.queue_free()
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if is_instance_valid(e) and not e.is_queued_for_deletion() and e.get("enemy_type") != 5:
+				e.queue_free()
+		var mini_lbl := get_node_or_null("%ObjectiveMiniLabel") as Label
+		if mini_lbl:
+			mini_lbl.text = "OMEGA CORE INCOMING!"
+			mini_lbl.add_theme_color_override("font_color", Color(1.0, 0.25, 0.35, 1.0))
 		var seq := _clear_seq_id
-		show_popup("WARNING: OMEGA CORE APPROACHING!")
-		get_tree().create_timer(2.4, false).timeout.connect(func():
+		show_popup("PHASE 1 CLEARED — OMEGA CORE APPROACHING!")
+		get_tree().create_timer(2.2, false).timeout.connect(func():
 			if seq == _clear_seq_id and current_state == GameState.STATE_PLAYING and not _is_stage_clearing:
-				level_goal_kills += 1
-				level_current_kills += 1
+				_boss_spawn_queued = false
+				level_current_kills = maxi(level_current_kills, level_goal_kills)
 				spawn_enemy()
+				if spawn_timer and not is_boss_test_mode and current_state == GameState.STATE_PLAYING and not _is_stage_clearing:
+					spawn_timer.start()
 		)
 		return
 
@@ -1369,8 +1415,7 @@ func advance_level() -> void:
 	level_50_phase = 0
 	clear_game_entities()
 	if boss_panel:
-		boss_panel.hide()
-		boss_panel.modulate = Color.WHITE
+		_hide_boss_panel_immediately()
 
 	current_level += 1
 	level_goal_kills = get_level_goal_kills(current_level)
@@ -1388,6 +1433,8 @@ func advance_level() -> void:
 		player.max_lives = 3 + bonus
 		player.shield = player.max_shield
 		player.boost = player.max_boost
+		var floor_weapon := 3 if current_level >= 35 else (2 if current_level >= 20 else 1)
+		player.weapon_level = maxi(player.weapon_level, floor_weapon)
 		player.is_invulnerable = false
 		player.modulate = Color.WHITE
 		player.update_hud()
@@ -1803,17 +1850,25 @@ func update_mission_intel() -> void:
 
 	if does_level_have_boss(target_stage):
 		var info := get_boss_info_for_level(target_stage)
+		var b_count := get_boss_count(target_stage)
 		var goal_kills := get_level_goal_kills(target_stage)
-		%MissionProgressLabel.text = "WAVE %d KILLS -> BOSS: %s" % [goal_kills, String(info.desc).to_upper()]
-		match int(info.profile):
-			1:
-				%MissionDescLabel.text = "Boss Encounter: Vanguard Outpost. Hexagonal orbital fortress firing dual angled lasers while dropping meteors."
-			2:
-				%MissionDescLabel.text = "Boss Encounter: Goliath Cruiser. Heavy dreadnought firing 3-way spreads with periodic cyan deflecting shields."
-			3:
-				%MissionDescLabel.text = "Boss Encounter: Carrier Leviathan. Launches support fighters and homing plasma bolts across lanes."
-			4:
-				%MissionDescLabel.text = "Boss Encounter: Hyperion Dreadnought. Fires sweeping radial bursts and center death beams."
+		if target_stage >= 50:
+			%MissionProgressLabel.text = "WAVE %d KILLS -> 3 ARMADA BOSSES -> OMEGA CORE" % goal_kills
+			%MissionDescLabel.text = "Final Sector Showdown (2 Phases): Defeat Phase 1 triple fleet (Vanguard + Goliath + Carrier), then destroy THE OMEGA CORE (3x Armor)."
+		elif b_count == 2:
+			%MissionProgressLabel.text = "WAVE %d KILLS -> TWIN BOSSES: %s" % [goal_kills, String(info.desc).to_upper()]
+			%MissionDescLabel.text = "Twin Boss Rules: Clear %d enemies, then defeat both capital ships (%s) simultaneously." % [goal_kills, String(info.desc)]
+		else:
+			%MissionProgressLabel.text = "WAVE %d KILLS -> BOSS: %s" % [goal_kills, String(info.desc).to_upper()]
+			match int(info.profile):
+				1:
+					%MissionDescLabel.text = "Boss Encounter (1 Boss): Vanguard Outpost. Hexagonal orbital fortress firing dual angled lasers while dropping meteors."
+				2:
+					%MissionDescLabel.text = "Boss Encounter (1 Boss): Goliath Cruiser. Heavy dreadnought firing 3-way spreads with periodic cyan deflecting shields."
+				3:
+					%MissionDescLabel.text = "Boss Encounter (1 Boss): Carrier Leviathan. Launches support fighters and homing plasma bolts across lanes."
+				4:
+					%MissionDescLabel.text = "Boss Encounter (1 Boss): Hyperion Dreadnought. Fires sweeping radial bursts and center death beams."
 	else:
 		var goal := get_level_goal_kills(target_stage)
 		%MissionProgressLabel.text = "OBJECTIVE: DESTROY %d THREATS" % goal
@@ -2430,8 +2485,7 @@ func start_game_at_level(level_num: int) -> void:
 	level_current_kills = 0
 	survival_timer = 0.0
 	if boss_panel:
-		boss_panel.hide()
-		boss_panel.modulate = Color.WHITE
+		_hide_boss_panel_immediately()
 
 	update_score_label()
 	update_objectives()
@@ -3290,7 +3344,7 @@ func _special_prism_beam() -> void:
 
 # ── Boss Battle Test Mode ──────────────────────────────────────────────
 
-const BOSS_TEST_LEVELS = [5, 10, 15, 18, 20, 21, 24, 25, 26, 28, 30, 32, 34, 35, 40, 45, 50]
+const BOSS_TEST_LEVELS = [5, 10, 15, 18, 20, 21, 24, 25, 26, 28, 30, 32, 34, 35, 40, 45, 48, 50]
 
 func get_boss_info_for_level(lvl: int) -> Dictionary:
 	var profiles := _get_boss_profiles_for_level(lvl)
