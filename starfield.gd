@@ -150,6 +150,19 @@ func set_sector_theme(level: int, is_boss: bool, is_boosting: bool) -> void:
 	_target_warp = 3.2 if is_boosting else (1.35 if is_boss else 1.0)
 	_target_boost_glow = 1.0 if is_boosting else 0.0
 
+func set_omega_phase(phase: int) -> void:
+	match phase:
+		2:
+			_target_col_a = Color(0.35, 0.04, 0.48, 1.0)
+			_target_col_b = Color(0.55, 0.06, 0.25, 1.0)
+			_target_core = Color(0.95, 0.25, 0.90, 1.0)
+			_target_warp = maxf(_target_warp, 1.85)
+		3:
+			_target_col_a = Color(0.56, 0.03, 0.12, 1.0)
+			_target_col_b = Color(0.28, 0.02, 0.22, 1.0)
+			_target_core = Color(1.00, 0.78, 0.22, 1.0)
+			_target_warp = maxf(_target_warp, 2.45)
+
 func _process(delta: float) -> void:
 	# Smoothly transition warp speed & nebula palette
 	_warp_factor = lerpf(_warp_factor, _target_warp, minf(delta * 6.0, 1.0))
