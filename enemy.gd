@@ -52,6 +52,10 @@ var _mine_core: Polygon2D = null
 var _thruster: Line2D = null
 var _base_scale: Vector2 = Vector2.ONE
 var _punch_scale: float = 1.0
+var _boss_hp_root: Node2D = null
+var _boss_hp_fill: Polygon2D = null
+var _boss_hp_outline: Line2D = null
+var _boss_hp_width: float = 84.0
 
 static var _shared_add_mat: CanvasItemMaterial = null
 
@@ -301,7 +305,7 @@ func setup_boss_profile() -> void:
 			$Polygon2D.scale = Vector2(2.5, 2.5)
 			$Outline.scale = Vector2(2.5, 2.5)
 			$Outline.default_color = _accent_color
-			$CollisionShape2D.scale = Vector2(2.5, 2.5)
+			$CollisionShape2D.scale = Vector2(2.8, 2.7)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(0, -30), Vector2(30, -12), Vector2(30, 12), Vector2(0, 30), Vector2(-30, 12), Vector2(-30, -12)])
 			$Outline.points = PackedVector2Array([Vector2(0, -30), Vector2(30, -12), Vector2(30, 12), Vector2(0, 30), Vector2(-30, 12), Vector2(-30, -12), Vector2(0, -30)])
 			$Polygon2D.color = Color(0.08, 0.04, 0.15, 1.0)
@@ -326,7 +330,7 @@ func setup_boss_profile() -> void:
 			$Polygon2D.scale = Vector2(2.5, 2.5)
 			$Outline.scale = Vector2(2.5, 2.5)
 			$Outline.default_color = _accent_color
-			$CollisionShape2D.scale = Vector2(2.5, 2.5)
+			$CollisionShape2D.scale = Vector2(3.2, 2.7)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(0, 30), Vector2(-35, -20), Vector2(0, -8), Vector2(35, -20)])
 			$Outline.points = PackedVector2Array([Vector2(0, 30), Vector2(-35, -20), Vector2(0, -8), Vector2(35, -20), Vector2(0, 30)])
 			$Polygon2D.color = Color(0.15, 0.1, 0.02, 1.0)
@@ -351,7 +355,7 @@ func setup_boss_profile() -> void:
 			$Polygon2D.scale = Vector2(2.5, 2.5)
 			$Outline.scale = Vector2(2.5, 2.5)
 			$Outline.default_color = _accent_color
-			$CollisionShape2D.scale = Vector2(2.5, 2.5)
+			$CollisionShape2D.scale = Vector2(3.9, 2.5)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(-45, -15), Vector2(-45, 15), Vector2(-15, 22), Vector2(15, 22), Vector2(45, 15), Vector2(45, -15), Vector2(0, -25)])
 			$Outline.points = PackedVector2Array([Vector2(-45, -15), Vector2(-45, 15), Vector2(-15, 22), Vector2(15, 22), Vector2(45, 15), Vector2(45, -15), Vector2(0, -25), Vector2(-45, -15)])
 			$Polygon2D.color = Color(0.05, 0.02, 0.12, 1.0)
@@ -376,7 +380,7 @@ func setup_boss_profile() -> void:
 			$Polygon2D.scale = Vector2(2.6, 2.6)
 			$Outline.scale = Vector2(2.6, 2.6)
 			$Outline.default_color = _accent_color
-			$CollisionShape2D.scale = Vector2(2.6, 2.6)
+			$CollisionShape2D.scale = Vector2(3.5, 2.9)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(-35, -25), Vector2(-15, 0), Vector2(15, 0), Vector2(35, -25), Vector2(25, 25), Vector2(8, 12), Vector2(0, 30), Vector2(-8, 12), Vector2(-25, 25)])
 			$Outline.points = PackedVector2Array([Vector2(-35, -25), Vector2(-15, 0), Vector2(15, 0), Vector2(35, -25), Vector2(25, 25), Vector2(8, 12), Vector2(0, 30), Vector2(-8, 12), Vector2(-25, 25), Vector2(-35, -25)])
 			$Polygon2D.color = Color(0.16, 0.02, 0.02, 1.0)
@@ -410,9 +414,64 @@ func setup_boss_profile() -> void:
 		$Outline.default_color = _accent_color
 		_apply_glow_custom(Color(1.0, 0.0, 0.0, 0.55), $Outline.points, $Outline.scale)
 		speed = 85.0
-		
+
+	_build_boss_hp_overlay()
 	if main_scene and main_scene.has_method("show_boss_health_bar"):
 		main_scene.show_boss_health_bar(max_health, boss_display_name)
+
+func _build_boss_hp_overlay() -> void:
+	if _boss_hp_root and is_instance_valid(_boss_hp_root):
+		_boss_hp_root.queue_free()
+	_boss_hp_root = Node2D.new()
+	_boss_hp_root.name = "BossHPOverlay"
+	_boss_hp_root.z_index = 6
+	var y_off := -94.0 if (boss_profile == 4 or is_in_group("final_boss")) else (-84.0 if boss_profile == 1 else -76.0)
+	_boss_hp_root.position = Vector2(0.0, y_off)
+	_boss_hp_width = 110.0 if is_in_group("final_boss") else 84.0
+	var hw := _boss_hp_width * 0.5
+	var hh := 3.5
+
+	var bg := Polygon2D.new()
+	bg.color = Color(0.02, 0.03, 0.08, 0.85)
+	bg.polygon = PackedVector2Array([Vector2(-hw, -hh), Vector2(hw, -hh), Vector2(hw, hh), Vector2(-hw, hh)])
+	_boss_hp_root.add_child(bg)
+
+	_boss_hp_fill = Polygon2D.new()
+	_boss_hp_fill.color = _accent_color
+	_boss_hp_fill.polygon = PackedVector2Array([Vector2(0.0, -hh + 1.0), Vector2(_boss_hp_width - 2.0, -hh + 1.0), Vector2(_boss_hp_width - 2.0, hh - 1.0), Vector2(0.0, hh - 1.0)])
+	_boss_hp_fill.position = Vector2(-hw + 1.0, 0.0)
+	_boss_hp_root.add_child(_boss_hp_fill)
+
+	_boss_hp_outline = Line2D.new()
+	_boss_hp_outline.closed = true
+	_boss_hp_outline.width = 1.4
+	_boss_hp_outline.default_color = _accent_color
+	_boss_hp_outline.points = PackedVector2Array([Vector2(-hw, -hh), Vector2(hw, -hh), Vector2(hw, hh), Vector2(-hw, hh)])
+	_boss_hp_root.add_child(_boss_hp_outline)
+
+	add_child(_boss_hp_root)
+	_refresh_boss_hp_overlay()
+
+func _refresh_boss_hp_overlay() -> void:
+	if not _boss_hp_root or not is_instance_valid(_boss_hp_root):
+		return
+	if health <= 0:
+		_boss_hp_root.visible = false
+		return
+	_boss_hp_root.visible = true
+	var ratio := clampf(float(health) / float(maxi(1, max_health)), 0.0, 1.0)
+	if _boss_hp_fill and is_instance_valid(_boss_hp_fill):
+		_boss_hp_fill.scale.x = maxf(ratio, 0.02)
+		if is_boss_shielded:
+			_boss_hp_fill.color = Color(0.0, 0.94, 1.0, 1.0)
+		elif ratio <= 0.25:
+			_boss_hp_fill.color = Color(1.0, 0.16, 0.22, 1.0)
+		elif ratio <= 0.5:
+			_boss_hp_fill.color = Color(1.0, 0.65, 0.10, 1.0)
+		else:
+			_boss_hp_fill.color = _accent_color
+	if _boss_hp_outline and is_instance_valid(_boss_hp_outline):
+		_boss_hp_outline.default_color = Color(0.0, 0.94, 1.0, 1.0) if is_boss_shielded else _accent_color
 
 func _physics_process(delta: float) -> void:
 	time_elapsed += delta
@@ -500,10 +559,14 @@ func _physics_process(delta: float) -> void:
 				if boss_main and "active_bosses" in boss_main:
 					current_active = boss_main.active_bosses
 					
-				if current_active >= 2:
-					swing_width *= 0.4
-					
-				position.x = spawn_x + sin(boss_hover_timer * swing_speed) * swing_width
+				if current_active >= 3:
+					swing_width *= 0.25
+				elif current_active == 2:
+					swing_width *= 0.38
+
+				var next_x: float = spawn_x + sin(boss_hover_timer * swing_speed) * swing_width
+				var margin: float = 96.0 if boss_profile == 3 else 78.0
+				position.x = clampf(next_x, margin, 720.0 - margin)
 		_: # Normal, Fast, Heavy
 			if velocity != Vector2.ZERO:
 				position += velocity * delta
@@ -593,7 +656,9 @@ func toggle_goliath_shield() -> void:
 					$Outline.default_color = Color(1.0, 0.8, 0.0, 1.0)
 					$Outline.width = 2.2
 					_apply_glow_custom(Color(1.0, 0.8, 0.0, 0.42), $Outline.points, $Outline.scale)
+					_refresh_boss_hp_overlay()
 			)
+		_refresh_boss_hp_overlay()
 
 func carrier_spawn_fighter() -> void:
 	var parent := get_parent()
@@ -688,6 +753,7 @@ func take_damage(amount: int = 1) -> void:
 	
 	# Sync Boss HP
 	if enemy_type == 5:
+		_refresh_boss_hp_overlay()
 		if main_scene and main_scene.has_method("update_boss_health"):
 			main_scene.update_boss_health(health, max_health)
 			
