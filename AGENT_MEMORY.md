@@ -129,6 +129,11 @@
   - **Higher-Stage Boss Evolutions (`Stages 15–49`):**
     - Upgraded `Stages 15+` capital bosses with spinning octagonal **`BossAuraRing`**, enraged shockwave + hit-stop corona transitions, enhanced attacks (**Vanguard `21+`/`25+`** 4-way X-spread & enraged Kamikazes, **Goliath `18+`/`25+`** shield ring VFX & 5-way fan, **Carrier `25+`/`28+`** 3-way homing & Drone spawns, **Dreadnought `28+`/`35+`** 10-way spiral bursts & alternating twin flanking beams), and raised `BossHPOverlay` clearance (`-88` / `-98`) cleanly above `BossAuraRing`.
 
+* **Hangar Ship `0` Visual Parity & Realistic Fleet Redesign (`ship_hangar.gd`, `menu_hero_stage.gd`, `main.gd`) (Verified):**
+  - Replaced `NEON FALCON` (Ship `0`) in `ship_hangar.gd::_falcon()` with an exact 1:1 visual match of `player.tscn` (swept teal delta fuselage, wing panel strakes, side engine nacelles, teardrop glass canopy + highlight, additive outer glow perimeter, and triple amber/gold boosters at `(0, 18)` + `(-20.5, 17)` / `(20.5, 17)`).
+  - Upgraded **only the visual models** (`polygons`, `lines`, `boosters`, preserving all names/stats/weapons/specials) across Ships `1–9` (`CRIMSON VIPER`, `VOID PHANTOM`, `SOLAR BLAZE`, `ICE SHARD`, `EMERALD WASP`, `PLASMA TITAN`, `STORM RAPTOR`, `OBSIDIAN REAPER`, `AURORA DRIFTER`) using layered dark stealth armor chines, recessed engine nacelles, cockpit specular glints, additive bloom trims, and a `2.15×` Hangar display scale.
+  - Added shared `ShipHangar.populate_ship_art()` + additive/antialiased rendering across `ship_hangar.gd`, `menu_hero_stage.gd`, and `main.gd` (`_build_playground_ship_art` & `_apply_equipped_ship_to_player`).
+
 ## 3. Active Tasks / Known Issues (TODO)
 * [x] Mobile touch emulation and aspect ratio protection configured.
 * [x] Redundant bottom bar removed from Main Menu.
@@ -143,6 +148,7 @@
 * [x] Signed Android APK rebuilt and verified after progression, destruction sequence & Sector Map overhaul (`NeonStarfighter.apk`).
 * [x] Stage 50 Omega Core 3-phase unique boss fight (`omega_core.tscn` / `omega_core.gd`), all-50-stage rulebook audit & signed Android APK verified.
 * [x] Stage 15–49 tiered enemies (`Orbital Lancer`, `Aegis Sentinel`, `Plasma Weaver`, `Rift Reaper`, `Elite` units, sector-specific squadrons & briefings) and escalated high-tier boss evolutions verified while preserving Stages 1–14 classic defaults.
+* [x] Hangar `NEON FALCON` (Ship 0) matched 1:1 to `player.tscn` default ship and Ships 1–9 visuals upgraded (`populate_ship_art()`, additive glow, `2.15×` Hangar scale).
 
 ## 4. Current Architecture Details
 * `main.tscn` / `main.gd` - Handles the Game State Machine (Menu, Map, Playing, Game Over, Victory, Settings, Ship Hangar, Ship Playground, Boss Test) and event-driven UI updates. Always preserve `%UniqueName` references.
@@ -153,6 +159,6 @@
 * `player.tscn` / `player.gd` - Player movement (`REST_Y_OFFSET = 215.0`), relative/direct multi-touch drag (`relative_touch_mode`) & double-tap input, banking, procedural `VFXOverlay` (hex shield aura, muzzle flash, wingtip ribbons, `_touch_ring`), bomb mechanics, and shooting timer.
 * `enemy.tscn` / `enemy.gd` - Enemies (`0..12`, including `Orbital Lancer`, `Aegis Sentinel`, `Plasma Weaver`, `Rift Reaper`, `is_elite` champions, stage-scaled attacks) and stage-based Boss profiles (`BossAuraRing` on Stages 15+, additive glow, facets, thrusters, rage phases, per-boss `BossHPOverlay` bars, and impact feedback).
 * `omega_core.tscn` / `omega_core.gd` - Dedicated Stage 50 Phase-2 Final Boss (`THE OMEGA CORE`) with rotating outer armor ring, destructible flanking shield pylons, Double-Helix bullet corridor, Gravity Mines, Overheat 2× Crit windows, `SAFE` beam sweeps, and Supernova finale.
-* `ship_hangar.gd` - Attached to `%ShipHangarScreen`. Defines 10 procedural ships with weapon/visual profiles, centered preview pivot, and glassmorphic stat chips.
+* `ship_hangar.gd` - Attached to `%ShipHangarScreen`. Defines 10 procedural ships with weapon/visual profiles, shared `populate_ship_art()` additive/antialiased vector renderer, centered `2.15×` preview pivot, and glassmorphic stat chips.
 
 *(Agent Note: Update this file continually as architecture evolves and new major features are shipped!)*
