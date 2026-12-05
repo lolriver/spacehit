@@ -111,6 +111,12 @@
   1. **Stage 50 Phase 2 (`THE OMEGA CORE`) Fix (`main.gd`):** Fixed race in `on_boss_defeated()` where `spawn_timer` stayed active during the Phase 1 → Phase 2 transition, spawning `THE OMEGA CORE` prematurely during `boss_panel`'s fade-out tween so `boss_panel.hide()` erased Omega Core's health bar for the rest of the fight. Stopped `spawn_timer`, locked `_boss_spawn_queued`, tracked `_boss_panel_fading` & `_boss_wave_max_hp`, and tracked all `boss_panel` tweens in `boss_entrance_tween`. Multi-boss HUD percentage now counts down monotonically against `_boss_wave_max_hp`.
   2. **Per-Boss Life Bars & Hitboxes (`enemy.gd`, `player.gd`):** Added `BossHPOverlay` directly above every boss ship (`_build_boss_hp_overlay()` / `_refresh_boss_hp_overlay()`), expanded boss collision scales to match full wing geometry, clamped 2/3-boss formation X bounds inside 720px, scaled starting `weapon_level` (`2` at Stage 20+, `3` at Stage 35+) in `reset_player_stats()` & `advance_level()`, updated `update_mission_intel()` with explicit boss counts across Stages 1–50, and added Stage 48 to `BOSS_TEST_LEVELS`.
 
+* **Stage 50 Unique Final Boss — "THE OMEGA CORE: Singularity Architect" (`omega_core.tscn`, `omega_core.gd`, `starfield.gd`, `main.gd`):**
+  - Replaced the Stage-20 Dreadnought clone on Stage 50 Phase 2 with a dedicated procedural 3-ring rotating citadel (`omega_core.gd` / `omega_core.tscn`, `675 HP` = 3× armor) implementing 3 escalating mobile-portrait sub-phases:
+    1. **Sub-Phase 1 (100% → 66% HP):** Destructible `LeftShieldPylon` / `RightShieldPylon` (`55 HP` each, 2× transfer damage) projecting a front energy barrier, paired with Twin Rail Prison beams.
+    2. **Sub-Phase 2 (66% → 33% HP):** Shatters and ejects outer 6 Aegis armor plates (`_shatter_outer_plates()`), shifts starfield to Singularity Violet (`starfield.set_omega_phase(2)`), fires weaving Double-Helix plasma corridors + Gravity Mine arcs.
+    3. **Sub-Phase 3 (33% → 0% HP):** Ignites warp-speed crimson-gold starfield (`set_omega_phase(3)`), crackling lightning arcs, timed golden **Overheat 2× Crit** windows, alternating Inside-Out/Outside-In `Safe` floor-bracketed beam sweeps, and a Supernova implosion climax into `STATE_VICTORY`.
+
 ## 3. Active Tasks / Known Issues (TODO)
 * [x] Mobile touch emulation and aspect ratio protection configured.
 * [x] Redundant bottom bar removed from Main Menu.
@@ -123,6 +129,7 @@
 * [x] Home screen Hero Ship Showcase, vector icons, slim non-blocking HUD, and anti-occlusion Relative Touch Steering verified (headless checks + live 720x1280 PNG screenshots).
 * [x] Stage 20/25/48 boss spawning, spawn-rate scaling, multi-boss tracking, destruction sequence cinematics, upgraded LevelComplete, and Holographic Sector Map UI verified (`ALL_VFX_AND_UI_CHECKS_PASSED`).
 * [x] Signed Android APK rebuilt and verified after progression, destruction sequence & Sector Map overhaul (`NeonStarfighter.apk`).
+* [x] Stage 50 Omega Core 3-phase unique boss fight (`omega_core.tscn` / `omega_core.gd`), all-50-stage rulebook audit & signed Android APK verified.
 
 ## 4. Current Architecture Details
 * `main.tscn` / `main.gd` - Handles the Game State Machine (Menu, Map, Playing, Game Over, Victory, Settings, Ship Hangar, Ship Playground, Boss Test) and event-driven UI updates. Always preserve `%UniqueName` references.
@@ -131,7 +138,8 @@
 * `vfx_manager.gd` - `VFXManager` node created by `main.gd`. Owns `GameCamera`, camera trauma/hit-stop, floating text, hit sparks/rings, combo tracking (`combo_changed`), chromatic shockwaves, overdrive speed-lines, and damage vignette. Respects `vfx_quality_high`.
 * `shaders/` - Procedural GL Compatibility shaders: `space_nebula.gdshader`, `planet.gdshader`, `shockwave.gdshader`, `overdrive_fx.gdshader`, and `ui_holo.gdshader`.
 * `player.tscn` / `player.gd` - Player movement (`REST_Y_OFFSET = 215.0`), relative/direct multi-touch drag (`relative_touch_mode`) & double-tap input, banking, procedural `VFXOverlay` (hex shield aura, muzzle flash, wingtip ribbons, `_touch_ring`), bomb mechanics, and shooting timer.
-* `enemy.tscn` / `enemy.gd` - Enemies and stage-based Boss profiles with additive glow, facets, thrusters, rage phases, and impact feedback.
+* `enemy.tscn` / `enemy.gd` - Enemies and stage-based Boss profiles with additive glow, facets, thrusters, rage phases, per-boss `BossHPOverlay` bars, and impact feedback.
+* `omega_core.tscn` / `omega_core.gd` - Dedicated Stage 50 Phase-2 Final Boss (`THE OMEGA CORE`) with rotating outer armor ring, destructible flanking shield pylons, Double-Helix bullet corridor, Gravity Mines, Overheat 2× Crit windows, `SAFE` beam sweeps, and Supernova finale.
 * `ship_hangar.gd` - Attached to `%ShipHangarScreen`. Defines 10 procedural ships with weapon/visual profiles, centered preview pivot, and glassmorphic stat chips.
 
 *(Agent Note: Update this file continually as architecture evolves and new major features are shipped!)*
