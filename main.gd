@@ -2926,36 +2926,7 @@ func _build_playground_ship_art(ship_data: Dictionary) -> void:
 	playground_ship_art.scale = Vector2.ONE * ship_data.get("scale", 1.0)
 	player.add_child(playground_ship_art)
 
-	for poly in ship_data["polygons"]:
-		var p := Polygon2D.new()
-		p.polygon = poly["points"]
-		p.color = poly["color"]
-		p.z_index = int(poly["z"])
-		playground_ship_art.add_child(p)
-
-	for ln in ship_data["lines"]:
-		var l := Line2D.new()
-		l.points = ln["points"]
-		l.default_color = ln["color"]
-		l.width = float(ln["width"])
-		l.z_index = int(ln["z"])
-		playground_ship_art.add_child(l)
-
-	playground_ship_boosters.clear()
-	var flame_base: Color = ship_data.get("flame_base", Color(1, 0.45, 0))
-	var flame_core: Color = ship_data.get("flame_core", Color(1, 0.9, 0.4))
-	for b in ship_data["boosters"]:
-		var main := Line2D.new()
-		main.z_index = 5
-		playground_ship_art.add_child(main)
-		var core := Line2D.new()
-		core.z_index = 6
-		playground_ship_art.add_child(core)
-		playground_ship_boosters.append({
-			"main": main, "core": core,
-			"x": float(b["x"]), "y": float(b["y"]), "w": float(b["w"]),
-			"base": flame_base, "core_c": flame_core
-		})
+	playground_ship_boosters = ship_hangar.populate_ship_art(playground_ship_art, ship_data, true)
 
 func _clear_playground_ship_art() -> void:
 	if playground_ship_art and is_instance_valid(playground_ship_art):
@@ -3004,36 +2975,7 @@ func _apply_equipped_ship_to_player() -> void:
 	campaign_ship_art.scale = Vector2.ONE * float(ship_data.get("scale", 1.0))
 	player.add_child(campaign_ship_art)
 
-	for poly in ship_data["polygons"]:
-		var p := Polygon2D.new()
-		p.polygon = poly["points"]
-		p.color = poly["color"]
-		p.z_index = int(poly["z"])
-		campaign_ship_art.add_child(p)
-
-	for ln in ship_data["lines"]:
-		var l := Line2D.new()
-		l.points = ln["points"]
-		l.default_color = ln["color"]
-		l.width = float(ln["width"])
-		l.z_index = int(ln["z"])
-		campaign_ship_art.add_child(l)
-
-	campaign_ship_boosters.clear()
-	var flame_base: Color = ship_data.get("flame_base", Color(1, 0.45, 0))
-	var flame_core: Color = ship_data.get("flame_core", Color(1, 0.9, 0.4))
-	for b in ship_data["boosters"]:
-		var main := Line2D.new()
-		main.z_index = 5
-		campaign_ship_art.add_child(main)
-		var core := Line2D.new()
-		core.z_index = 6
-		campaign_ship_art.add_child(core)
-		campaign_ship_boosters.append({
-			"main": main, "core": core,
-			"x": float(b["x"]), "y": float(b["y"]), "w": float(b["w"]),
-			"base": flame_base, "core_c": flame_core
-		})
+	campaign_ship_boosters = ship_hangar.populate_ship_art(campaign_ship_art, ship_data, true)
 
 	player.custom_boosters = campaign_ship_boosters
 	player.speed_multiplier = float(ship_data.get("speed_mult", 1.0))
