@@ -36,12 +36,17 @@ func set_ship_design(design: Dictionary) -> void:
 	var base_scale: float = float(design.get("scale", 1.0))
 	_pivot.scale = Vector2.ONE * (base_scale * 2.15)
 
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
 	for poly in design.get("polygons", []):
 		var p := Polygon2D.new()
 		p.polygon = poly["points"]
 		p.color = poly["color"]
 		p.antialiased = true
 		p.z_index = int(poly.get("z", 0))
+		if poly.get("additive", false):
+			p.material = add_mat
 		_pivot.add_child(p)
 
 	for ln in design.get("lines", []):
@@ -53,10 +58,9 @@ func set_ship_design(design: Dictionary) -> void:
 		l.begin_cap_mode = Line2D.LINE_CAP_ROUND
 		l.end_cap_mode = Line2D.LINE_CAP_ROUND
 		l.z_index = int(ln.get("z", 1))
+		if ln.get("additive", false):
+			l.material = add_mat
 		_pivot.add_child(l)
-
-	var add_mat := CanvasItemMaterial.new()
-	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	var flame_base: Color = design.get("flame_base", Color(1.0, 0.45, 0.0, 0.85))
 	var flame_core: Color = design.get("flame_core", Color(1.0, 0.9, 0.4, 0.95))
 	for b in design.get("boosters", []):
