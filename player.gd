@@ -240,6 +240,7 @@ func reset_player_stats(level: int = 1) -> void:
 	lives = max_lives
 	shield = max_shield
 	boost = max_boost
+	weapon_level = 3 if level >= 35 else (2 if level >= 20 else 1)
 	bombs = 1
 	is_invulnerable = false
 	is_boosting = false
