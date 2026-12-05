@@ -43,13 +43,21 @@ var spawn_x: float = 0.0
 var charge_timer: float = 0.0
 var charge_direction: Vector2 = Vector2.ZERO
 
-# Stealth & Drone parameters
+# Stealth, Lancer & Tiered Visual Parameters
+@export var is_elite: bool = false
 var stealth_fade_timer: float = 0.0
 var stealth_is_fading_in: bool = false
 var _spin_speed: float = 0.0
 var _accent_color: Color = Color(1.0, 0.5, 0.2, 1.0)
 var _mine_core: Polygon2D = null
 var _thruster: Line2D = null
+var _elite_halo: Line2D = null
+var _boss_aura_ring: Line2D = null
+var _telegraph_line: Line2D = null
+var _stage_tier_level: int = 1
+var _lancer_state: int = 0
+var _lancer_timer: float = 0.0
+var _dread_alt_beam: bool = false
 var _base_scale: Vector2 = Vector2.ONE
 var _punch_scale: float = 1.0
 var _boss_hp_root: Node2D = null
@@ -94,8 +102,9 @@ func _ready() -> void:
 
 func setup_type_properties() -> void:
 	var main_scene = _get_main()
-	var lvl = main_scene.current_level if main_scene and "current_level" in main_scene else 1
-	var hp_bonus = 0
+	var lvl: int = int(main_scene.current_level) if main_scene and "current_level" in main_scene else 1
+	_stage_tier_level = lvl
+	var hp_bonus: int = 0
 	if lvl >= 15:
 		hp_bonus = int((lvl - 15) / 10.0) # 1 extra hp every 10 levels after 15
 		
@@ -153,6 +162,13 @@ func setup_type_properties() -> void:
 			var target_x = player_node.global_position.x if player_node else spawn_x
 			charge_direction = Vector2(target_x - position.x, 1000.0).normalized()
 			rotation = charge_direction.angle() - PI * 0.5
+			if lvl >= 20:
+				_telegraph_line = Line2D.new()
+				_telegraph_line.width = 1.8
+				_telegraph_line.material = _get_add_mat()
+				_telegraph_line.default_color = Color(0.0, 1.0, 0.85, 0.48)
+				_telegraph_line.points = PackedVector2Array([Vector2.ZERO, Vector2(0, 920)])
+				add_child(_telegraph_line)
 		4: # TYPE_FIGHTER
 			max_health = 2 + hp_bonus
 			health = 2 + hp_bonus
@@ -220,16 +236,67 @@ func setup_type_properties() -> void:
 			_apply_glow_custom(Color(0.15, 1.0, 0.3, 0.45), $Outline.points, Vector2(1.0, 1.0))
 			_hide_cracks()
 			_add_thruster(Vector2(0, -12), _accent_color, 3.0, 14.0)
+			if lvl >= 35:
+				var lock_ring := Line2D.new()
+				lock_ring.closed = true
+				lock_ring.width = 1.3
+				lock_ring.material = _get_add_mat()
+				lock_ring.default_color = Color(0.15, 1.0, 0.3, 0.55)
+				var lpts := PackedVector2Array()
+				for k in range(12):
+					var la := TAU * float(k) / 12.0
+					lpts.append(Vector2(cos(la), sin(la)) * 20.0)
+				lock_ring.points = lpts
+				add_child(lock_ring)
 			
 			var t = Timer.new()
 			t.wait_time = 0.65
 			t.autostart = true
 			t.timeout.connect(drone_shoot)
 			add_child(t)
+		9: # TYPE_LANCER (Orbital sniper unlocked at Stage 28+: pauses, telegraphs beam, dashes down)
+			max_health = 3 + hp_bonus
+			health = max_health
+			_accent_color = Color(0.35, 0.92, 1.0, 1.0)
+			$Polygon2D.scale = Vector2(1.25, 1.25)
+			$Outline.scale = Vector2(1.25, 1.25)
+			$Outline.default_color = _accent_color
+			$CollisionShape2D.scale = Vector2(1.25, 1.25)
+			$Polygon2D.polygon = PackedVector2Array([Vector2(0, 22), Vector2(14, -4), Vector2(6, -18), Vector2(-6, -18), Vector2(-14, -4)])
+			$Outline.points = PackedVector2Array([Vector2(0, 22), Vector2(14, -4), Vector2(6, -18), Vector2(-6, -18), Vector2(-14, -4), Vector2(0, 22)])
+			$Polygon2D.color = Color(0.05, 0.14, 0.24, 1.0)
+			_apply_facet_custom(Color(0.18, 0.52, 0.72, 0.88), PackedVector2Array([Vector2(0, 12), Vector2(7, -3), Vector2(0, -11), Vector2(-7, -3)]), Vector2(1.25, 1.25))
+			_apply_glow_custom(Color(0.35, 0.92, 1.0, 0.48), $Outline.points, Vector2(1.25, 1.25))
+			_hide_cracks()
+			_add_thruster(Vector2(0, -18), Color(0.3, 0.9, 1.0, 0.92), 4.0, 20.0)
+			_lancer_state = 0
+			_lancer_timer = randf_range(0.55, 0.95)
 		5: # TYPE_BOSS (Stage-based profiles)
 			_hide_cracks()
 			_hide_facet()
 			setup_boss_profile()
+
+	if is_elite and enemy_type != 5:
+		_apply_elite_upgrade()
+
+func _apply_elite_upgrade() -> void:
+	max_health += 2
+	health = max_health
+	_accent_color = Color(1.0, 0.78, 0.18, 1.0)
+	if has_node("Outline"):
+		$Outline.default_color = Color(1.0, 0.85, 0.25, 1.0)
+		_apply_glow_custom(Color(1.0, 0.65, 0.12, 0.55), $Outline.points, $Outline.scale)
+	_elite_halo = Line2D.new()
+	_elite_halo.closed = true
+	_elite_halo.width = 2.0
+	_elite_halo.material = _get_add_mat()
+	_elite_halo.default_color = Color(1.0, 0.82, 0.2, 0.82)
+	var r: float = 34.0 * maxf($Polygon2D.scale.x, 1.0)
+	_elite_halo.points = PackedVector2Array([
+		Vector2(0, -r), Vector2(r * 0.72, -r * 0.72), Vector2(r, 0), Vector2(r * 0.72, r * 0.72),
+		Vector2(0, r), Vector2(-r * 0.72, r * 0.72), Vector2(-r, 0), Vector2(-r * 0.72, -r * 0.72)
+	])
+	add_child(_elite_halo)
 
 func _add_thruster(anchor: Vector2, col: Color, w: float, length: float) -> void:
 	_thruster = Line2D.new()
@@ -416,8 +483,31 @@ func setup_boss_profile() -> void:
 		speed = 85.0
 
 	_build_boss_hp_overlay()
+	# Higher-stage bosses (Stage 15+) gain rotating orbital reactor halo; Stages 5 & 10 remain classic default
+	if main_scene and int(main_scene.current_level) >= 15:
+		_build_boss_aura_ring()
 	if main_scene and main_scene.has_method("show_boss_health_bar"):
 		main_scene.show_boss_health_bar(max_health, boss_display_name)
+
+func _build_boss_aura_ring() -> void:
+	if _boss_aura_ring and is_instance_valid(_boss_aura_ring):
+		_boss_aura_ring.queue_free()
+	_boss_aura_ring = Line2D.new()
+	_boss_aura_ring.name = "BossAuraRing"
+	_boss_aura_ring.closed = true
+	_boss_aura_ring.z_index = -2
+	_boss_aura_ring.width = 2.4
+	_boss_aura_ring.material = _get_add_mat()
+	_boss_aura_ring.default_color = Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.52)
+	var pts := PackedVector2Array()
+	var outer_r := 92.0 if boss_profile == 4 else 84.0
+	var inner_r := outer_r * 0.80
+	for i in range(16):
+		var ang := TAU * float(i) / 16.0
+		var rad := outer_r if (i % 2 == 0) else inner_r
+		pts.append(Vector2(cos(ang), sin(ang)) * rad)
+	_boss_aura_ring.points = pts
+	add_child(_boss_aura_ring)
 
 func _build_boss_hp_overlay() -> void:
 	if _boss_hp_root and is_instance_valid(_boss_hp_root):
@@ -425,7 +515,7 @@ func _build_boss_hp_overlay() -> void:
 	_boss_hp_root = Node2D.new()
 	_boss_hp_root.name = "BossHPOverlay"
 	_boss_hp_root.z_index = 6
-	var y_off := -94.0 if (boss_profile == 4 or is_in_group("final_boss")) else (-84.0 if boss_profile == 1 else -76.0)
+	var y_off := -98.0 if (boss_profile == 4 or is_in_group("final_boss")) else -88.0
 	_boss_hp_root.position = Vector2(0.0, y_off)
 	_boss_hp_width = 110.0 if is_in_group("final_boss") else 84.0
 	var hw := _boss_hp_width * 0.5
@@ -501,15 +591,39 @@ func _physics_process(delta: float) -> void:
 
 	if _thruster and is_instance_valid(_thruster):
 		_thruster.scale.y = randf_range(0.75, 1.3)
-	
+
+	if _elite_halo and is_instance_valid(_elite_halo):
+		_elite_halo.rotation += 2.6 * delta
+
+	if _boss_aura_ring and is_instance_valid(_boss_aura_ring):
+		var aura_spd := 2.1 if is_in_group("enraged") else 0.95
+		_boss_aura_ring.rotation += aura_spd * delta
+
 	match enemy_type:
 		3: # Kamikaze
 			if charge_timer > 0.0:
 				charge_timer -= delta
 				modulate = Color(3.0, 3.0, 3.0, 1.0) if Engine.get_frames_drawn() % 4 < 2 else Color.WHITE
 			else:
+				if _telegraph_line and is_instance_valid(_telegraph_line):
+					_telegraph_line.queue_free()
+					_telegraph_line = null
 				modulate = Color.WHITE
 				position += charge_direction * speed * 2.2 * delta
+		9: # Orbital Lancer (pause, lock beam telegraph, then dive)
+			if _lancer_state == 0:
+				position.y += speed * 1.15 * delta
+				_lancer_timer -= delta
+				if position.y >= 115.0 and (_lancer_timer <= 0.0 or position.y >= 265.0):
+					_lancer_state = 1
+					_lancer_timer = 1.25
+					_fire_lancer_beam()
+			elif _lancer_state == 1:
+				_lancer_timer -= delta
+				if _lancer_timer <= 0.0:
+					_lancer_state = 2
+			else:
+				position.y += speed * 1.85 * delta
 		4: # Fighter (Zig-zag + banking)
 			position.y += speed * delta
 			position.x = spawn_x + sin(time_elapsed * 4.0) * 80.0
@@ -576,10 +690,31 @@ func _physics_process(delta: float) -> void:
 func fighter_shoot() -> void:
 	var parent := get_parent()
 	if bullet_scene and parent and get_tree().paused == false:
-		var b = bullet_scene.instantiate()
-		b.global_position = global_position + Vector2(0, 20)
-		b.speed = 500.0
-		parent.add_child(b)
+		if _stage_tier_level >= 26:
+			for sx in [-55.0, 55.0]:
+				var b = bullet_scene.instantiate()
+				b.global_position = global_position + Vector2(signf(sx) * 10.0, 18)
+				b.velocity = Vector2(sx, 500.0)
+				if b.has_method("set_bullet_color"):
+					b.set_bullet_color(Color(1.0, 0.25, 0.72, 1.0))
+				parent.add_child(b)
+		else:
+			var b = bullet_scene.instantiate()
+			b.global_position = global_position + Vector2(0, 20)
+			b.speed = 500.0
+			parent.add_child(b)
+
+func _fire_lancer_beam() -> void:
+	var parent := get_parent()
+	if parent and get_tree().paused == false:
+		var beam_res := _get_beam_scene()
+		if beam_res:
+			var b = beam_res.instantiate()
+			b.position = Vector2(position.x, position.y + 24.0)
+			b.warning_time = 0.80
+			b.active_time = 0.42
+			b.scale.x = 0.36
+			parent.add_child(b)
 
 func drone_shoot() -> void:
 	var parent := get_parent()
@@ -594,6 +729,11 @@ func drone_shoot() -> void:
 func stealth_shoot() -> void:
 	var parent := get_parent()
 	if bullet_scene and parent and get_tree().paused == false:
+		if _stage_tier_level >= 35:
+			var m := _get_main()
+			var v = m.get("vfx_manager") if m else null
+			if v and v.has_method("spawn_expanding_ring"):
+				v.spawn_expanding_ring(global_position, Color(0.45, 0.72, 1.0, 0.85), 10.0, 2.8, 0.22, 1.8)
 		# 3-way spread stream
 		for i in range(3):
 			var b = bullet_scene.instantiate()
@@ -604,22 +744,31 @@ func stealth_shoot() -> void:
 				b.set_bullet_color(Color(0.45, 0.72, 1.0, 1.0))
 			parent.add_child(b)
 
-# Boss-specific firing profiles
+# Boss-specific firing profiles (Stages 5 & 10 keep classic defaults; 15+ escalate visually & mechanically)
 func boss_shoot() -> void:
 	var parent := get_parent()
 	if bullet_scene and parent and get_tree().paused == false:
-		for i in range(2):
-			var b = bullet_scene.instantiate()
-			b.global_position = global_position + Vector2(-40 if i == 0 else 40, 30)
-			var side_dir = -80.0 if i == 0 else 80.0
-			b.velocity = Vector2(side_dir, 480.0)
-			parent.add_child(b)
+		if _stage_tier_level >= 21:
+			for sx in [-130.0, -45.0, 45.0, 130.0]:
+				var b = bullet_scene.instantiate()
+				b.global_position = global_position + Vector2(signf(sx) * 28.0, 30)
+				b.velocity = Vector2(sx, 490.0)
+				if b.has_method("set_bullet_color"):
+					b.set_bullet_color(Color(1.0, 0.16, 0.62, 1.0))
+				parent.add_child(b)
+		else:
+			for i in range(2):
+				var b = bullet_scene.instantiate()
+				b.global_position = global_position + Vector2(-40 if i == 0 else 40, 30)
+				var side_dir = -80.0 if i == 0 else 80.0
+				b.velocity = Vector2(side_dir, 480.0)
+				parent.add_child(b)
 
 func boss_spawn_meteor() -> void:
 	var parent := get_parent()
 	if parent and get_tree().paused == false:
 		var meteor = _get_enemy_scene().instantiate()
-		meteor.enemy_type = 1 # TYPE_FAST
+		meteor.enemy_type = 3 if (_stage_tier_level >= 25 and is_in_group("enraged")) else 1
 		meteor.position = global_position + Vector2(randf_range(-80.0, 80.0), 30)
 		meteor.speed = randf_range(300.0, 450.0)
 		parent.add_child(meteor)
@@ -627,10 +776,10 @@ func boss_spawn_meteor() -> void:
 func goliath_shoot() -> void:
 	var parent := get_parent()
 	if bullet_scene and parent and get_tree().paused == false:
-		for i in range(3):
+		var spread := [-190.0, -95.0, 0.0, 95.0, 190.0] if _stage_tier_level >= 25 else [-150.0, 0.0, 150.0]
+		for side_x in spread:
 			var b = bullet_scene.instantiate()
 			b.global_position = global_position + Vector2(0, 30)
-			var side_x = -150.0 if i == 0 else (150.0 if i == 2 else 0.0)
 			b.velocity = Vector2(side_x, 480.0)
 			if b.has_method("set_bullet_color"):
 				b.set_bullet_color(Color(1.0, 0.8, 0.0, 1.0))
@@ -643,6 +792,11 @@ func toggle_goliath_shield() -> void:
 			$Outline.default_color = Color(0.0, 0.94, 1.0, 1.0) # Glowing Cyan shield
 			$Outline.width = 6.0
 			_apply_glow_custom(Color(0.0, 0.94, 1.0, 0.55), $Outline.points, $Outline.scale)
+			if _stage_tier_level >= 18:
+				var m = _get_main()
+				var v = m.get("vfx_manager") if m else null
+				if v:
+					v.spawn_expanding_ring(global_position, Color(0.0, 0.94, 1.0, 0.9), 24.0, 4.2, 0.28, 3.0)
 			modulate = Color(2.0, 2.0, 2.0, 1.0)
 			get_tree().create_timer(0.12).timeout.connect(func():
 				if is_instance_valid(self):
@@ -664,7 +818,7 @@ func carrier_spawn_fighter() -> void:
 	var parent := get_parent()
 	if parent and get_tree().paused == false:
 		var f = _get_enemy_scene().instantiate()
-		f.enemy_type = 4 # TYPE_FIGHTER
+		f.enemy_type = 8 if (_stage_tier_level >= 28 and randf() < 0.5) else 4
 		f.position = global_position + Vector2(randf_range(-100.0, 100.0), 30)
 		f.speed = randf_range(160.0, 220.0)
 		parent.add_child(f)
@@ -672,9 +826,10 @@ func carrier_spawn_fighter() -> void:
 func carrier_shoot_homing() -> void:
 	var parent := get_parent()
 	if bullet_scene and parent and get_tree().paused == false:
-		for i in range(2):
+		var offsets := [-75.0, 0.0, 75.0] if _stage_tier_level >= 25 else [-60.0, 60.0]
+		for ox in offsets:
 			var b = bullet_scene.instantiate()
-			b.global_position = global_position + Vector2(-60 if i == 0 else 60, 20)
+			b.global_position = global_position + Vector2(ox, 20)
 			b.is_homing = true
 			b.speed = 380.0
 			if b.has_method("set_bullet_color"):
@@ -686,15 +841,24 @@ func dreadnought_shoot_beam() -> void:
 	if parent and get_tree().paused == false:
 		var beam_scene = _get_beam_scene()
 		if beam_scene:
-			var b = beam_scene.instantiate()
-			b.position = Vector2(position.x, position.y + 40.0)
-			parent.add_child(b)
+			_dread_alt_beam = not _dread_alt_beam
+			if _stage_tier_level >= 35 and _dread_alt_beam:
+				for bx in [-135.0, 135.0]:
+					var b = beam_scene.instantiate()
+					b.position = Vector2(clampf(position.x + bx, 60.0, 660.0), position.y + 40.0)
+					parent.add_child(b)
+			else:
+				var b = beam_scene.instantiate()
+				b.position = Vector2(position.x, position.y + 40.0)
+				parent.add_child(b)
 
 func dreadnought_radial_burst() -> void:
 	var parent := get_parent()
 	if bullet_scene and parent and get_tree().paused == false:
-		for i in range(8):
-			var angle = i * (PI / 4.0)
+		var count := 10 if _stage_tier_level >= 28 else 8
+		var rot_offset := fmod(time_elapsed * 0.7, TAU) if _stage_tier_level >= 28 else 0.0
+		for i in range(count):
+			var angle := rot_offset + float(i) * (TAU / float(count))
 			var b = bullet_scene.instantiate()
 			b.global_position = global_position + Vector2(0, 30)
 			b.velocity = Vector2(cos(angle) * 400.0, sin(angle) * 400.0)
@@ -763,21 +927,27 @@ func take_damage(amount: int = 1) -> void:
 			speed *= 1.3
 			_accent_color = Color(1.0, 0.1, 0.1, 1.0)
 			
-			# Flash Red Outline
+			# Flash Red Outline & Aura Corona
 			$Outline.default_color = _accent_color
 			_apply_glow_custom(Color(1.0, 0.0, 0.0, 0.5), $Outline.points, $Outline.scale)
-			
+			if _boss_aura_ring and is_instance_valid(_boss_aura_ring):
+				_boss_aura_ring.default_color = Color(1.0, 0.82, 0.22, 0.88)
+				_boss_aura_ring.width = 3.2
+
 			# Increase fire rate of all timers
 			for child in get_children():
 				if child is Timer:
 					child.wait_time *= 0.6
-					
-			# Quick camera shake + rage popup
+
+			# Quick camera shake + rage popup + high-stage shockwave
 			if main_scene and "shake_intensity" in main_scene:
 				main_scene.shake_intensity = 15.0
 			if vfx:
 				vfx.spawn_floating_text(global_position + Vector2(0, -40), "BOSS ENRAGED!", Color(1.0, 0.2, 0.25), 1.2)
 				vfx.spawn_expanding_ring(global_position, Color(1.0, 0.1, 0.1, 0.9), 24.0, 4.5, 0.35, 3.5)
+				if _stage_tier_level >= 15:
+					vfx.spawn_shockwave(global_position, 0.036, 1.0)
+					vfx.hit_stop(0.045, 0.15)
 				
 	if health <= 0:
 		if main_scene and main_scene.has_method("add_score"):
@@ -790,11 +960,18 @@ func take_damage(amount: int = 1) -> void:
 				6: pts = 35 # Stealth Bomber
 				7: pts = 20 # Mine
 				8: pts = 30 # Drone
+				9: pts = 40 # Orbital Lancer
 				5:
 					# Scaled Boss Scores
 					pts = 100 * boss_profile
+			if is_elite and enemy_type != 5:
+				pts *= 2
 			if vfx and enemy_type != 5:
 				pts = vfx.register_kill(global_position, pts, _accent_color)
+				if is_elite:
+					vfx.spawn_expanding_ring(global_position, Color(1.0, 0.85, 0.22, 0.92), 14.0, 3.8, 0.28, 2.8)
+					vfx.spawn_hit_sparks(global_position, Color(1.0, 0.85, 0.22), 9)
+					vfx.add_trauma(0.22)
 			elif vfx and enemy_type == 5:
 				vfx.spawn_floating_text(global_position, "BOSS DESTROYED!", _accent_color, 1.35)
 			main_scene.add_score(pts)
@@ -860,12 +1037,12 @@ func spawn_fragments() -> void:
 	var parent := get_parent()
 	if not parent:
 		return
-	for i in range(2):
+	var dirs := [-1.0, 0.0, 1.0] if _stage_tier_level >= 28 else [-1.0, 1.0]
+	for side_dir in dirs:
 		var frag = _get_enemy_scene().instantiate()
 		frag.enemy_type = 0 # TYPE_NORMAL
 		frag.position = position
-		var side_dir = -1.0 if i == 0 else 1.0
-		frag.velocity = Vector2(side_dir * 120.0, speed * 1.1)
+		frag.velocity = Vector2(float(side_dir) * 135.0, speed * (1.22 if side_dir == 0.0 else 1.1))
 		parent.call_deferred("add_child", frag)
 
 func trigger_mine_explosion() -> void:
@@ -894,6 +1071,8 @@ func check_spawn_pickup() -> void:
 	
 	if enemy_type == 5:
 		spawn_chance = 1.0 # 100% chance on bosses
+	elif is_elite:
+		spawn_chance = maxf(spawn_chance, 0.55)
 	
 	if roll < spawn_chance:
 		var pickup_scene = _get_pickup_scene()
