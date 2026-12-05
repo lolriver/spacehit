@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3 uid="uid://omega50singularity"]
+
+[ext_resource type="Script" path="res://omega_core.gd" id="1_omega_core_gd"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_omega"]
+radius = 52.0
+
+[node name="OmegaCore" type="Area2D" groups=["enemies", "final_boss"]]
+collision_layer = 4
+collision_mask = 3
+script = ExtResource("1_omega_core_gd")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_omega")
