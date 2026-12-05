@@ -1,7 +1,7 @@
 extends Area2D
 
 @export var speed: float = 200.0
-@export var enemy_type: int = 0 # 0: Normal, 1: Fast, 2: Heavy, 3: Kamikaze, 4: Fighter, 5: Boss, 6: Stealth, 7: Mine, 8: Drone
+@export var enemy_type: int = 0 # 0: Normal, 1: Fast, 2: Heavy, 3: Kamikaze, 4: Fighter, 5: Boss, 6: Stealth, 7: Mine, 8: Drone, 9: Lancer, 10: Aegis Sentinel, 11: Plasma Weaver, 12: Rift Reaper
 @export var explosion_scene: PackedScene = preload("res://explosion.tscn")
 @export var bullet_scene: PackedScene = preload("res://enemy_bullet.tscn")
 
@@ -58,6 +58,15 @@ var _stage_tier_level: int = 1
 var _lancer_state: int = 0
 var _lancer_timer: float = 0.0
 var _dread_alt_beam: bool = false
+var _sentinel_shield_active: bool = false
+var _sentinel_cycle_timer: float = 0.0
+var _sentinel_shield_ring: Line2D = null
+var _weaver_core: Polygon2D = null
+var _weaver_rot_step: int = 0
+var _reaper_state: int = 0
+var _reaper_timer: float = 0.0
+var _reaper_target_x: float = 360.0
+var _reaper_warp_count: int = 0
 var _base_scale: Vector2 = Vector2.ONE
 var _punch_scale: float = 1.0
 var _boss_hp_root: Node2D = null
@@ -271,6 +280,82 @@ func setup_type_properties() -> void:
 			_add_thruster(Vector2(0, -18), Color(0.3, 0.9, 1.0, 0.92), 4.0, 20.0)
 			_lancer_state = 0
 			_lancer_timer = randf_range(0.55, 0.95)
+		10: # TYPE_SENTINEL (Stages 30+: Armored cruiser with cycling cyan deflector barrier & amber 3-way fan)
+			max_health = 5 + hp_bonus
+			health = max_health
+			_accent_color = Color(1.0, 0.72, 0.14, 1.0)
+			$Polygon2D.scale = Vector2(1.38, 1.38)
+			$Outline.scale = Vector2(1.38, 1.38)
+			$Outline.default_color = _accent_color
+			$CollisionShape2D.scale = Vector2(1.38, 1.38)
+			$Polygon2D.polygon = PackedVector2Array([Vector2(0, 20), Vector2(22, 8), Vector2(18, -14), Vector2(8, -18), Vector2(-8, -18), Vector2(-18, -14), Vector2(-22, 8)])
+			$Outline.points = PackedVector2Array([Vector2(0, 20), Vector2(22, 8), Vector2(18, -14), Vector2(8, -18), Vector2(-8, -18), Vector2(-18, -14), Vector2(-22, 8), Vector2(0, 20)])
+			$Polygon2D.color = Color(0.20, 0.13, 0.04, 1.0)
+			_apply_facet_custom(Color(0.55, 0.36, 0.08, 0.85), PackedVector2Array([Vector2(0, 13), Vector2(12, 3), Vector2(8, -10), Vector2(-8, -10), Vector2(-12, 3)]), Vector2(1.38, 1.38))
+			_apply_glow_custom(Color(1.0, 0.72, 0.14, 0.50), $Outline.points, Vector2(1.38, 1.38))
+			_hide_cracks()
+			_add_thruster(Vector2(0, -18), Color(1.0, 0.75, 0.2, 0.9), 5.0, 20.0)
+			_sentinel_shield_active = false
+			_sentinel_cycle_timer = 1.05
+			_sentinel_shield_ring = Line2D.new()
+			_sentinel_shield_ring.name = "SentinelShieldRing"
+			_sentinel_shield_ring.closed = true
+			_sentinel_shield_ring.z_index = 2
+			_sentinel_shield_ring.width = 2.6
+			_sentinel_shield_ring.material = _get_add_mat()
+			_sentinel_shield_ring.default_color = Color(0.0, 0.95, 1.0, 0.88)
+			var sh_pts := PackedVector2Array()
+			for k in range(6):
+				var sa: float = TAU * float(k) / 6.0
+				sh_pts.append(Vector2(cos(sa), sin(sa)) * 34.0)
+			_sentinel_shield_ring.points = sh_pts
+			_sentinel_shield_ring.visible = false
+			add_child(_sentinel_shield_ring)
+		11: # TYPE_WEAVER (Stages 35+: Spinning violet prism firing alternating + / X plasma volleys & death shards)
+			max_health = 4 + hp_bonus
+			health = max_health
+			_accent_color = Color(0.84, 0.26, 1.0, 1.0)
+			_spin_speed = 1.85
+			$Polygon2D.scale = Vector2(1.28, 1.28)
+			$Outline.scale = Vector2(1.28, 1.28)
+			$Outline.default_color = _accent_color
+			$CollisionShape2D.scale = Vector2(1.28, 1.28)
+			$Polygon2D.polygon = PackedVector2Array([Vector2(0, 22), Vector2(7, 7), Vector2(22, 0), Vector2(7, -7), Vector2(0, -22), Vector2(-7, -7), Vector2(-22, 0), Vector2(-7, 7)])
+			$Outline.points = PackedVector2Array([Vector2(0, 22), Vector2(7, 7), Vector2(22, 0), Vector2(7, -7), Vector2(0, -22), Vector2(-7, -7), Vector2(-22, 0), Vector2(-7, 7), Vector2(0, 22)])
+			$Polygon2D.color = Color(0.16, 0.05, 0.24, 1.0)
+			_apply_facet_custom(Color(0.50, 0.14, 0.72, 0.85), PackedVector2Array([Vector2(0, 12), Vector2(12, 0), Vector2(0, -12), Vector2(-12, 0)]), Vector2(1.28, 1.28))
+			_apply_glow_custom(Color(0.84, 0.26, 1.0, 0.52), $Outline.points, Vector2(1.28, 1.28))
+			_hide_cracks()
+			_weaver_core = Polygon2D.new()
+			_weaver_core.name = "WeaverCore"
+			_weaver_core.z_index = 1
+			_weaver_core.material = _get_add_mat()
+			_weaver_core.color = Color(1.0, 0.45, 1.0, 0.92)
+			_weaver_core.polygon = PackedVector2Array([Vector2(0, -8), Vector2(8, 0), Vector2(0, 8), Vector2(-8, 0)])
+			add_child(_weaver_core)
+			var wt := Timer.new()
+			wt.wait_time = 1.55
+			wt.autostart = true
+			wt.timeout.connect(_weaver_shoot)
+			add_child(wt)
+		12: # TYPE_REAPER (Stages 40+: Crimson Singularity warp-interceptor that blinks across lanes & fires aimed snaps)
+			max_health = 5 + hp_bonus
+			health = max_health
+			_accent_color = Color(1.0, 0.16, 0.38, 1.0)
+			$Polygon2D.scale = Vector2(1.32, 1.32)
+			$Outline.scale = Vector2(1.32, 1.32)
+			$Outline.default_color = _accent_color
+			$CollisionShape2D.scale = Vector2(1.32, 1.32)
+			$Polygon2D.polygon = PackedVector2Array([Vector2(0, 24), Vector2(20, 4), Vector2(14, -18), Vector2(4, -8), Vector2(-4, -8), Vector2(-14, -18), Vector2(-20, 4)])
+			$Outline.points = PackedVector2Array([Vector2(0, 24), Vector2(20, 4), Vector2(14, -18), Vector2(4, -8), Vector2(-4, -8), Vector2(-14, -18), Vector2(-20, 4), Vector2(0, 24)])
+			$Polygon2D.color = Color(0.24, 0.03, 0.09, 1.0)
+			_apply_facet_custom(Color(0.68, 0.10, 0.24, 0.9), PackedVector2Array([Vector2(0, 14), Vector2(9, 0), Vector2(0, -5), Vector2(-9, 0)]), Vector2(1.32, 1.32))
+			_apply_glow_custom(Color(1.0, 0.16, 0.38, 0.56), $Outline.points, Vector2(1.32, 1.32))
+			_hide_cracks()
+			_add_thruster(Vector2(0, -10), Color(1.0, 0.22, 0.45, 0.95), 5.0, 22.0)
+			_reaper_state = 0
+			_reaper_warp_count = 0
+			_reaper_timer = randf_range(0.35, 0.65)
 		5: # TYPE_BOSS (Stage-based profiles)
 			_hide_cracks()
 			_hide_facet()
@@ -589,6 +674,16 @@ func _physics_process(delta: float) -> void:
 		var pulse := 0.8 + 0.45 * sin(time_elapsed * 10.0)
 		_mine_core.scale = Vector2(pulse, pulse)
 
+	if _weaver_core and is_instance_valid(_weaver_core):
+		var wpulse := 0.82 + 0.35 * sin(time_elapsed * 8.0)
+		_weaver_core.scale = Vector2(wpulse, wpulse)
+		_weaver_core.rotation -= 3.2 * delta
+
+	if _sentinel_shield_ring and is_instance_valid(_sentinel_shield_ring) and _sentinel_shield_ring.visible:
+		_sentinel_shield_ring.rotation -= 1.6 * delta
+		var spulse := 0.96 + 0.06 * sin(time_elapsed * 9.0)
+		_sentinel_shield_ring.scale = Vector2(spulse, spulse)
+
 	if _thruster and is_instance_valid(_thruster):
 		_thruster.scale.y = randf_range(0.75, 1.3)
 
@@ -624,6 +719,61 @@ func _physics_process(delta: float) -> void:
 					_lancer_state = 2
 			else:
 				position.y += speed * 1.85 * delta
+		10: # Aegis Sentinel (cycles deflecting cyan barrier and 3-way amber burst)
+			position.y += speed * 0.68 * delta
+			position.x = clampf(spawn_x + sin(time_elapsed * 2.1) * 42.0, 56.0, 664.0)
+			_sentinel_cycle_timer -= delta
+			if position.y > 880.0 and _sentinel_shield_active:
+				_sentinel_shield_active = false
+				if _sentinel_shield_ring:
+					_sentinel_shield_ring.visible = false
+				$Outline.default_color = Color(1.0, 0.72, 0.14, 1.0)
+			elif _sentinel_cycle_timer <= 0.0:
+				if _sentinel_shield_active or position.y > 880.0:
+					_sentinel_shield_active = false
+					_sentinel_cycle_timer = 2.0
+					if _sentinel_shield_ring:
+						_sentinel_shield_ring.visible = false
+					$Outline.default_color = Color(1.0, 0.72, 0.14, 1.0)
+					_apply_glow_custom(Color(1.0, 0.72, 0.14, 0.50), $Outline.points, $Outline.scale)
+					_sentinel_shoot()
+				else:
+					_sentinel_shield_active = true
+					_sentinel_cycle_timer = 1.25
+					if _sentinel_shield_ring:
+						_sentinel_shield_ring.visible = true
+					$Outline.default_color = Color(0.0, 0.95, 1.0, 1.0)
+					_apply_glow_custom(Color(0.0, 0.95, 1.0, 0.55), $Outline.points, $Outline.scale)
+					var m_sent := _get_main()
+					var v_sent = m_sent.get("vfx_manager") if m_sent else null
+					if v_sent and v_sent.has_method("spawn_expanding_ring"):
+						v_sent.spawn_expanding_ring(global_position, Color(0.0, 0.95, 1.0, 0.75), 14.0, 2.8, 0.22, 2.0)
+		11: # Plasma Weaver (smooth drift while spinning + firing alternating + / X turrets)
+			position.y += speed * 0.74 * delta
+		12: # Rift Reaper (approach, telegraph horizontal warp lane, phase-blink + snap volley)
+			match _reaper_state:
+				0:
+					position.y += speed * 1.1 * delta
+					_reaper_timer -= delta
+					if position.y >= 115.0 and (_reaper_timer <= 0.0 or position.y >= 240.0):
+						_reaper_state = 1
+						_start_reaper_warp_charge()
+				1:
+					modulate = Color(2.5, 1.1, 1.4, 1.0) if Engine.get_frames_drawn() % 4 < 2 else Color(1.0, 0.55, 0.7, 1.0)
+					_reaper_timer -= delta
+					if _reaper_timer <= 0.0:
+						_execute_reaper_warp()
+				2:
+					position.y += speed * 0.95 * delta
+					_reaper_timer -= delta
+					if _reaper_timer <= 0.0:
+						if _reaper_warp_count < 2 and position.y < 600.0:
+							_reaper_state = 1
+							_start_reaper_warp_charge()
+						else:
+							_reaper_state = 3
+				_:
+					position.y += speed * 1.55 * delta
 		4: # Fighter (Zig-zag + banking)
 			position.y += speed * delta
 			position.x = spawn_x + sin(time_elapsed * 4.0) * 80.0
@@ -714,6 +864,91 @@ func _fire_lancer_beam() -> void:
 			b.warning_time = 0.80
 			b.active_time = 0.42
 			b.scale.x = 0.36
+			parent.add_child(b)
+
+func _sentinel_shoot() -> void:
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
+		for sx in [-120.0, 0.0, 120.0]:
+			var b = bullet_scene.instantiate()
+			b.global_position = global_position + Vector2(signf(sx) * 14.0, 22.0)
+			b.velocity = Vector2(sx, 450.0)
+			if b.has_method("set_bullet_color"):
+				b.set_bullet_color(Color(1.0, 0.72, 0.14, 1.0))
+			parent.add_child(b)
+
+func _weaver_shoot() -> void:
+	if position.y < 40.0 or position.y > 920.0:
+		return
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
+		var base_ang: float = 0.0 if (_weaver_rot_step % 2 == 0) else PI * 0.25
+		_weaver_rot_step += 1
+		for i in range(4):
+			var ang: float = base_ang + float(i) * (PI * 0.5)
+			var b = bullet_scene.instantiate()
+			b.global_position = global_position + Vector2(cos(ang), sin(ang)) * 18.0
+			b.velocity = Vector2(cos(ang), sin(ang)) * 360.0
+			if b.has_method("set_bullet_color"):
+				b.set_bullet_color(Color(0.92, 0.28, 1.0, 1.0))
+			parent.add_child(b)
+
+func _start_reaper_warp_charge() -> void:
+	var m := _get_main()
+	var p = m.get_node_or_null("Player") if m else null
+	var px: float = p.global_position.x if p else 360.0
+	var dir: float = 1.0 if position.x < px else -1.0
+	var offset: float = dir * randf_range(145.0, 220.0)
+	var dest_x: float = position.x + offset
+	if dest_x < 68.0 or dest_x > 652.0:
+		dest_x = clampf(position.x - offset, 68.0, 652.0)
+	_reaper_target_x = dest_x
+	_reaper_timer = 0.52
+	if _telegraph_line and is_instance_valid(_telegraph_line):
+		_telegraph_line.queue_free()
+	_telegraph_line = Line2D.new()
+	_telegraph_line.width = 2.6
+	_telegraph_line.material = _get_add_mat()
+	_telegraph_line.default_color = Color(1.0, 0.18, 0.42, 0.72)
+	_telegraph_line.points = PackedVector2Array([Vector2.ZERO, Vector2(_reaper_target_x - position.x, 0.0)])
+	add_child(_telegraph_line)
+	var v = m.get("vfx_manager") if m else null
+	if v and v.has_method("spawn_expanding_ring"):
+		v.spawn_expanding_ring(Vector2(_reaper_target_x, position.y), Color(1.0, 0.18, 0.42, 0.75), 6.0, 3.0, 0.45, 2.2)
+
+func _execute_reaper_warp() -> void:
+	if _telegraph_line and is_instance_valid(_telegraph_line):
+		_telegraph_line.queue_free()
+		_telegraph_line = null
+	modulate = Color.WHITE
+	var m := _get_main()
+	var v = m.get("vfx_manager") if m else null
+	if v and v.has_method("spawn_expanding_ring"):
+		v.spawn_expanding_ring(global_position, Color(1.0, 0.18, 0.42, 0.8), 10.0, 3.2, 0.24, 2.2)
+	position.x = _reaper_target_x
+	if v and v.has_method("spawn_expanding_ring"):
+		v.spawn_expanding_ring(global_position, Color(1.0, 0.35, 0.55, 0.95), 14.0, 4.0, 0.28, 2.6)
+	_reaper_shoot()
+	_reaper_warp_count += 1
+	_reaper_state = 2
+	_reaper_timer = 1.25
+
+func _reaper_shoot() -> void:
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
+		var m := _get_main()
+		var p = m.get_node_or_null("Player") if m else null
+		var base_dir: Vector2 = (p.global_position - global_position).normalized() if p else Vector2.DOWN
+		if base_dir.y < 0.25:
+			base_dir = Vector2(base_dir.x * 0.5, 0.85).normalized()
+		var base_ang: float = base_dir.angle()
+		for spread_ang in [-0.22, 0.0, 0.22]:
+			var b = bullet_scene.instantiate()
+			b.global_position = global_position + Vector2(0, 18.0)
+			var a: float = base_ang + spread_ang
+			b.velocity = Vector2(cos(a), sin(a)) * 480.0
+			if b.has_method("set_bullet_color"):
+				b.set_bullet_color(Color(1.0, 0.18, 0.42, 1.0))
 			parent.add_child(b)
 
 func drone_shoot() -> void:
@@ -880,8 +1115,8 @@ func _on_area_entered(area: Area2D) -> void:
 		area.set_meta("_hit_consumed", true)
 		var main_scene = _get_main()
 		var vfx = main_scene.get("vfx_manager") if main_scene else null
-		# Shield reflect block check
-		if enemy_type == 5 and is_boss_shielded:
+		# Shield reflect block check (Boss shield + Aegis Sentinel barrier)
+		if (enemy_type == 5 and is_boss_shielded) or (enemy_type == 10 and _sentinel_shield_active):
 			area.call_deferred("queue_free")
 			modulate = Color(0.0, 3.0, 3.0, 1.0)
 			damage_flash_timer = 0.08
@@ -961,6 +1196,9 @@ func take_damage(amount: int = 1) -> void:
 				7: pts = 20 # Mine
 				8: pts = 30 # Drone
 				9: pts = 40 # Orbital Lancer
+				10: pts = 55 # Aegis Sentinel
+				11: pts = 50 # Plasma Weaver
+				12: pts = 65 # Rift Reaper
 				5:
 					# Scaled Boss Scores
 					pts = 100 * boss_profile
@@ -1021,9 +1259,11 @@ func take_damage(amount: int = 1) -> void:
 		if enemy_type == 2:
 			spawn_fragments()
 			
-		# Detonation for Mines
+		# Detonation for Mines & Plasma Weaver shard burst
 		if enemy_type == 7:
 			trigger_mine_explosion()
+		elif enemy_type == 11:
+			_trigger_weaver_death_blossom()
 		
 		# Notify Boss dead (pass self so main verifies remaining live bosses accurately)
 		if enemy_type == 5:
@@ -1056,6 +1296,18 @@ func trigger_mine_explosion() -> void:
 			b.velocity = Vector2(cos(angle) * 350.0, sin(angle) * 350.0)
 			if b.has_method("set_bullet_color"):
 				b.set_bullet_color(Color(1.0, 0.15, 0.15, 1.0))
+			parent.call_deferred("add_child", b)
+
+func _trigger_weaver_death_blossom() -> void:
+	var parent := get_parent()
+	if bullet_scene and parent:
+		for i in range(4):
+			var angle: float = PI * 0.25 + float(i) * (PI * 0.5)
+			var b = bullet_scene.instantiate()
+			b.global_position = global_position
+			b.velocity = Vector2(cos(angle) * 320.0, sin(angle) * 320.0)
+			if b.has_method("set_bullet_color"):
+				b.set_bullet_color(Color(0.92, 0.28, 1.0, 1.0))
 			parent.call_deferred("add_child", b)
 
 func check_spawn_pickup() -> void:
