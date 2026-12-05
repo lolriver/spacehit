@@ -839,7 +839,8 @@ func spawn_enemy() -> void:
 	if enemy_scene:
 		if current_level >= 15:
 			_wave_pattern_counter += 1
-			if _wave_pattern_counter % 6 == 0:
+			var squad_cadence: int = 4 if current_level >= 30 else 6
+			if _wave_pattern_counter % squad_cadence == 0:
 				_spawn_tactical_squadron()
 				return
 
@@ -859,60 +860,63 @@ func spawn_enemy() -> void:
 			elif roll < 0.40: selected_type = 1
 			else: selected_type = 0
 		elif current_level < 20:
-			if roll < 0.15: selected_type = 3
-			elif roll < 0.30: selected_type = 2
-			elif roll < 0.45: selected_type = 1
+			if roll < 0.20: selected_type = 3
+			elif roll < 0.40: selected_type = 2
+			elif roll < 0.60: selected_type = 1
 			else: selected_type = 0
 		elif current_level < 25:
-			if roll < 0.15: selected_type = 4
-			elif roll < 0.30: selected_type = 3
-			elif roll < 0.40: selected_type = 2
-			elif roll < 0.50: selected_type = 1
-			else: selected_type = 0
-		elif current_level < 28:
-			if roll < 0.15: selected_type = 7
-			elif roll < 0.30: selected_type = 4
-			elif roll < 0.45: selected_type = 3
-			elif roll < 0.55: selected_type = 2
-			elif roll < 0.65: selected_type = 1
-			else: selected_type = 0
-		elif current_level < 30:
-			if roll < 0.14: selected_type = 9
-			elif roll < 0.28: selected_type = 7
-			elif roll < 0.42: selected_type = 4
-			elif roll < 0.56: selected_type = 3
-			elif roll < 0.66: selected_type = 2
+			if roll < 0.20: selected_type = 4
+			elif roll < 0.40: selected_type = 3
+			elif roll < 0.58: selected_type = 2
 			elif roll < 0.76: selected_type = 1
 			else: selected_type = 0
-		elif current_level < 35:
-			if roll < 0.15: selected_type = 6
-			elif roll < 0.27: selected_type = 9
-			elif roll < 0.40: selected_type = 7
-			elif roll < 0.50: selected_type = 4
-			elif roll < 0.60: selected_type = 3
-			elif roll < 0.70: selected_type = 2
-			elif roll < 0.80: selected_type = 1
-			else: selected_type = 0
-		elif current_level < 40:
-			if roll < 0.14: selected_type = 8
-			elif roll < 0.26: selected_type = 9
-			elif roll < 0.38: selected_type = 6
-			elif roll < 0.48: selected_type = 7
-			elif roll < 0.58: selected_type = 4
-			elif roll < 0.68: selected_type = 3
-			elif roll < 0.78: selected_type = 2
-			elif roll < 0.86: selected_type = 1
-			else: selected_type = 0
-		else:
-			if roll < 0.13: selected_type = 9
-			elif roll < 0.25: selected_type = 8
-			elif roll < 0.37: selected_type = 6
-			elif roll < 0.48: selected_type = 7
-			elif roll < 0.60: selected_type = 4
+		elif current_level < 28:
+			if roll < 0.18: selected_type = 7
+			elif roll < 0.30: selected_type = 6
+			elif roll < 0.52: selected_type = 4
 			elif roll < 0.72: selected_type = 3
-			elif roll < 0.82: selected_type = 2
-			elif roll < 0.92: selected_type = 1
-			else: selected_type = 0
+			elif roll < 0.88: selected_type = 2
+			else: selected_type = 1
+		elif current_level < 30:
+			if roll < 0.22: selected_type = 9
+			elif roll < 0.38: selected_type = 6
+			elif roll < 0.56: selected_type = 7
+			elif roll < 0.74: selected_type = 4
+			elif roll < 0.88: selected_type = 3
+			else: selected_type = 2
+		elif current_level < 35:
+			# Sector IV Entry (30-34): Aegis Sentinels + Lancers + Hunters + Stealth (0 default rock filler)
+			if roll < 0.24: selected_type = 10
+			elif roll < 0.44: selected_type = 9
+			elif roll < 0.62: selected_type = 8
+			elif roll < 0.78: selected_type = 6
+			elif roll < 0.90: selected_type = 7
+			else: selected_type = 4
+		elif current_level < 40:
+			# Sector IV Apex (35-39): Plasma Weavers + Aegis Sentinels + Lancers + Hunters
+			if roll < 0.24: selected_type = 11
+			elif roll < 0.42: selected_type = 10
+			elif roll < 0.58: selected_type = 9
+			elif roll < 0.74: selected_type = 8
+			elif roll < 0.88: selected_type = 6
+			else: selected_type = 7
+		elif current_level < 45:
+			# Sector V Entry (40-44): Rift Reapers + Plasma Weavers + Aegis Sentinels + Lancers
+			if roll < 0.24: selected_type = 12
+			elif roll < 0.44: selected_type = 11
+			elif roll < 0.62: selected_type = 10
+			elif roll < 0.78: selected_type = 9
+			elif roll < 0.90: selected_type = 8
+			else: selected_type = 6
+		else:
+			# Sector V Apex (45-50): Full Endgame Singularity Armada
+			if roll < 0.22: selected_type = 12
+			elif roll < 0.42: selected_type = 11
+			elif roll < 0.60: selected_type = 10
+			elif roll < 0.76: selected_type = 9
+			elif roll < 0.86: selected_type = 8
+			elif roll < 0.93: selected_type = 6
+			else: selected_type = 7
 
 		enemy.enemy_type = selected_type
 		enemy.speed = _compute_enemy_speed(selected_type)
@@ -949,41 +953,101 @@ func _compute_enemy_speed(e_type: int) -> float:
 		9:
 			base_speed_min *= 0.88
 			base_speed_max *= 0.88
+		10:
+			base_speed_min *= 0.68
+			base_speed_max *= 0.68
+		11:
+			base_speed_min *= 0.74
+			base_speed_max *= 0.74
+		12:
+			base_speed_min *= 0.92
+			base_speed_max *= 0.92
 	return randf_range(clampf(base_speed_min, 100.0, 650.0), clampf(base_speed_max, 200.0, 980.0))
 
 func _spawn_tactical_squadron() -> void:
 	if not enemy_scene:
 		return
-	var pattern_idx: int = (_wave_pattern_counter / 6) % 3
 	var center_x: float = clampf(randf_range(160.0, viewport_width - 160.0), 160.0, viewport_width - 160.0)
 	var specs: Array = []
+	var ring_col: Color = Color(1.0, 0.55, 0.25, 0.65)
 
-	match pattern_idx:
-		0:
-			# V-Wedge Dive: heavy or fighter leader flanked by interceptors/kamikazes
-			var lead_type: int = 2 if current_level >= 22 else 3
-			var wing_type: int = 4 if current_level >= 20 else 1
-			specs.append({"type": lead_type, "x": center_x, "y": -55.0, "elite": current_level >= 25})
-			specs.append({"type": wing_type, "x": clampf(center_x - 95.0, 48.0, viewport_width - 48.0), "y": -110.0, "elite": false})
-			specs.append({"type": wing_type, "x": clampf(center_x + 95.0, 48.0, viewport_width - 48.0), "y": -110.0, "elite": false})
-		1:
-			# Crossfire / Escort Screen: dual Orbital Lancers at Stage 28+ or twin Fighters
-			if current_level >= 28:
-				specs.append({"type": 9, "x": 140.0, "y": -60.0, "elite": current_level >= 38})
-				specs.append({"type": 6 if current_level >= 30 else 2, "x": 360.0, "y": -110.0, "elite": current_level >= 32})
-				specs.append({"type": 9, "x": viewport_width - 140.0, "y": -60.0, "elite": false})
-			else:
-				specs.append({"type": 3, "x": clampf(center_x - 115.0, 48.0, viewport_width - 48.0), "y": -60.0, "elite": false})
-				specs.append({"type": 2, "x": center_x, "y": -110.0, "elite": current_level >= 20})
-				specs.append({"type": 3, "x": clampf(center_x + 115.0, 48.0, viewport_width - 48.0), "y": -60.0, "elite": false})
-		_:
-			# Pincer Sweep: Stealth/Hunter/Lancer diagonal wave
-			var t0: int = 8 if current_level >= 35 else (6 if current_level >= 30 else 3)
-			var t1: int = 6 if current_level >= 30 else (4 if current_level >= 20 else 2)
-			var t2: int = 9 if current_level >= 28 else (4 if current_level >= 20 else 3)
-			specs.append({"type": t0, "x": 140.0, "y": -55.0, "elite": false})
-			specs.append({"type": t1, "x": 360.0, "y": -95.0, "elite": current_level >= 24})
-			specs.append({"type": t2, "x": viewport_width - 140.0, "y": -135.0, "elite": false})
+	if current_level >= 40:
+		ring_col = Color(1.0, 0.18, 0.42, 0.82)
+		var sec5_pat: int = (_wave_pattern_counter / 4) % 4
+		match sec5_pat:
+			0:
+				# Twin Rift Reaper Ambush + Elite Aegis Sentinel anchor
+				specs.append({"type": 12, "x": 140.0, "y": -60.0, "elite": false})
+				specs.append({"type": 10, "x": 360.0, "y": -105.0, "elite": true})
+				specs.append({"type": 12, "x": viewport_width - 140.0, "y": -60.0, "elite": current_level >= 46})
+			1:
+				# Singularity Cross-Matrix: Twin Plasma Weavers + Elite Lancer
+				specs.append({"type": 11, "x": 150.0, "y": -65.0, "elite": false})
+				specs.append({"type": 9, "x": 360.0, "y": -105.0, "elite": true})
+				specs.append({"type": 11, "x": viewport_width - 150.0, "y": -65.0, "elite": false})
+			2:
+				# Omega Vanguard 4-Ship Strike
+				specs.append({"type": 6, "x": 115.0, "y": -55.0, "elite": false})
+				specs.append({"type": 12, "x": 285.0, "y": -95.0, "elite": false})
+				specs.append({"type": 11, "x": 435.0, "y": -95.0, "elite": true})
+				specs.append({"type": 8, "x": viewport_width - 115.0, "y": -55.0, "elite": false})
+			_:
+				# Crimson Lance & Shield Bastion
+				specs.append({"type": 9, "x": 135.0, "y": -60.0, "elite": false})
+				specs.append({"type": 10, "x": 360.0, "y": -60.0, "elite": true})
+				specs.append({"type": 9, "x": viewport_width - 135.0, "y": -60.0, "elite": false})
+				specs.append({"type": 12, "x": 360.0, "y": -140.0, "elite": false})
+	elif current_level >= 30:
+		ring_col = Color(1.0, 0.72, 0.16, 0.75)
+		var sec4_pat: int = (_wave_pattern_counter / 4) % 4
+		match sec4_pat:
+			0:
+				# Aegis Phalanx Shield Wall
+				var center_lead: int = 11 if current_level >= 35 else 9
+				specs.append({"type": 10, "x": 175.0, "y": -60.0, "elite": false})
+				specs.append({"type": center_lead, "x": 360.0, "y": -115.0, "elite": true})
+				specs.append({"type": 10, "x": viewport_width - 175.0, "y": -60.0, "elite": false})
+			1:
+				# Dual Rail Crossfire + Elite Hunter
+				specs.append({"type": 9, "x": 130.0, "y": -60.0, "elite": false})
+				specs.append({"type": 8, "x": 360.0, "y": -110.0, "elite": true})
+				specs.append({"type": 9, "x": viewport_width - 130.0, "y": -60.0, "elite": false})
+			2:
+				# Prism Vortex Diamond
+				var wing_prism: int = 11 if current_level >= 35 else 6
+				specs.append({"type": wing_prism, "x": 160.0, "y": -60.0, "elite": false})
+				specs.append({"type": 10, "x": 360.0, "y": -105.0, "elite": true})
+				specs.append({"type": wing_prism, "x": viewport_width - 160.0, "y": -60.0, "elite": false})
+			_:
+				# Minefield Funnel + Elite Lancer
+				specs.append({"type": 7, "x": 175.0, "y": -60.0, "elite": false})
+				specs.append({"type": 9, "x": 360.0, "y": -105.0, "elite": true})
+				specs.append({"type": 7, "x": viewport_width - 175.0, "y": -60.0, "elite": false})
+	else:
+		var pattern_idx: int = (_wave_pattern_counter / 6) % 3
+		match pattern_idx:
+			0:
+				var lead_type: int = 2 if current_level >= 22 else 3
+				var wing_type: int = 4 if current_level >= 20 else 1
+				specs.append({"type": lead_type, "x": center_x, "y": -55.0, "elite": current_level >= 25})
+				specs.append({"type": wing_type, "x": clampf(center_x - 95.0, 48.0, viewport_width - 48.0), "y": -110.0, "elite": false})
+				specs.append({"type": wing_type, "x": clampf(center_x + 95.0, 48.0, viewport_width - 48.0), "y": -110.0, "elite": false})
+			1:
+				if current_level >= 28:
+					specs.append({"type": 9, "x": 140.0, "y": -60.0, "elite": false})
+					specs.append({"type": 2, "x": 360.0, "y": -110.0, "elite": true})
+					specs.append({"type": 9, "x": viewport_width - 140.0, "y": -60.0, "elite": false})
+				else:
+					specs.append({"type": 3, "x": clampf(center_x - 115.0, 48.0, viewport_width - 48.0), "y": -60.0, "elite": false})
+					specs.append({"type": 2, "x": center_x, "y": -110.0, "elite": current_level >= 20})
+					specs.append({"type": 3, "x": clampf(center_x + 115.0, 48.0, viewport_width - 48.0), "y": -60.0, "elite": false})
+			_:
+				var t0: int = 6 if current_level >= 25 else 3
+				var t1: int = 4 if current_level >= 20 else 2
+				var t2: int = 9 if current_level >= 28 else (4 if current_level >= 20 else 3)
+				specs.append({"type": t0, "x": 140.0, "y": -55.0, "elite": false})
+				specs.append({"type": t1, "x": 360.0, "y": -95.0, "elite": current_level >= 24})
+				specs.append({"type": t2, "x": viewport_width - 140.0, "y": -135.0, "elite": false})
 
 	for spec in specs:
 		var enemy = enemy_scene.instantiate()
@@ -995,7 +1059,7 @@ func _spawn_tactical_squadron() -> void:
 			enemy.is_elite = true
 		add_child(enemy)
 		if vfx_manager:
-			vfx_manager.spawn_expanding_ring(Vector2(float(spec["x"]), 24.0), Color(1.0, 0.55, 0.25, 0.65), 10.0, 44.0, 0.24)
+			vfx_manager.spawn_expanding_ring(Vector2(float(spec["x"]), 24.0), ring_col, 10.0, 44.0, 0.24)
 
 func _show_stage_tier_callout(force_tier_banner: bool = false) -> void:
 	if current_level < 15:
@@ -1007,19 +1071,27 @@ func _show_stage_tier_callout(force_tier_banner: bool = false) -> void:
 		20:
 			msg = "SECTOR 20 — ELITE COMMANDS & V-FORMATIONS DETECTED"
 		25:
-			msg = "SECTOR 25 — GRAVITY MINES & ESCALATED BOSS ARSENALS"
+			msg = "SECTOR 25 — GRAVITY MINES & STEALTH RAIDERS ACTIVE"
 		28:
 			msg = "SECTOR 28 — ORBITAL LANCERS DEPLOYED"
+		30:
+			msg = "SECTOR IV: HYPERION REACH — AEGIS SENTINELS ACTIVE"
 		35:
-			msg = "HIGH-THREAT ZONE — STEALTH WAVES & FLANKING BEAMS"
+			msg = "STAGE 35 — PLASMA WEAVERS & FLANKING BEAMS"
 		40:
-			msg = "SECTOR 40 — TWIN CAPITAL ARMADA INBOUND"
+			msg = "SECTOR V: OMEGA SINGULARITY — RIFT REAPERS WARPING"
+		45:
+			msg = "APEX GAUNTLET — FULL SINGULARITY ARMADA ENGAGED"
 		46:
 			msg = "ENDGAME GAUNTLET — DUAL CAPITAL FLEETS ACTIVE"
 		_:
 			if force_tier_banner:
 				if current_level >= 40:
-					msg = "ENDGAME SECTOR %d — ELITE LANCERS & CAPITAL FLEETS" % current_level
+					msg = "SECTOR V %d — RIFT REAPERS & PLASMA WEAVERS" % current_level
+				elif current_level >= 35:
+					msg = "SECTOR IV %d — PLASMA WEAVERS & AEGIS SENTINELS" % current_level
+				elif current_level >= 30:
+					msg = "SECTOR IV %d — AEGIS SENTINELS & ORBITAL LANCERS" % current_level
 				elif current_level >= 28:
 					msg = "SECTOR %d — ORBITAL LANCERS & ELITE SQUADRONS" % current_level
 				elif current_level >= 20:
@@ -1958,6 +2030,59 @@ func render_leaderboard_list() -> void:
 
 		%ScoresList.add_child(row_card)
 
+func _describe_wave_intel(lvl: int) -> String:
+	match lvl:
+		1:
+			return "Clear falling hazards and calibrate steering in the outer sector."
+		2:
+			return "Ultra-fast meteors detected. Double-tap anywhere to toggle Boost Overdrive."
+		3:
+			return "Shooting Stars active: watch their white charge flash before they dive toward your lane."
+		4:
+			return "Interceptor Fighters active: zig-zagging hostiles firing downward plasma bolts."
+		6:
+			return "Hunter Drones active: they track your horizontal lane with green suppressive fire."
+		7:
+			return "Stealth Bombers active: translucent hulls decloak cleanly before releasing 3-way spreads."
+		8:
+			return "Gravity Mines active: destroying them detonates an 8-way shrapnel burst."
+	if lvl >= 45:
+		return "Singularity Apex: Rift Reapers, Plasma Weavers, Aegis Sentinels & Lancers strike in 4-ship squadrons."
+	elif lvl >= 40:
+		return "Sector V Rift: Crimson Rift Reapers phase-blink across lanes with aimed snap fans & Plasma Weavers."
+	elif lvl >= 35:
+		return "Hyperion Core: Plasma Weavers fire alternating + / X volleys alongside Aegis Sentinels & Lancers."
+	elif lvl >= 30:
+		return "Sector IV Siege: Aegis Sentinels cycle deflecting cyan shields between gold bursts & phalanx formations."
+	elif lvl >= 28:
+		return "Orbital Lancers lock slim sniper rails down lanes; watch their beam telegraphs."
+	elif lvl >= 25:
+		return "Gravity Mines & Stealth Raiders patrol deep Sector III lanes with Elite escorts."
+	elif lvl >= 20:
+		return "Armored Elites (+2 HP golden halo) lead tactical V-squadrons and Interceptor waves."
+	elif lvl >= 15:
+		return "Escalating Heavy, Kamikaze & Interceptor squadrons launch in coordinated waves."
+	return "Destroy escalating sector patrols across incoming lanes."
+
+func _sector_wave_tag(lvl: int) -> String:
+	if lvl >= 45:
+		return "Rift Reapers, Plasma Weavers & Sentinels"
+	elif lvl >= 40:
+		return "Rift Reapers & Plasma Weavers"
+	elif lvl >= 35:
+		return "Plasma Weavers, Aegis Sentinels & Lancers"
+	elif lvl >= 30:
+		return "Aegis Sentinels, Lancers & Hunters"
+	elif lvl >= 28:
+		return "Orbital Lancers & Stealth"
+	elif lvl >= 25:
+		return "Gravity Mines & Stealth"
+	elif lvl >= 20:
+		return "Elite Fighters & Minefields"
+	elif lvl >= 15:
+		return "Fighters & Kamikazes"
+	return "hostiles"
+
 func update_mission_intel() -> void:
 	if not %MissionLevelLabel:
 		return
@@ -1989,28 +2114,7 @@ func update_mission_intel() -> void:
 	else:
 		var goal := get_level_goal_kills(target_stage)
 		%MissionProgressLabel.text = "OBJECTIVE: DESTROY %d THREATS" % goal
-		match target_stage:
-			1:
-				%MissionDescLabel.text = "Clear falling hazards and calibrate steering in the outer sector."
-			2:
-				%MissionDescLabel.text = "Ultra-fast meteors detected. Double-tap anywhere to toggle Boost Overdrive."
-			3:
-				%MissionDescLabel.text = "Shooting Stars active: watch their white charge flash before they dive toward your lane."
-			4:
-				%MissionDescLabel.text = "Interceptor Fighters active: zig-zagging hostiles firing downward plasma bolts."
-			6:
-				%MissionDescLabel.text = "Hunter Drones active: they track your horizontal lane with green suppressive fire."
-			7:
-				%MissionDescLabel.text = "Stealth Bombers active: translucent hulls decloak cleanly before releasing 3-way spreads."
-			8:
-				%MissionDescLabel.text = "Gravity Mines active: destroying them detonates an 8-way shrapnel burst."
-			_:
-				if target_stage >= 28:
-					%MissionDescLabel.text = "Destroy %d escalating hostiles: Orbital Lancers, Elite squadrons, Stealth wings, and Tactical formations." % goal
-				elif target_stage >= 20:
-					%MissionDescLabel.text = "Destroy %d escalating hostiles including armored Elites, tactical V-squadrons, and heavy interceptors." % goal
-				else:
-					%MissionDescLabel.text = "Destroy %d escalating enemy waves across standard, heavy, stealth, mine, and hunter squadrons." % goal
+		%MissionDescLabel.text = _describe_wave_intel(target_stage)
 
 func _input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
@@ -2576,16 +2680,12 @@ func update_map_briefing(level_num: int) -> void:
 			desc = "2-Act Finale: Vanguard/Goliath/Carrier fleet, then 3-phase OMEGA CORE (Pylons, Helix Storm, Meltdown)."
 		elif boss_count == 2:
 			var binfo := get_boss_info_for_level(level_num)
-			desc = "Clear %d vanguard threats then neutralize twin capital bosses: %s." % [kills_needed, String(binfo.desc)]
+			desc = "Clear %d %s, then neutralize twin bosses: %s." % [kills_needed, _sector_wave_tag(level_num), String(binfo.desc)]
 		elif is_boss:
 			var binfo := get_boss_info_for_level(level_num)
-			desc = "Break through %d hostiles then defeat %s." % [kills_needed, String(binfo.desc)]
+			desc = "Break %d %s, then defeat %s." % [kills_needed, _sector_wave_tag(level_num), String(binfo.desc)]
 		else:
-			match level_num:
-				1: desc = "Outer sector patrol. Slide below ship to steer."
-				2: desc = "High-speed meteors incoming. Double-tap for Overdrive."
-				3: desc = "Watch for diving Shooting Stars targeting your lane."
-				4: desc = "Interceptor fighters weave horizontally and fire ahead."
+			desc = _describe_wave_intel(level_num)
 		desc_lbl.text = desc
 
 	if launch_btn:
