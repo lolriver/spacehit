@@ -123,6 +123,7 @@ var _last_cleared_stage: int = 1
 var _last_cleared_was_boss: bool = false
 var _last_cleared_boss_label: String = ""
 var _unlocked_ship_notice: String = ""
+var _wave_pattern_counter: int = 0
 var _map_scroll_points: PackedVector2Array = PackedVector2Array()
 var campaign_ship_art: Node2D = null
 var campaign_ship_boosters: Array = []
@@ -702,6 +703,7 @@ func start_game() -> void:
 	is_boss_active = false
 	active_bosses = 0
 	level_50_phase = 0
+	_wave_pattern_counter = 0
 	clear_game_entities()
 	if boss_panel:
 		_hide_boss_panel_immediately()
@@ -835,6 +837,12 @@ func spawn_enemy() -> void:
 		return
 
 	if enemy_scene:
+		if current_level >= 15:
+			_wave_pattern_counter += 1
+			if _wave_pattern_counter % 6 == 0:
+				_spawn_tactical_squadron()
+				return
+
 		var enemy = enemy_scene.instantiate()
 		var spawn_x = randf_range(40.0, viewport_width - 40.0)
 		enemy.position = Vector2(spawn_x, -50.0)
@@ -861,65 +869,165 @@ func spawn_enemy() -> void:
 			elif roll < 0.40: selected_type = 2
 			elif roll < 0.50: selected_type = 1
 			else: selected_type = 0
-		elif current_level < 30:
+		elif current_level < 28:
 			if roll < 0.15: selected_type = 7
 			elif roll < 0.30: selected_type = 4
 			elif roll < 0.45: selected_type = 3
 			elif roll < 0.55: selected_type = 2
 			elif roll < 0.65: selected_type = 1
 			else: selected_type = 0
+		elif current_level < 30:
+			if roll < 0.14: selected_type = 9
+			elif roll < 0.28: selected_type = 7
+			elif roll < 0.42: selected_type = 4
+			elif roll < 0.56: selected_type = 3
+			elif roll < 0.66: selected_type = 2
+			elif roll < 0.76: selected_type = 1
+			else: selected_type = 0
 		elif current_level < 35:
 			if roll < 0.15: selected_type = 6
-			elif roll < 0.30: selected_type = 7
-			elif roll < 0.40: selected_type = 4
-			elif roll < 0.50: selected_type = 3
-			elif roll < 0.60: selected_type = 2
-			elif roll < 0.70: selected_type = 1
+			elif roll < 0.27: selected_type = 9
+			elif roll < 0.40: selected_type = 7
+			elif roll < 0.50: selected_type = 4
+			elif roll < 0.60: selected_type = 3
+			elif roll < 0.70: selected_type = 2
+			elif roll < 0.80: selected_type = 1
 			else: selected_type = 0
 		elif current_level < 40:
-			if roll < 0.15: selected_type = 8
-			elif roll < 0.25: selected_type = 6
-			elif roll < 0.35: selected_type = 7
-			elif roll < 0.45: selected_type = 4
-			elif roll < 0.55: selected_type = 3
-			elif roll < 0.65: selected_type = 2
-			elif roll < 0.75: selected_type = 1
+			if roll < 0.14: selected_type = 8
+			elif roll < 0.26: selected_type = 9
+			elif roll < 0.38: selected_type = 6
+			elif roll < 0.48: selected_type = 7
+			elif roll < 0.58: selected_type = 4
+			elif roll < 0.68: selected_type = 3
+			elif roll < 0.78: selected_type = 2
+			elif roll < 0.86: selected_type = 1
 			else: selected_type = 0
 		else:
-			if roll < 0.12: selected_type = 8
-			elif roll < 0.24: selected_type = 7
-			elif roll < 0.36: selected_type = 6
-			elif roll < 0.48: selected_type = 4
-			elif roll < 0.60: selected_type = 3
-			elif roll < 0.72: selected_type = 2
-			elif roll < 0.84: selected_type = 1
+			if roll < 0.13: selected_type = 9
+			elif roll < 0.25: selected_type = 8
+			elif roll < 0.37: selected_type = 6
+			elif roll < 0.48: selected_type = 7
+			elif roll < 0.60: selected_type = 4
+			elif roll < 0.72: selected_type = 3
+			elif roll < 0.82: selected_type = 2
+			elif roll < 0.92: selected_type = 1
 			else: selected_type = 0
 
 		enemy.enemy_type = selected_type
+		enemy.speed = _compute_enemy_speed(selected_type)
 
-		var base_speed_min = 200.0 + (score / 10.0) * 8.0
-		var base_speed_max = 350.0 + (score / 10.0) * 12.0
-		if selected_type == 1:
+		if current_level >= 20 and selected_type != 7:
+			var elite_chance: float = clampf(0.10 + float(current_level - 20) * 0.008, 0.10, 0.34)
+			if randf() < elite_chance:
+				enemy.is_elite = true
+
+		add_child(enemy)
+
+func _compute_enemy_speed(e_type: int) -> float:
+	var base_speed_min: float = 200.0 + (score / 10.0) * 8.0
+	var base_speed_max: float = 350.0 + (score / 10.0) * 12.0
+	match e_type:
+		1:
 			base_speed_min *= 1.6
 			base_speed_max *= 1.6
-		elif selected_type == 2:
+		2:
 			base_speed_min *= 0.7
 			base_speed_max *= 0.7
-		elif selected_type == 3:
+		3:
 			base_speed_min *= 1.1
 			base_speed_max *= 1.1
-		elif selected_type == 6:
+		6:
 			base_speed_min *= 0.85
 			base_speed_max *= 0.85
-		elif selected_type == 7:
+		7:
 			base_speed_min *= 0.6
 			base_speed_max *= 0.6
-		elif selected_type == 8:
+		8:
 			base_speed_min *= 0.95
 			base_speed_max *= 0.95
+		9:
+			base_speed_min *= 0.88
+			base_speed_max *= 0.88
+	return randf_range(clampf(base_speed_min, 100.0, 650.0), clampf(base_speed_max, 200.0, 980.0))
 
-		enemy.speed = randf_range(clamp(base_speed_min, 100.0, 650.0), clamp(base_speed_max, 200.0, 980.0))
+func _spawn_tactical_squadron() -> void:
+	if not enemy_scene:
+		return
+	var pattern_idx: int = (_wave_pattern_counter / 6) % 3
+	var center_x: float = clampf(randf_range(160.0, viewport_width - 160.0), 160.0, viewport_width - 160.0)
+	var specs: Array = []
+
+	match pattern_idx:
+		0:
+			# V-Wedge Dive: heavy or fighter leader flanked by interceptors/kamikazes
+			var lead_type: int = 2 if current_level >= 22 else 3
+			var wing_type: int = 4 if current_level >= 20 else 1
+			specs.append({"type": lead_type, "x": center_x, "y": -55.0, "elite": current_level >= 25})
+			specs.append({"type": wing_type, "x": clampf(center_x - 95.0, 48.0, viewport_width - 48.0), "y": -110.0, "elite": false})
+			specs.append({"type": wing_type, "x": clampf(center_x + 95.0, 48.0, viewport_width - 48.0), "y": -110.0, "elite": false})
+		1:
+			# Crossfire / Escort Screen: dual Orbital Lancers at Stage 28+ or twin Fighters
+			if current_level >= 28:
+				specs.append({"type": 9, "x": 140.0, "y": -60.0, "elite": current_level >= 38})
+				specs.append({"type": 6 if current_level >= 30 else 2, "x": 360.0, "y": -110.0, "elite": current_level >= 32})
+				specs.append({"type": 9, "x": viewport_width - 140.0, "y": -60.0, "elite": false})
+			else:
+				specs.append({"type": 3, "x": clampf(center_x - 115.0, 48.0, viewport_width - 48.0), "y": -60.0, "elite": false})
+				specs.append({"type": 2, "x": center_x, "y": -110.0, "elite": current_level >= 20})
+				specs.append({"type": 3, "x": clampf(center_x + 115.0, 48.0, viewport_width - 48.0), "y": -60.0, "elite": false})
+		_:
+			# Pincer Sweep: Stealth/Hunter/Lancer diagonal wave
+			var t0: int = 8 if current_level >= 35 else (6 if current_level >= 30 else 3)
+			var t1: int = 6 if current_level >= 30 else (4 if current_level >= 20 else 2)
+			var t2: int = 9 if current_level >= 28 else (4 if current_level >= 20 else 3)
+			specs.append({"type": t0, "x": 140.0, "y": -55.0, "elite": false})
+			specs.append({"type": t1, "x": 360.0, "y": -95.0, "elite": current_level >= 24})
+			specs.append({"type": t2, "x": viewport_width - 140.0, "y": -135.0, "elite": false})
+
+	for spec in specs:
+		var enemy = enemy_scene.instantiate()
+		var s_type: int = int(spec["type"])
+		enemy.enemy_type = s_type
+		enemy.position = Vector2(float(spec["x"]), float(spec["y"]))
+		enemy.speed = _compute_enemy_speed(s_type)
+		if bool(spec["elite"]) and current_level >= 20 and s_type != 7:
+			enemy.is_elite = true
 		add_child(enemy)
+		if vfx_manager:
+			vfx_manager.spawn_expanding_ring(Vector2(float(spec["x"]), 24.0), Color(1.0, 0.55, 0.25, 0.65), 10.0, 44.0, 0.24)
+
+func _show_stage_tier_callout(force_tier_banner: bool = false) -> void:
+	if current_level < 15:
+		return
+	var msg: String = ""
+	match current_level:
+		15:
+			msg = "SECTOR 15 — INTERCEPTOR SQUADRONS & COMMANDER FLARES"
+		20:
+			msg = "SECTOR 20 — ELITE COMMANDS & V-FORMATIONS DETECTED"
+		25:
+			msg = "SECTOR 25 — GRAVITY MINES & ESCALATED BOSS ARSENALS"
+		28:
+			msg = "SECTOR 28 — ORBITAL LANCERS DEPLOYED"
+		35:
+			msg = "HIGH-THREAT ZONE — STEALTH WAVES & FLANKING BEAMS"
+		40:
+			msg = "SECTOR 40 — TWIN CAPITAL ARMADA INBOUND"
+		46:
+			msg = "ENDGAME GAUNTLET — DUAL CAPITAL FLEETS ACTIVE"
+		_:
+			if force_tier_banner:
+				if current_level >= 40:
+					msg = "ENDGAME SECTOR %d — ELITE LANCERS & CAPITAL FLEETS" % current_level
+				elif current_level >= 28:
+					msg = "SECTOR %d — ORBITAL LANCERS & ELITE SQUADRONS" % current_level
+				elif current_level >= 20:
+					msg = "SECTOR %d — ELITE FORCES & TACTICAL FORMATIONS" % current_level
+				else:
+					msg = "SECTOR %d — SQUADRON ESCALATION ACTIVE" % current_level
+	if not msg.is_empty():
+		show_popup(msg)
 
 func add_score(amount: int) -> void:
 	if current_state != GameState.STATE_PLAYING or _is_stage_clearing:
@@ -1420,6 +1528,7 @@ func advance_level() -> void:
 	is_boss_active = false
 	active_bosses = 0
 	level_50_phase = 0
+	_wave_pattern_counter = 0
 	clear_game_entities()
 	if boss_panel:
 		_hide_boss_panel_immediately()
@@ -1448,6 +1557,7 @@ func advance_level() -> void:
 
 	_show_touch_guide()
 	set_state(GameState.STATE_PLAYING)
+	_show_stage_tier_callout(false)
 
 func trigger_game_over() -> void:
 	if _is_stage_clearing or current_state == GameState.STATE_GAME_OVER or current_state == GameState.STATE_NAME_ENTRY:
@@ -1895,7 +2005,12 @@ func update_mission_intel() -> void:
 			8:
 				%MissionDescLabel.text = "Gravity Mines active: destroying them detonates an 8-way shrapnel burst."
 			_:
-				%MissionDescLabel.text = "Destroy %d escalating enemy waves across standard, heavy, stealth, mine, and hunter squadrons." % goal
+				if target_stage >= 28:
+					%MissionDescLabel.text = "Destroy %d escalating hostiles: Orbital Lancers, Elite squadrons, Stealth wings, and Tactical formations." % goal
+				elif target_stage >= 20:
+					%MissionDescLabel.text = "Destroy %d escalating hostiles including armored Elites, tactical V-squadrons, and heavy interceptors." % goal
+				else:
+					%MissionDescLabel.text = "Destroy %d escalating enemy waves across standard, heavy, stealth, mine, and hunter squadrons." % goal
 
 func _input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
@@ -2483,6 +2598,7 @@ func start_game_at_level(level_num: int) -> void:
 	is_boss_active = false
 	active_bosses = 0
 	level_50_phase = 0
+	_wave_pattern_counter = 0
 	clear_game_entities()
 	if vfx_manager:
 		vfx_manager.clear_screen_fx()
@@ -2509,6 +2625,7 @@ func start_game_at_level(level_num: int) -> void:
 		%Sub.text = "STAGE " + str(current_level)
 
 	set_state(GameState.STATE_PLAYING)
+	_show_stage_tier_callout(true)
 
 func does_level_have_boss(lvl: int) -> bool:
 	if lvl % 5 == 0:
