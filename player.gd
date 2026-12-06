@@ -619,7 +619,7 @@ func _update_vfx_overlay(delta: float, vfx: Node) -> void:
 			_trail_right.visible = has_ribbon
 
 func take_damage() -> void:
-	if is_invulnerable:
+	if is_invulnerable or lives <= 0:
 		return
 	
 	# Trigger screen shake, vignette flash, hit-stop, and hit burst
@@ -642,14 +642,22 @@ func take_damage() -> void:
 			vfx.spawn_floating_text(global_position + Vector2(0, -45), "SHIELD HIT", Color(0.2, 0.92, 1.0), 0.95)
 		make_invulnerable(1.0) # Brief invulnerability
 	else:
-		lives -= 1
+		lives = maxi(0, lives - 1)
 		print("[Damage] Life lost! Current lives: ", lives)
 		SoundManager.play("explosion", -4.0)
 		trigger_haptic(250)
-		if vfx:
-			vfx.spawn_expanding_ring(global_position, Color(1.0, 0.15, 0.25, 0.95), 20.0, 3.8, 0.3, 3.5)
-			vfx.spawn_floating_text(global_position + Vector2(0, -45), "HULL HIT!", Color(1.0, 0.25, 0.3), 1.1)
-		make_invulnerable(1.8) # Longer invulnerability for life loss
+		if lives > 0:
+			if vfx:
+				vfx.spawn_expanding_ring(global_position, Color(1.0, 0.15, 0.25, 0.95), 20.0, 3.8, 0.3, 3.5)
+				vfx.spawn_floating_text(global_position + Vector2(0, -45), "HULL HIT!", Color(1.0, 0.25, 0.3), 1.1)
+			make_invulnerable(1.8) # Longer invulnerability for surviving hull hit
+		else:
+			is_invulnerable = true
+			invun_timer = 3.0
+			if has_node("ShootTimer"):
+				get_node("ShootTimer").stop()
+			set_deferred("monitoring", false)
+			set_deferred("monitorable", false)
 		
 	# Lose weapon level on hit as penalty
 	weapon_level = max(1, weapon_level - 1)
