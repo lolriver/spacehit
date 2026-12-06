@@ -109,6 +109,9 @@ var _playground_hidden_player_children: Array = []
 
 const VFXManagerScript = preload("res://vfx_manager.gd")
 const UIFXScript = preload("res://ui_fx.gd")
+const StageHazardScript = preload("res://stage_hazard_manager.gd")
+
+var stage_hazards: StageHazardScript = null
 
 var equipped_ship_index: int = 0
 var haptics_enabled: bool = true
@@ -798,12 +801,23 @@ func _populate_game_over_screen() -> void:
 	if has_node("%GameOverHighScoreBtn"):
 		%GameOverHighScoreBtn.visible = (not is_boss_test_mode) and check_high_score_eligibility()
 
+func _ensure_hazard_manager() -> void:
+	if stage_hazards and is_instance_valid(stage_hazards):
+		return
+	stage_hazards = StageHazardScript.new()
+	stage_hazards.name = "StageHazardManager"
+	add_child(stage_hazards)
+	if has_node("Starfield"):
+		move_child(stage_hazards, get_node("Starfield").get_index() + 1)
+
 func clear_game_entities() -> void:
 	if spawn_timer and current_state != GameState.STATE_PLAYING:
 		spawn_timer.stop()
+	if stage_hazards and is_instance_valid(stage_hazards):
+		stage_hazards.clear_hazards()
 	_clear_campaign_ship_art()
 	for child in get_children():
-		if child.is_in_group("enemies") or child.is_in_group("lasers") or child.is_in_group("enemy_bullets") or child.is_in_group("pickups") or child is CPUParticles2D:
+		if child.is_in_group("enemies") or child.is_in_group("lasers") or child.is_in_group("enemy_bullets") or child.is_in_group("pickups") or child.is_in_group("stage_hazards") or child is CPUParticles2D:
 			child.queue_free()
 
 func start_game() -> void:
@@ -918,7 +932,8 @@ func spawn_enemy() -> void:
 
 			var profiles: Array[int] = _get_boss_profiles_for_level(current_level)
 			var is_twin: bool = (int(bosses_to_spawn) == 2)
-			var is_two_part: bool = does_level_have_two_part_boss(current_level) or is_twin
+			var is_triple: bool = (int(bosses_to_spawn) == 3)
+			var is_two_part: bool = does_level_have_two_part_boss(current_level) or is_twin or is_triple
 
 			for i in range(bosses_to_spawn):
 				var boss = enemy_scene.instantiate()
@@ -927,6 +942,7 @@ func spawn_enemy() -> void:
 				boss.boss_part = 1
 				boss.has_inner_core = is_two_part
 				boss.is_twin_boss = is_twin
+				boss.is_triple_boss = is_triple
 
 				if bosses_to_spawn == 1:
 					boss.position = Vector2(360.0, -90.0)
@@ -1213,6 +1229,10 @@ func _show_stage_tier_callout(force_tier_banner: bool = false) -> void:
 				else:
 					msg = "SECTOR %d — SQUADRON ESCALATION ACTIVE" % current_level
 	if not msg.is_empty():
+		var hspec: Dictionary = StageHazardScript.get_hazard_spec(current_level)
+		var htag: String = String(hspec.get("tag", ""))
+		if not htag.is_empty() and not msg.contains(htag):
+			msg += "  •  " + htag
 		show_popup(msg)
 
 func add_score(amount: int) -> void:
@@ -1504,7 +1524,8 @@ func recalc_boss_wave_hp(p_boss_name: String = "") -> void:
 		boss_progress_bar.value = total_hp
 	var name_lbl = get_node_or_null("%BossNameLabel")
 	if name_lbl and not p_boss_name.is_empty():
-		name_lbl.text = p_boss_name if active_bosses <= 1 else "%s + TWIN" % p_boss_name
+		var multi_tag := "TRIAD" if (current_level >= 50 or active_bosses >= 3) else "TWIN"
+		name_lbl.text = p_boss_name if active_bosses <= 1 else "%s + %s" % [p_boss_name, multi_tag]
 	var hp_lbl = get_node_or_null("%BossHPLabel")
 	if hp_lbl:
 		var pct := int(round(float(total_hp) / float(maxi(1, total_max)) * 100.0))
@@ -2292,33 +2313,42 @@ func update_mission_intel() -> void:
 		var info := get_boss_info_for_level(target_stage)
 		var b_count := get_boss_count(target_stage)
 		var goal_kills := get_level_goal_kills(target_stage)
+		var hspec_b: Dictionary = StageHazardScript.get_hazard_spec(target_stage)
+		var h_brief_b: String = String(hspec_b.get("brief", ""))
 		if target_stage >= 50:
-			%MissionProgressLabel.text = "%d KILLS -> ARMADA + 3-PART OMEGA CORE" % goal_kills
-			%MissionDescLabel.text = "Final Showdown: Defeat Phase 1 Armada, then battle the 3-Part OMEGA CORE (Whole Citadel -> Small Prism -> Tiny Singularity Heart)."
+			%MissionProgressLabel.text = "%d KILLS -> TRIAD FUSION + 3-PART OMEGA CORE" % goal_kills
+			%MissionDescLabel.text = "Final Showdown: Shatter the 3 Triad Armada shells so their living subset cores unify into TRINITY APEX ARCHON, then defeat the 3-Part OMEGA CORE! %s" % h_brief_b
 		elif b_count == 2:
 			var fusion_name := get_twin_fusion_boss_name(target_stage)
 			%MissionProgressLabel.text = "WAVE %d KILLS -> TWIN FUSION: %s" % [goal_kills, fusion_name]
-			%MissionDescLabel.text = "Twin Core Fusion (%s): Break both shells (%s) -> both Inner Cores join at center into the massive %s!" % [String(info.desc), String(info.desc), fusion_name]
+			%MissionDescLabel.text = "Twin Core Fusion (%s): Break both shells -> custom combining assault forms %s! %s" % [String(info.desc), fusion_name, h_brief_b]
 		else:
 			var two_part_txt := " [2-PART CORE]" if does_level_have_two_part_boss(target_stage) else ""
 			%MissionProgressLabel.text = "WAVE %d KILLS -> BOSS%s: %s" % [goal_kills, two_part_txt, String(info.desc).to_upper()]
 			var base_desc := ""
 			match int(info.profile):
 				1:
-					base_desc = "Boss Encounter (1 Boss): Vanguard Outpost. Hexagonal orbital fortress firing dual angled lasers while dropping meteors."
+					base_desc = "Boss Encounter: Vanguard Bastion armed with orbital shields & stage signature cannons."
 				2:
-					base_desc = "Boss Encounter (1 Boss): Goliath Cruiser. Heavy dreadnought firing 3-way spreads with periodic cyan deflecting shields."
+					base_desc = "Boss Encounter: Goliath Siege Dreadnought with angled beams & armored salvos."
 				3:
-					base_desc = "Boss Encounter (1 Boss): Carrier Leviathan. Launches support fighters and homing plasma bolts across lanes."
+					base_desc = "Boss Encounter: Carrier Leviathan deploying escorts, mines & cluster warheads."
 				4:
-					base_desc = "Boss Encounter (1 Boss): Hyperion Dreadnought. Fires sweeping radial bursts and center death beams."
+					base_desc = "Boss Encounter: Hyperion Dreadnought executing sweeping beams & helix streams."
 			if does_level_have_two_part_boss(target_stage):
-				base_desc += " Destroy outer armor to eject its fast Inner Core!"
+				base_desc += " Destroy outer armor to eject its evolved Inner Core!"
+			if not h_brief_b.is_empty():
+				base_desc += " " + h_brief_b
 			%MissionDescLabel.text = base_desc
 	else:
 		var goal := get_level_goal_kills(target_stage)
 		%MissionProgressLabel.text = "OBJECTIVE: DESTROY %d THREATS" % goal
-		%MissionDescLabel.text = _describe_wave_intel(target_stage)
+		var w_intel := _describe_wave_intel(target_stage)
+		var hspec_w: Dictionary = StageHazardScript.get_hazard_spec(target_stage)
+		var h_brief_w: String = String(hspec_w.get("brief", ""))
+		if not h_brief_w.is_empty():
+			w_intel += "\n" + h_brief_w
+		%MissionDescLabel.text = w_intel
 
 func _input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
@@ -2870,7 +2900,7 @@ func update_map_briefing(level_num: int) -> void:
 	if desc_lbl:
 		var desc := "Clear hostiles and defend the star lane."
 		if level_num >= 50:
-			desc = "Phase 1 Armada -> 3-Part OMEGA CORE: Whole Citadel -> Small Prism -> Tiny Singularity Heart."
+			desc = "Phase 1 Triad Armada (3 Subset Cores -> TRINITY APEX ARCHON) -> 3-Part OMEGA CORE."
 		elif boss_count == 2:
 			var profs: Array[int] = _get_boss_profiles_for_level(level_num)
 			var pair_str := "%s + %s" % [_boss_profile_name(profs[0]), _boss_profile_name(profs[1])] if profs.size() >= 2 else "Twin Bosses"
@@ -2879,11 +2909,15 @@ func update_map_briefing(level_num: int) -> void:
 		elif is_boss:
 			var binfo := get_boss_info_for_level(level_num)
 			if does_level_have_two_part_boss(level_num):
-				desc = "Break %d %s, shatter %s armor, then defeat its Inner Core." % [kills_needed, _sector_wave_tag(level_num), String(binfo.desc)]
+				desc = "Break %d %s, shatter %s armor, then defeat its evolved Inner Core." % [kills_needed, _sector_wave_tag(level_num), String(binfo.desc)]
 			else:
 				desc = "Break %d %s, then defeat %s." % [kills_needed, _sector_wave_tag(level_num), String(binfo.desc)]
 		else:
 			desc = _describe_wave_intel(level_num)
+		var map_hspec: Dictionary = StageHazardScript.get_hazard_spec(level_num)
+		var map_htag: String = String(map_hspec.get("tag", ""))
+		if not map_htag.is_empty():
+			desc += " [%s]" % map_htag
 		desc_lbl.text = desc
 
 	if launch_btn:
@@ -2899,6 +2933,7 @@ func start_game_at_level(level_num: int) -> void:
 	level_50_phase = 0
 	_wave_pattern_counter = 0
 	clear_game_entities()
+	_ensure_hazard_manager()
 	if vfx_manager:
 		vfx_manager.clear_screen_fx()
 	current_level = level_num
@@ -2924,6 +2959,8 @@ func start_game_at_level(level_num: int) -> void:
 		%Sub.text = "STAGE " + str(current_level)
 
 	set_state(GameState.STATE_PLAYING)
+	if stage_hazards:
+		stage_hazards.configure_for_stage(self, current_level)
 	_show_stage_tier_callout(true)
 
 func does_level_have_boss(lvl: int) -> bool:
@@ -2983,13 +3020,17 @@ func _get_boss_profiles_for_level(lvl: int) -> Array[int]:
 		profiles = [1, 2, 3]
 		return profiles
 	if count == 2:
-		if lvl >= 46:
-			var pairs := [[2, 3], [3, 4], [2, 4]]
-			var p: Array = pairs[lvl % pairs.size()]
-			profiles = [int(p[0]), int(p[1])]
-		else:
-			var lead := ((lvl / 2 - 1) % 3) + 1
-			profiles = [lead, 4]
+		match lvl:
+			40: profiles = [1, 2]
+			42: profiles = [3, 1]
+			44: profiles = [4, 1]
+			46: profiles = [3, 4]
+			47: profiles = [2, 4]
+			48: profiles = [2, 3]
+			49: profiles = [3, 4]
+			_:
+				var lead := ((lvl / 2 - 1) % 3) + 1
+				profiles = [lead, 4]
 		return profiles
 
 	var p_single := 1
@@ -3730,7 +3771,7 @@ func get_boss_info_for_level(lvl: int) -> Dictionary:
 	var desc := primary_name
 
 	if lvl >= 50:
-		desc = "Omega Armada + 3-Part Omega Core"
+		desc = "Triad Subset Cores -> TRINITY APEX ARCHON + 3-Part Omega Core"
 	elif profiles.size() == 2:
 		var second_name := _boss_profile_name(profiles[1])
 		desc = "%s + %s -> %s" % [primary_name, second_name, get_twin_fusion_boss_name(lvl)]
