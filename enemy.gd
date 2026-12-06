@@ -95,8 +95,25 @@ var _boss_weapon_style: String = "default"
 var _inner_core_style: String = "default"
 var _boss_wing_ornaments: Array[Node2D] = []
 var _twin_link_line: Line2D = null
+var _triple_shield_ring: Line2D = null
+var _boss_hp_y_offset: float = -88.0
+var _triple_settle_ticks: int = 0
 var _boss_warp_timer: float = 3.2
 var _boss_attack_step: int = 0
+@export var lane_home_x: float = -1.0
+var _boss_swing_timer: float = 0.0
+var _swing_phase_offset: float = 0.0
+var _current_swing_width: float = -1.0
+var _boss_warp_charging: bool = false
+var _boss_warp_charge_timer: float = 0.0
+var _boss_warp_dest_x: float = 360.0
+var _tracked_beams: Array[Node2D] = []
+static var _cached_trinity_scene: PackedScene = null
+
+static func _get_trinity_scene() -> PackedScene:
+	if not _cached_trinity_scene:
+		_cached_trinity_scene = load("res://trinity_colossus.tscn")
+	return _cached_trinity_scene
 
 static var _shared_add_mat: CanvasItemMaterial = null
 
@@ -117,8 +134,14 @@ func _get_main() -> Node:
 func _ready() -> void:
 	area_entered.connect(_on_area_entered)
 	$VisibleOnScreenNotifier2D.screen_exited.connect(_on_screen_exited)
+	if is_triple_boss and boss_part == 2:
+		var ms := _get_main()
+		if ms and "_triple_eject_pending" in ms:
+			ms._triple_eject_pending = maxi(0, int(ms._triple_eject_pending) - 1)
 	
 	spawn_x = position.x
+	if enemy_type == 5 and lane_home_x < 0.0:
+		lane_home_x = position.x
 	
 	# Determine Boss Profile based on Stage Number if not already customized
 	if enemy_type == 5 and boss_profile == 0:
@@ -560,9 +583,10 @@ func _attach_boss_ornaments(style_name: String, col: Color) -> void:
 	_boss_wing_ornaments.clear()
 	if style_name == "default":
 		return
+	var x_off := 82.0 if boss_profile == 1 else (98.0 if boss_profile == 2 else (122.0 if boss_profile == 3 else 104.0))
 	for side in [-1.0, 1.0]:
 		var root_o := Node2D.new()
-		root_o.position = Vector2(side * 76.0, 8.0)
+		root_o.position = Vector2(side * x_off, 4.0)
 		root_o.z_index = 2
 		var poly := Polygon2D.new()
 		var line := Line2D.new()
@@ -698,8 +722,8 @@ func setup_boss_profile() -> void:
 			$CollisionShape2D.scale = Vector2(3.5, 2.9)
 			$Polygon2D.polygon = PackedVector2Array([Vector2(-35, -25), Vector2(-15, 0), Vector2(15, 0), Vector2(35, -25), Vector2(25, 25), Vector2(8, 12), Vector2(0, 30), Vector2(-8, 12), Vector2(-25, 25)])
 			$Outline.points = PackedVector2Array([Vector2(-35, -25), Vector2(-15, 0), Vector2(15, 0), Vector2(35, -25), Vector2(25, 25), Vector2(8, 12), Vector2(0, 30), Vector2(-8, 12), Vector2(-25, 25), Vector2(-35, -25)])
-			$Polygon2D.color = Color(0.16, 0.02, 0.02, 1.0)
-			_apply_facet_custom(Color(0.42, 0.05, 0.06, 0.85), PackedVector2Array([Vector2(-14, -4), Vector2(14, -4), Vector2(12, 12), Vector2(0, 18), Vector2(-12, 12)]), Vector2(2.6, 2.6))
+			$Polygon2D.color = Color(0.14, 0.02, 0.05, 1.0)
+			_apply_facet_custom(Color(0.26, 0.03, 0.09, 0.90), PackedVector2Array([Vector2(-12, -3), Vector2(12, -3), Vector2(10, 10), Vector2(0, 15), Vector2(-10, 10)]), Vector2(2.6, 2.6))
 			_apply_glow_custom(Color(1.0, 0.2, 0.1, 0.45), $Outline.points, Vector2(2.6, 2.6))
 			
 			var t_beam = Timer.new()
@@ -839,6 +863,20 @@ func setup_boss_profile() -> void:
 			_begin_twin_fusion(partner)
 	elif enemy_type == 5 and boss_part == 2 and is_triple_boss:
 		_triple_fusion_armed = true
+		_triple_settle_ticks = 0
+		_triple_shield_ring = Line2D.new()
+		_triple_shield_ring.name = "TripleShieldRing"
+		_triple_shield_ring.closed = true
+		_triple_shield_ring.width = 2.6
+		_triple_shield_ring.material = _get_add_mat()
+		_triple_shield_ring.default_color = Color(0.15, 0.95, 1.0, 0.86)
+		var sh := PackedVector2Array()
+		for k in range(12):
+			var sa := TAU * float(k) / 12.0
+			sh.append(Vector2(cos(sa), sin(sa)) * 66.0)
+		_triple_shield_ring.points = sh
+		_triple_shield_ring.visible = not _find_living_triple_shells().is_empty()
+		add_child(_triple_shield_ring)
 
 func _attach_core_beacon(offset: Vector2, rad: float, col: Color) -> void:
 	if _core_beacon and is_instance_valid(_core_beacon):
@@ -942,8 +980,8 @@ func _build_boss_hp_overlay() -> void:
 	_boss_hp_root = Node2D.new()
 	_boss_hp_root.name = "BossHPOverlay"
 	_boss_hp_root.z_index = 6
-	var y_off := -72.0 if boss_part == 2 else (-98.0 if (boss_profile == 4 or is_in_group("final_boss")) else -88.0)
-	_boss_hp_root.position = Vector2(0.0, y_off)
+	_boss_hp_y_offset = -78.0 if boss_part == 2 else (-108.0 if (boss_profile == 4 or is_in_group("final_boss")) else -96.0)
+	_boss_hp_root.position = Vector2(0.0, _boss_hp_y_offset)
 	_boss_hp_width = 110.0 if is_in_group("final_boss") else 84.0
 	var hw := _boss_hp_width * 0.5
 	var hh := 3.5
@@ -1039,6 +1077,11 @@ func _physics_process(delta: float) -> void:
 	if _spin_speed != 0.0:
 		rotation += _spin_speed * delta
 
+	# Keep BossHPOverlay horizontal and centered directly above boss even on rotating cores
+	if _boss_hp_root and is_instance_valid(_boss_hp_root) and _boss_hp_root.visible:
+		_boss_hp_root.rotation = -rotation
+		_boss_hp_root.position = Vector2(0.0, _boss_hp_y_offset).rotated(-rotation)
+
 	if _mine_core and is_instance_valid(_mine_core):
 		var pulse := 0.8 + 0.45 * sin(time_elapsed * 10.0)
 		_mine_core.scale = Vector2(pulse, pulse)
@@ -1073,12 +1116,23 @@ func _physics_process(delta: float) -> void:
 
 	if _triple_fusion_armed and enemy_type == 5 and boss_part == 2 and is_triple_boss:
 		var tri_shells := _find_living_triple_shells()
-		if tri_shells.is_empty():
-			_triple_fusion_armed = false
-			var tri_cores := _find_living_triple_cores()
-			if tri_cores.size() >= 2 and tri_cores[0] == self:
-				_begin_triple_fusion(tri_cores)
-				return
+		var ms_t := _get_main()
+		var pending_t: int = int(ms_t.get("_triple_eject_pending")) if (ms_t and "_triple_eject_pending" in ms_t) else 0
+		if _triple_shield_ring and is_instance_valid(_triple_shield_ring):
+			_triple_shield_ring.visible = (pending_t > 0 or not tri_shells.is_empty())
+			_triple_shield_ring.rotation -= 2.4 * delta
+		if pending_t == 0 and tri_shells.is_empty():
+			_triple_settle_ticks += 1
+			if _triple_settle_ticks >= 2:
+				var tri_cores := _find_living_triple_cores()
+				for tc in tri_cores:
+					tc._triple_fusion_armed = false
+				_triple_fusion_armed = false
+				if tri_cores.size() >= 2 and tri_cores[0] == self:
+					_begin_triple_fusion(tri_cores)
+					return
+		else:
+			_triple_settle_ticks = 0
 
 	if enemy_type == 5 and boss_part == 1 and (is_twin_boss or is_triple_boss) and _stage_tier_level >= 40:
 		var link_target: Area2D = null
@@ -1233,45 +1287,114 @@ func _physics_process(delta: float) -> void:
 					position.y = boss_target_y
 					is_boss_arrived = true
 					boss_hover_timer = 0.0
+					_boss_swing_timer = 0.0
+					_swing_phase_offset = 0.0
 			else:
+				var beam_busy := _has_active_beam()
 				boss_hover_timer += delta
 				position.y = boss_target_y + sin(boss_hover_timer * 1.5) * 10.0
 				# Goliath swings faster, Leviathan slower, Dreadnought swings in wider margins
-				var swing_speed = 1.2
-				var swing_width = 200.0
+				var swing_speed := 1.2
+				var base_width := 200.0
 				if boss_profile == 2: swing_speed = 1.6
 				elif boss_profile == 3: swing_speed = 0.8
-				elif boss_profile == 4: swing_width = 220.0
+				elif boss_profile == 4: base_width = 220.0
 				if boss_part == 2:
 					swing_speed *= 1.48
-				
-				# Adjust swing width if multiple bosses are present to keep them in lanes
-				var boss_main = _get_main()
-				var current_active = 1
-				if boss_main and "active_bosses" in boss_main:
-					current_active = boss_main.active_bosses
-					
-				if current_active >= 3:
-					swing_width *= 0.25
-				elif current_active == 2:
-					swing_width *= 0.38
 
-				var next_x: float = spawn_x + sin(boss_hover_timer * swing_speed) * swing_width
-				var margin: float = 96.0 if boss_profile == 3 else 78.0
-				position.x = clampf(next_x, margin, 720.0 - margin)
+				var other_bosses := _get_living_other_bosses()
+				var total_living := 1 + other_bosses.size()
+				var target_width := base_width
+				if total_living >= 3:
+					target_width = base_width * 0.22
+				elif total_living == 2:
+					target_width = base_width * 0.28
+				if _current_swing_width < 0.0:
+					_current_swing_width = target_width
+				else:
+					_current_swing_width = lerpf(_current_swing_width, target_width, clampf(delta * 3.0, 0.0, 1.0))
+
+				if total_living == 1 and (is_twin_boss or is_triple_boss):
+					spawn_x = lerpf(spawn_x, 360.0, clampf(delta * 1.6, 0.0, 1.0))
+				elif total_living >= 2 and lane_home_x > 0.0:
+					if not (_boss_weapon_style == "warp_monolith" or (_stage_tier_level == 43 and boss_part == 2)):
+						spawn_x = lerpf(spawn_x, lane_home_x, clampf(delta * 1.8, 0.0, 1.0))
+
+				var min_x: float = 96.0 if boss_profile == 3 else 78.0
+				var max_x: float = 720.0 - min_x
+				if total_living >= 2:
+					var req_sep := 240.0 if total_living == 2 else 175.0
+					for ob in other_bosses:
+						var diff := position.x - ob.position.x
+						if absf(diff) < req_sep:
+							var ob_lx_val = ob.get("lane_home_x")
+							var ob_lx: float = float(ob_lx_val) if ob_lx_val != null else -1.0
+							var push_dir := -1.0 if (lane_home_x >= 0.0 and ob_lx >= 0.0 and lane_home_x < ob_lx) else (1.0 if (lane_home_x >= 0.0 and ob_lx >= 0.0 and lane_home_x > ob_lx) else (-1.0 if diff < 0.0 else 1.0))
+							spawn_x = clampf(spawn_x + push_dir * (req_sep - absf(diff)) * 0.55, min_x + 20.0, max_x - 20.0)
+					if is_twin_boss and total_living == 2 and lane_home_x > 0.0:
+						if lane_home_x < 360.0:
+							max_x = minf(max_x, 268.0)
+						else:
+							min_x = maxf(min_x, 452.0)
+
+				var swing_rate_mult := 0.0 if _boss_warp_charging else (0.35 if beam_busy else 1.0)
+				_boss_swing_timer += delta * swing_rate_mult
+				var target_x: float = clampf(spawn_x + sin(_boss_swing_timer * swing_speed + _swing_phase_offset) * _current_swing_width, min_x, max_x)
+				position.x = lerpf(position.x, target_x, clampf(delta * 10.0, 0.0, 1.0))
+
 				if (_boss_weapon_style == "warp_monolith" or (_stage_tier_level == 43 and boss_part == 2)) and _emerge_invun_timer <= 0.0:
-					_boss_warp_timer -= delta
-					if _boss_warp_timer <= 0.0:
-						_boss_warp_timer = 3.1
-						var bm = _get_main()
-						var v_w = bm.get("vfx_manager") if bm else null
-						if v_w:
-							v_w.spawn_expanding_ring(global_position, Color(1.0, 0.18, 0.44, 0.85), 22.0, 4.5, 0.28, 2.6)
-						var side_target: float = clampf(720.0 - position.x + randf_range(-50.0, 50.0), 120.0, 600.0)
-						spawn_x = side_target
-						position.x = side_target
-						if v_w:
-							v_w.spawn_expanding_ring(global_position, Color(0.25, 0.95, 1.0, 0.92), 26.0, 5.0, 0.30, 2.8)
+					if _boss_warp_charging:
+						_boss_warp_charge_timer -= delta
+						modulate = Color(1.9, 1.2, 2.2, 1.0) if Engine.get_frames_drawn() % 4 < 2 else Color.WHITE
+						if _boss_warp_charge_timer <= 0.0:
+							_boss_warp_charging = false
+							modulate = Color.WHITE
+							if _telegraph_line and is_instance_valid(_telegraph_line):
+								_telegraph_line.queue_free()
+								_telegraph_line = null
+							var fresh_others := _get_living_other_bosses()
+							if not _has_active_beam():
+								var safe_dest := clampf(_boss_warp_dest_x, min_x, max_x)
+								for ob in fresh_others:
+									if absf(safe_dest - ob.position.x) < 235.0:
+										safe_dest = _pick_safe_warp_x(fresh_others, min_x, max_x)
+										break
+								if safe_dest >= 0.0:
+									var bm = _get_main()
+									var v_w = bm.get("vfx_manager") if bm else null
+									if v_w:
+										v_w.spawn_expanding_ring(global_position, Color(1.0, 0.18, 0.44, 0.85), 22.0, 4.5, 0.28, 2.6)
+									spawn_x = safe_dest
+									position.x = safe_dest
+									_swing_phase_offset = -_boss_swing_timer * swing_speed
+									if v_w:
+										v_w.spawn_expanding_ring(global_position, Color(0.25, 0.95, 1.0, 0.92), 26.0, 5.0, 0.30, 2.8)
+					else:
+						_boss_warp_timer -= delta
+						if _boss_warp_timer <= 0.0:
+							if beam_busy:
+								_boss_warp_timer = 0.55
+							else:
+								var cand_dest := _pick_safe_warp_x(other_bosses, min_x, max_x)
+								if cand_dest < 0.0:
+									_boss_warp_timer = 1.6
+								else:
+									_boss_warp_timer = 3.6
+									_boss_warp_dest_x = cand_dest
+									_boss_warp_charging = true
+									_boss_warp_charge_timer = 0.42
+									if _telegraph_line and is_instance_valid(_telegraph_line):
+										_telegraph_line.queue_free()
+									_telegraph_line = Line2D.new()
+									_telegraph_line.width = 2.8
+									_telegraph_line.material = _get_add_mat()
+									_telegraph_line.default_color = Color(0.25, 0.95, 1.0, 0.78)
+									_telegraph_line.points = PackedVector2Array([Vector2.ZERO, Vector2(_boss_warp_dest_x - position.x, 0.0)])
+									add_child(_telegraph_line)
+									var bm = _get_main()
+									var v_c = bm.get("vfx_manager") if bm else null
+									if v_c:
+										v_c.spawn_expanding_ring(Vector2(_boss_warp_dest_x, position.y), Color(0.25, 0.95, 1.0, 0.85), 10.0, 4.0, 0.42, 2.4)
 		_: # Normal, Fast, Heavy
 			if velocity != Vector2.ZERO:
 				position += velocity * delta
@@ -1301,11 +1424,15 @@ func _fire_lancer_beam() -> void:
 		var beam_res := _get_beam_scene()
 		if beam_res:
 			var b = beam_res.instantiate()
-			b.position = Vector2(position.x, position.y + 24.0)
+			b.position = global_position + Vector2(0.0, 24.0)
 			b.warning_time = 0.80
 			b.active_time = 0.42
 			b.scale.x = 0.36
+			if "anchor_node" in b:
+				b.anchor_node = self
+				b.anchor_offset = Vector2(0.0, 24.0)
 			parent.add_child(b)
+			_tracked_beams.append(b)
 
 func _sentinel_shoot() -> void:
 	var parent := get_parent()
@@ -1440,13 +1567,68 @@ func _spawn_styled_bullet(pos: Vector2, vel: Vector2, col: Color, mode_name: Str
 		b.configure_mode(mode_name, params)
 	parent.add_child(b)
 
-func _spawn_styled_beam(pos: Vector2, angle: float, col: Color, sweep: float = 0.0, warn_t: float = 1.05, active_t: float = 0.78, bw: float = 30.0) -> void:
+func _get_living_other_bosses() -> Array[Area2D]:
+	var res: Array[Area2D] = []
+	if not is_inside_tree():
+		return res
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(n) and n != self and not n.is_queued_for_deletion():
+			if n.get("enemy_type") == 5 and n.get("_dead") != true and n.get("_is_fusing") != true:
+				var hp_val = n.get("health")
+				if hp_val != null and int(hp_val) > 0:
+					res.append(n as Area2D)
+	return res
+
+func _has_active_beam() -> bool:
+	var alive: Array[Node2D] = []
+	for b in _tracked_beams:
+		if is_instance_valid(b) and b.is_inside_tree() and not b.is_queued_for_deletion():
+			alive.append(b)
+	_tracked_beams = alive
+	return not _tracked_beams.is_empty()
+
+func _clear_charging_beams() -> void:
+	for b in _tracked_beams:
+		if is_instance_valid(b) and not bool(b.get("is_active")):
+			b.queue_free()
+	_tracked_beams.clear()
+	_boss_warp_charging = false
+	if _telegraph_line and is_instance_valid(_telegraph_line):
+		_telegraph_line.queue_free()
+		_telegraph_line = null
+
+func _pick_safe_warp_x(other_bosses: Array[Area2D], min_x: float, max_x: float) -> float:
+	if other_bosses.is_empty():
+		var opp := randf_range(128.0, 235.0) if position.x >= 360.0 else randf_range(485.0, 592.0)
+		return clampf(opp, maxf(min_x, 120.0), minf(max_x, 600.0))
+	var cands: Array[float] = []
+	if lane_home_x > 0.0:
+		cands.append_array([lane_home_x - 58.0, lane_home_x + 58.0, lane_home_x])
+	cands.append_array([min_x + 28.0, max_x - 28.0, (min_x + max_x) * 0.5])
+	var best := -1.0
+	var best_dist := 0.0
+	for raw_c in cands:
+		var c := clampf(raw_c, min_x, max_x)
+		var step_dist := absf(c - position.x)
+		if step_dist < 52.0:
+			continue
+		var safe := true
+		for ob in other_bosses:
+			if absf(c - ob.position.x) < 235.0 or absf(c - float(ob.get("spawn_x"))) < 225.0:
+				safe = false
+				break
+		if safe and step_dist > best_dist:
+			best = c
+			best_dist = step_dist
+	return best
+
+func _spawn_styled_beam(offset_pos: Vector2, angle: float, col: Color, sweep: float = 0.0, warn_t: float = 1.05, active_t: float = 0.78, bw: float = 30.0, anchor_self: bool = true) -> void:
 	var parent := get_parent()
 	var beam_sc := _get_beam_scene()
 	if not beam_sc or not parent:
 		return
 	var b := beam_sc.instantiate()
-	b.position = pos
+	b.position = global_position + offset_pos if anchor_self else offset_pos
 	b.rotation = angle
 	b.beam_color = col
 	b.sweep_rate = sweep
@@ -1454,7 +1636,11 @@ func _spawn_styled_beam(pos: Vector2, angle: float, col: Color, sweep: float = 0
 	b.active_time = active_t
 	b.beam_width = bw
 	b.beam_length = 1480.0
+	if anchor_self and ("anchor_node" in b):
+		b.anchor_node = self
+		b.anchor_offset = offset_pos
 	parent.add_child(b)
+	_tracked_beams.append(b)
 
 func _find_living_twin_shell() -> Area2D:
 	if not is_inside_tree():
@@ -1513,8 +1699,8 @@ func _fire_signature_part1_burst() -> bool:
 				_spawn_styled_bullet(global_position + Vector2(signf(sx) * 44.0, 22.0), Vector2(sx, 360.0), _accent_color, "ricochet", {"bounces_left": 2})
 		"x_beam_titan":
 			var sweep_dir := 0.14 if (_boss_attack_step % 4 == 0) else -0.14
-			_spawn_styled_beam(global_position + Vector2(-42.0, 24.0), -0.24, _accent_color, sweep_dir, 1.0, 0.72, 26.0)
-			_spawn_styled_beam(global_position + Vector2(42.0, 24.0), 0.24, _accent_color, -sweep_dir, 1.0, 0.72, 26.0)
+			_spawn_styled_beam(Vector2(-54.0, 26.0), -0.24, _accent_color, sweep_dir, 1.0, 0.72, 22.0)
+			_spawn_styled_beam(Vector2(54.0, 26.0), 0.24, _accent_color, -sweep_dir, 1.0, 0.72, 22.0)
 		"cluster_bomber":
 			for ox in [-72.0, 72.0]:
 				_spawn_styled_bullet(global_position + Vector2(ox, 28.0), Vector2(ox * 0.65, 315.0), _accent_color, "cluster_split", {"split_time": 0.46, "split_count": 3})
@@ -1527,7 +1713,7 @@ func _fire_signature_part1_burst() -> bool:
 		"warp_monolith":
 			for i in range(6):
 				var ang := TAU * float(i) / 6.0
-				_spawn_styled_bullet(global_position, Vector2.DOWN * 360.0, _accent_color, "orbit_release", {"orbit_center": global_position + Vector2(0, 28), "orbit_radius": 78.0, "orbit_angle": ang, "orbit_time": 0.44})
+				_spawn_styled_bullet(global_position, Vector2.DOWN * 360.0, _accent_color, "orbit_release", {"orbit_center": global_position + Vector2(0, 28), "orbit_anchor": self, "orbit_offset": Vector2(0, 28), "orbit_radius": 78.0, "orbit_angle": ang, "orbit_time": 0.44})
 	return true
 
 func _core_signature_primary() -> void:
@@ -1559,7 +1745,7 @@ func _core_signature_primary() -> void:
 			var base_a := float(_boss_attack_step) * 0.55
 			for i in range(6):
 				var ang := base_a + TAU * float(i) / 6.0
-				_spawn_styled_bullet(global_position, Vector2.DOWN * 380.0, _accent_color if i % 2 == 0 else Color(1.0, 0.92, 0.45), "orbit_release", {"orbit_center": global_position, "orbit_radius": 84.0, "orbit_angle": ang, "orbit_time": 0.42})
+				_spawn_styled_bullet(global_position, Vector2.DOWN * 380.0, _accent_color if i % 2 == 0 else Color(1.0, 0.92, 0.45), "orbit_release", {"orbit_center": global_position, "orbit_anchor": self, "orbit_offset": Vector2.ZERO, "orbit_radius": 84.0, "orbit_angle": ang, "orbit_time": 0.42})
 
 func _core_signature_special() -> void:
 	if not is_inside_tree() or _is_fusing or _dead or get_tree().paused:
@@ -1573,20 +1759,20 @@ func _core_signature_special() -> void:
 				var ang := TAU * float(k) / 8.0 + 0.2
 				_spawn_styled_bullet(global_position, Vector2(cos(ang), sin(ang)) * 390.0, _accent_color, "ricochet", {"bounces_left": 1})
 		"helix_core":
-			_spawn_styled_beam(global_position + Vector2(0, 28), 0.0, _accent_color, 0.18 if (_boss_attack_step % 2 == 0) else -0.18, 0.95, 0.72, 26.0)
+			_spawn_styled_beam(Vector2(0, 28), 0.0, _accent_color, 0.18 if (_boss_attack_step % 2 == 0) else -0.18, 0.95, 0.72, 26.0)
 		"cluster_core":
 			for k in range(3):
 				var vx := float(k - 1) * 140.0
 				_spawn_styled_bullet(global_position + Vector2(0, 22), Vector2(vx, 345.0), Color(1.0, 0.65, 0.18), "cluster_split", {"split_time": 0.45, "split_count": 3})
 		"eye_core":
-			_spawn_styled_beam(global_position + Vector2(-28, 22), -0.26, _accent_color, 0.12, 0.95, 0.72, 24.0)
-			_spawn_styled_beam(global_position + Vector2(28, 22), 0.26, _accent_color, -0.12, 0.95, 0.72, 24.0)
+			_spawn_styled_beam(Vector2(-30, 22), -0.26, _accent_color, 0.12, 0.95, 0.72, 24.0)
+			_spawn_styled_beam(Vector2(30, 22), 0.26, _accent_color, -0.12, 0.95, 0.72, 24.0)
 		"warp_core":
 			for vx in [-165.0, 0.0, 165.0]:
 				_spawn_styled_bullet(global_position + Vector2(0, 22), Vector2(vx, 450.0), _accent_color, "accelerating", {"accel_delay": 0.26, "max_accel_mult": 2.35})
 		"nova_core":
-			_spawn_styled_beam(global_position + Vector2(-40, 22), -0.28, Color(1.0, 0.88, 0.30), 0.20, 0.95, 0.75, 26.0)
-			_spawn_styled_beam(global_position + Vector2(40, 22), 0.28, Color(1.0, 0.25, 0.50), -0.20, 0.95, 0.75, 26.0)
+			_spawn_styled_beam(Vector2(-38, 22), -0.28, Color(1.0, 0.88, 0.30), 0.20, 0.95, 0.75, 24.0)
+			_spawn_styled_beam(Vector2(38, 22), 0.28, Color(1.0, 0.25, 0.50), -0.20, 0.95, 0.75, 24.0)
 
 # Boss-specific firing profiles (Stages 5 & 10 keep classic defaults; 15+ escalate visually & mechanically)
 func boss_shoot() -> void:
@@ -1691,14 +1877,23 @@ func dreadnought_shoot_beam() -> void:
 		if beam_scene:
 			_dread_alt_beam = not _dread_alt_beam
 			if _stage_tier_level >= 35 and _dread_alt_beam:
-				for bx in [-135.0, 135.0]:
+				for bx in [-105.0, 105.0]:
 					var b = beam_scene.instantiate()
-					b.position = Vector2(clampf(position.x + bx, 60.0, 660.0), position.y + 40.0)
+					var off_x := clampf(position.x + bx, 60.0, 660.0) - position.x
+					b.position = global_position + Vector2(off_x, 40.0)
+					if "anchor_node" in b:
+						b.anchor_node = self
+						b.anchor_offset = Vector2(off_x, 40.0)
 					parent.add_child(b)
+					_tracked_beams.append(b)
 			else:
 				var b = beam_scene.instantiate()
-				b.position = Vector2(position.x, position.y + 40.0)
+				b.position = global_position + Vector2(0.0, 40.0)
+				if "anchor_node" in b:
+					b.anchor_node = self
+					b.anchor_offset = Vector2(0.0, 40.0)
 				parent.add_child(b)
+				_tracked_beams.append(b)
 
 func dreadnought_radial_burst() -> void:
 	var parent := get_parent()
@@ -1759,8 +1954,10 @@ func _on_area_entered(area: Area2D) -> void:
 		area.set_meta("_hit_consumed", true)
 		var main_scene = _get_main()
 		var vfx = main_scene.get("vfx_manager") if main_scene else null
-		# Shield reflect block check (Boss shield + Aegis Sentinel barrier)
-		if (enemy_type == 5 and is_boss_shielded) or (enemy_type == 10 and _sentinel_shield_active):
+		# Shield reflect block check (Boss shield, Triad-linked Stage 50 core lock & Aegis Sentinel barrier)
+		var pending_l: int = int(main_scene.get("_triple_eject_pending")) if (main_scene and "_triple_eject_pending" in main_scene) else 0
+		var triple_locked := (enemy_type == 5 and boss_part == 2 and is_triple_boss and (pending_l > 0 or not _find_living_triple_shells().is_empty()))
+		if (enemy_type == 5 and (is_boss_shielded or triple_locked)) or (enemy_type == 10 and _sentinel_shield_active):
 			area.call_deferred("queue_free")
 			modulate = Color(0.0, 3.0, 3.0, 1.0)
 			damage_flash_timer = 0.08
@@ -1783,10 +1980,17 @@ func _on_area_entered(area: Area2D) -> void:
 func take_damage(amount: int = 1) -> void:
 	if health <= 0 or _dead or _is_fusing:
 		return # Already dead or converging into fusion
-		
-	health -= amount
 	var main_scene = _get_main()
 	var vfx = main_scene.get("vfx_manager") if main_scene else null
+	if enemy_type == 5 and boss_part == 2 and is_triple_boss:
+		var pend_t: int = int(main_scene.get("_triple_eject_pending")) if (main_scene and "_triple_eject_pending" in main_scene) else 0
+		if pend_t > 0 or not _find_living_triple_shells().is_empty():
+			modulate = Color(0.0, 2.8, 2.8, 1.0)
+			damage_flash_timer = 0.08
+			if vfx:
+				vfx.spawn_expanding_ring(global_position, Color(0.0, 0.95, 1.0, 0.8), 18.0, 3.0, 0.22, 2.2)
+			return
+	health -= amount
 	
 	# Impact white flashing + squash punch (preserve stealth fade alpha)
 	var prev_a: float = modulate.a if enemy_type == 6 else 1.0
@@ -1833,6 +2037,8 @@ func take_damage(amount: int = 1) -> void:
 			_eject_inner_boss_core()
 			return
 		_dead = true
+		if enemy_type == 5:
+			_clear_charging_beams()
 		if main_scene and main_scene.has_method("add_score"):
 			var pts = 10
 			match enemy_type:
@@ -1925,6 +2131,7 @@ func _eject_inner_boss_core() -> void:
 	if _dead:
 		return
 	_dead = true
+	_clear_charging_beams()
 	remove_from_group("enemies")
 	set_deferred("monitoring", false)
 	set_deferred("monitorable", false)
@@ -1986,10 +2193,18 @@ func _eject_inner_boss_core() -> void:
 		inner.has_inner_core = false
 		inner.is_twin_boss = is_twin_boss
 		inner.is_triple_boss = is_triple_boss
+		inner.lane_home_x = lane_home_x
 		inner.position = position
-		inner.boss_target_y = 250.0 if (is_twin_boss or is_triple_boss) else boss_target_y
+		if is_twin_boss:
+			inner.boss_target_y = 268.0 if boss_target_y < 320.0 else 306.0
+		elif is_triple_boss:
+			inner.boss_target_y = 258.0 if boss_target_y < 305.0 else 296.0
+		else:
+			inner.boss_target_y = boss_target_y
 		inner.is_boss_arrived = true
 		inner.speed = speed * 1.3
+		if is_triple_boss and main_scene and "_triple_eject_pending" in main_scene:
+			main_scene._triple_eject_pending += 1
 		parent.call_deferred("add_child", inner)
 
 	call_deferred("queue_free")
@@ -2018,6 +2233,7 @@ func _begin_twin_fusion(partner: Area2D) -> void:
 	partner._emerge_invun_timer = 1.2
 
 	for node_ref in [self, partner]:
+		node_ref._clear_charging_beams()
 		if node_ref._twin_link_line and is_instance_valid(node_ref._twin_link_line):
 			node_ref._twin_link_line.queue_free()
 			node_ref._twin_link_line = null
@@ -2202,6 +2418,7 @@ func _complete_twin_fusion(partner: Area2D) -> void:
 		return
 
 	_dead = true
+	_clear_charging_beams()
 	remove_from_group("enemies")
 	set_deferred("monitoring", false)
 	set_deferred("monitorable", false)
@@ -2254,6 +2471,9 @@ func _begin_triple_fusion(cores: Array[Area2D]) -> void:
 			mbr._is_fusing = true
 			mbr._triple_fusion_armed = false
 			mbr._emerge_invun_timer = 1.4
+			mbr._clear_charging_beams()
+			if mbr._triple_shield_ring and is_instance_valid(mbr._triple_shield_ring):
+				mbr._triple_shield_ring.visible = false
 			if mbr._twin_link_line and is_instance_valid(mbr._twin_link_line):
 				mbr._twin_link_line.queue_free()
 				mbr._twin_link_line = null
@@ -2264,21 +2484,24 @@ func _begin_triple_fusion(cores: Array[Area2D]) -> void:
 
 	var main_scene = _get_main()
 	var vfx = main_scene.get("vfx_manager") if main_scene else null
-	var fusion_pos := Vector2(360.0, 290.0)
+	var fusion_pos := Vector2(360.0, 300.0)
 	var arc_col := Color(1.0, 0.86, 0.26, 0.98)
 
 	if main_scene and main_scene.has_node("%BossNameLabel"):
-		main_scene.get_node("%BossNameLabel").text = "TRIAD CONVERGENCE -> TRINITY APEX ARCHON"
+		main_scene.get_node("%BossNameLabel").text = "TRIAD CONVERGENCE -> TRINITY HYPERION EMPEROR"
 	if main_scene and main_scene.has_method("show_popup"):
-		main_scene.show_popup("TRIPLE SUBSET CORES UNIFYING!")
+		main_scene.show_popup("ALL %d SUBSET CORES UNIFYING!" % cores.size())
 
 	SoundManager.play("boss_entrance")
 	if vfx:
-		vfx.add_trauma(0.68)
-		vfx.spawn_expanding_ring(fusion_pos, Color(0.22, 0.96, 1.0, 0.95), 76.0, 0.4, 0.56, 3.8)
-		vfx.spawn_expanding_ring(fusion_pos, Color(1.0, 0.20, 0.44, 0.95), 36.0, 6.5, 0.50, 3.2)
-		vfx.spawn_floating_text(Vector2(360.0, 360.0), "TRIAD SINGULARITY MERGE!", arc_col, 1.35)
+		vfx.add_trauma(0.72)
+		vfx.spawn_expanding_ring(fusion_pos, Color(0.20, 0.95, 1.0, 0.95), 84.0, 0.5, 0.64, 4.0)
+		vfx.spawn_expanding_ring(fusion_pos, Color(1.0, 0.20, 0.44, 0.95), 40.0, 7.0, 0.56, 3.4)
+		vfx.spawn_floating_text(Vector2(360.0, 375.0), "TRIAD VERTEX TRANSFORMATION!", arc_col, 1.32)
 
+	# Glowing central prism seed drawing inward laser beams from every core!
+	var parent := get_parent()
+	var triad_cols := [Color(0.20, 0.95, 1.0, 0.98), Color(1.0, 0.86, 0.24, 0.98), Color(1.0, 0.18, 0.44, 0.98)]
 	_fusion_arc = Line2D.new()
 	_fusion_arc.width = 5.5
 	_fusion_arc.material = _get_add_mat()
@@ -2286,7 +2509,21 @@ func _begin_triple_fusion(cores: Array[Area2D]) -> void:
 	_fusion_arc.z_index = 6
 	add_child(_fusion_arc)
 
-	# Snap all surviving subset cores into a triad crown triangle, then implode into (360, 290) (0.64s total)
+	var seed_ring := Line2D.new()
+	seed_ring.closed = true
+	seed_ring.width = 3.2
+	seed_ring.material = _get_add_mat()
+	seed_ring.default_color = Color(1.0, 0.92, 0.45, 0.95)
+	seed_ring.position = fusion_pos
+	var spts := PackedVector2Array()
+	for si in range(6):
+		var a := TAU * float(si) / 6.0
+		spts.append(Vector2(cos(a), sin(a)) * 22.0)
+	seed_ring.points = spts
+	if parent:
+		parent.add_child(seed_ring)
+
+	# Phase 1 (0.28s): Snap all surviving cores onto Sacred Triangle Vertices -> Phase 2 (0.40s): Spiral slam inward
 	var tw := create_tween()
 	tw.set_parallel(true)
 	var n_cnt: int = cores.size()
@@ -2294,14 +2531,22 @@ func _begin_triple_fusion(cores: Array[Area2D]) -> void:
 		var mbr := cores[i]
 		if is_instance_valid(mbr):
 			var tri_ang := -PI * 0.5 + TAU * float(i) / float(n_cnt)
-			var tri_pt := fusion_pos + Vector2(cos(tri_ang), sin(tri_ang)) * 128.0
-			tw.tween_property(mbr, "global_position", tri_pt, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			var tri_pt := fusion_pos + Vector2(cos(tri_ang), sin(tri_ang)) * 145.0
+			tw.tween_property(mbr, "global_position", tri_pt, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(mbr, "modulate", triad_cols[i % 3] * 1.35, 0.28)
+	tw.tween_property(seed_ring, "scale", Vector2(2.6, 2.6), 0.28)
+	tw.tween_property(seed_ring, "rotation", PI, 0.28)
 	tw.chain().set_parallel(true)
 	for mbr in cores:
 		if is_instance_valid(mbr):
 			tw.tween_property(mbr, "global_position", fusion_pos, 0.40).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-			tw.tween_property(mbr, "scale", Vector2(1.6, 1.6), 0.40)
-	tw.chain().tween_callback(func(): _complete_triple_fusion(cores))
+			tw.tween_property(mbr, "scale", Vector2(1.7, 1.7), 0.40)
+	tw.tween_property(seed_ring, "scale", Vector2(0.1, 0.1), 0.40)
+	tw.chain().tween_callback(func():
+		if is_instance_valid(seed_ring):
+			seed_ring.queue_free()
+		_complete_triple_fusion(cores)
+	)
 
 func _complete_triple_fusion(cores: Array[Area2D]) -> void:
 	if _fusion_arc and is_instance_valid(_fusion_arc):
@@ -2330,27 +2575,27 @@ func _complete_triple_fusion(cores: Array[Area2D]) -> void:
 		if is_instance_valid(b):
 			b.queue_free()
 
-	var fusion_pos := Vector2(360.0, 290.0)
+	var fusion_pos := Vector2(360.0, 300.0)
 	var vfx = main_scene.get("vfx_manager")
 	SoundManager.play("explosion")
 	if explosion_scene:
 		var blast := explosion_scene.instantiate()
 		blast.global_position = fusion_pos
-		blast.scale = Vector2(3.6, 3.6)
+		blast.scale = Vector2(3.8, 3.8)
 		blast.ring_color = Color(1.0, 0.86, 0.24, 1.0)
 		parent.call_deferred("add_child", blast)
 	if vfx:
 		vfx.add_trauma(1.0)
 		vfx.hit_stop(0.11, 0.08)
-		vfx.spawn_shockwave(fusion_pos, 0.064, 1.35)
-		vfx.spawn_expanding_ring(fusion_pos, Color(1.0, 0.86, 0.24, 0.98), 32.0, 10.0, 0.58, 4.8)
+		vfx.spawn_shockwave(fusion_pos, 0.068, 1.4)
+		vfx.spawn_expanding_ring(fusion_pos, Color(0.20, 0.95, 1.0, 0.95), 34.0, 10.5, 0.56, 4.8)
+		vfx.spawn_expanding_ring(fusion_pos, Color(1.0, 0.86, 0.24, 0.98), 26.0, 8.0, 0.48, 3.8)
 
 	if "active_bosses" in main_scene:
 		main_scene.active_bosses = 1
-	var fused := _get_fusion_scene().instantiate()
-	fused.fusion_stage = 50
-	fused.position = fusion_pos
-	parent.add_child(fused)
+	var trinity := _get_trinity_scene().instantiate()
+	trinity.position = fusion_pos
+	parent.add_child(trinity)
 
 	call_deferred("queue_free")
 
