@@ -13,6 +13,9 @@ var velocity: Vector2 = Vector2.ZERO
 @export var boss_part: int = 1 # 1: Outer Armored Shell, 2: Exposed Inner Core (emerges from inside)
 @export var has_inner_core: bool = false
 @export var is_twin_boss: bool = false
+@export var is_triple_boss: bool = false
+var _triple_fusion_armed: bool = false
+var _fusion_group: Array[Area2D] = []
 var boss_profile: int = 0 # 1: Vanguard (Stg 5), 2: Goliath (Stg 10), 3: Carrier (Stg 15), 4: Dreadnought (Stg 20)
 var is_boss_shielded: bool = false
 var boss_target_y: float = 290.0
@@ -88,6 +91,12 @@ var _boss_hp_root: Node2D = null
 var _boss_hp_fill: Polygon2D = null
 var _boss_hp_outline: Line2D = null
 var _boss_hp_width: float = 84.0
+var _boss_weapon_style: String = "default"
+var _inner_core_style: String = "default"
+var _boss_wing_ornaments: Array[Node2D] = []
+var _twin_link_line: Line2D = null
+var _boss_warp_timer: float = 3.2
+var _boss_attack_step: int = 0
 
 static var _shared_add_mat: CanvasItemMaterial = null
 
@@ -466,8 +475,142 @@ func _hide_cracks() -> void:
 	if c1: c1.visible = false
 	if c2: c2.visible = false
 
+func _resolve_stage_boss_style(lvl: int, prof: int) -> Dictionary:
+	var base_name := "UNKNOWN"
+	match prof:
+		1: base_name = "VANGUARD OUTPOST"
+		2: base_name = "GOLIATH CRUISER"
+		3: base_name = "CARRIER LEVIATHAN"
+		4: base_name = "HYPERION DREADNOUGHT"
+	var base_core := "INNER CORE"
+	match prof:
+		1: base_core = "VANGUARD CORE"
+		2: base_core = "GOLIATH CORE"
+		3: base_core = "LEVIATHAN CORE"
+		4: base_core = "HYPERION CORE"
+	if lvl < 15 or lvl > 50:
+		return {"weapon": "default", "core": "default", "name": base_name, "core_name": base_core, "has_custom_col": false, "col": Color.WHITE}
+
+	var spec := {"weapon": "default", "core": "default", "name": base_name, "core_name": base_core, "has_custom_col": false, "col": Color.WHITE}
+	match lvl:
+		15: spec = {"weapon": "ricochet_saw", "core": "default", "name": "SENTINEL LEVIATHAN", "core_name": base_core, "has_custom_col": true, "col": Color(0.24, 0.94, 1.0)}
+		18: spec = {"weapon": "x_beam_titan", "core": "default", "name": "SOLAR VALKYRIE", "core_name": base_core, "has_custom_col": true, "col": Color(1.0, 0.62, 0.14)}
+		20: spec = {"weapon": "cluster_bomber", "core": "default", "name": "OVERLORD MK-II", "core_name": base_core, "has_custom_col": true, "col": Color(1.0, 0.25, 0.60)}
+		21: spec = {"weapon": "helix_weaver", "core": "default", "name": "CHRONO VANGUARD", "core_name": base_core, "has_custom_col": true, "col": Color(0.42, 0.92, 1.0)}
+		24: spec = {"weapon": "boomerang_cyclone", "core": "default", "name": "CRIMSON RAVAGER", "core_name": base_core, "has_custom_col": true, "col": Color(1.0, 0.18, 0.42)}
+		25: spec = {"weapon": "ricochet_saw", "core": "saw_core", "name": "HYPERION LEVIATHAN", "core_name": "PRISM SAW CORE", "has_custom_col": true, "col": Color(1.0, 0.84, 0.20)}
+		26: spec = {"weapon": "cluster_bomber", "core": "default", "name": "ION CARRIER X", "core_name": base_core, "has_custom_col": true, "col": Color(0.70, 0.34, 1.0)}
+		28: spec = {"weapon": "x_beam_titan", "core": "default", "name": "LANCER ADMIRAL", "core_name": base_core, "has_custom_col": true, "col": Color(0.18, 0.95, 1.0)}
+		30: spec = {"weapon": "ricochet_saw", "core": "saw_core", "name": "AEGIS MONOLITH", "core_name": "MIRROR SAW CORE", "has_custom_col": true, "col": Color(1.0, 0.72, 0.18)}
+		32: spec = {"weapon": "helix_weaver", "core": "helix_core", "name": "HELIX SOVEREIGN", "core_name": "DNA HELIX CORE", "has_custom_col": true, "col": Color(0.30, 1.0, 0.74)}
+		34: spec = {"weapon": "boomerang_cyclone", "core": "warp_core", "name": "VORTEX HARBINGER", "core_name": "CYCLONE SCYTHE CORE", "has_custom_col": true, "col": Color(0.20, 0.88, 1.0)}
+		35: spec = {"weapon": "cluster_bomber", "core": "cluster_core", "name": "INFERNO OVERLORD", "core_name": "MAGMA BOMB CORE", "has_custom_col": true, "col": Color(1.0, 0.44, 0.14)}
+		36: spec = {"weapon": "helix_weaver", "core": "helix_core", "name": "STARFORGE MATRIARCH", "core_name": "HIVE PRISM CORE", "has_custom_col": true, "col": Color(0.84, 0.30, 1.0)}
+		37: spec = {"weapon": "x_beam_titan", "core": "eye_core", "name": "QUANTUM WEAVER", "core_name": "QUANTUM EYE CORE", "has_custom_col": true, "col": Color(0.95, 0.26, 0.92)}
+		38: spec = {"weapon": "boomerang_cyclone", "core": "warp_core", "name": "TEMPEST VALIANT", "core_name": "STORM SCYTHE CORE", "has_custom_col": true, "col": Color(0.26, 0.95, 1.0)}
+		39: spec = {"weapon": "cluster_bomber", "core": "eye_core", "name": "ECLIPSE WARDEN", "core_name": "ABYSSAL EYE CORE", "has_custom_col": true, "col": Color(0.98, 0.22, 0.48)}
+		40:
+			var n40 := "CHRONO VANGUARD" if prof == 1 else "CHRONO GOLIATH"
+			var cn40 := "CHRONO ALPHA CORE" if prof == 1 else "CHRONO BETA CORE"
+			spec = {"weapon": "ricochet_saw", "core": "saw_core", "name": n40, "core_name": cn40, "has_custom_col": true, "col": Color(0.18, 0.95, 1.0) if prof == 1 else Color(1.0, 0.78, 0.16)}
+		41: spec = {"weapon": "ricochet_saw", "core": "saw_core", "name": "OBLIVION BASTION", "core_name": "OBLIVION SAW CORE", "has_custom_col": true, "col": Color(1.0, 0.78, 0.16)}
+		42:
+			var n42 := "HIVEMIND CARRIER" if prof == 3 else "BROOD VANGUARD"
+			var cn42 := "SPORE ALPHA CORE" if prof == 3 else "SPORE BETA CORE"
+			spec = {"weapon": "cluster_bomber", "core": "cluster_core", "name": n42, "core_name": cn42, "has_custom_col": true, "col": Color(0.76, 0.26, 1.0) if prof == 3 else Color(0.28, 1.0, 0.64)}
+		43: spec = {"weapon": "warp_monolith", "core": "warp_core", "name": "RIFT SOVEREIGN", "core_name": "PHANTOM RIFT CORE", "has_custom_col": true, "col": Color(1.0, 0.18, 0.44)}
+		44:
+			var n44 := "TEMPEST DREADNOUGHT" if prof == 4 else "SQUALL VANGUARD"
+			var cn44 := "CYCLONE ALPHA CORE" if prof == 4 else "CYCLONE BETA CORE"
+			spec = {"weapon": "boomerang_cyclone", "core": "warp_core", "name": n44, "core_name": cn44, "has_custom_col": true, "col": Color(0.0, 0.94, 1.0) if prof == 4 else Color(1.0, 0.30, 0.56)}
+		45: spec = {"weapon": "x_beam_titan", "core": "nova_core", "name": "GENESIS ARCHON", "core_name": "NOVA SERAPH CORE", "has_custom_col": true, "col": Color(1.0, 0.86, 0.32)}
+		46:
+			var n46 := "VENOM LEVIATHAN" if prof == 3 else "HYDRA DREADNOUGHT"
+			var cn46 := "HYDRA ACID CORE" if prof == 3 else "HYDRA VENOM CORE"
+			spec = {"weapon": "helix_weaver", "core": "helix_core", "name": n46, "core_name": cn46, "has_custom_col": true, "col": Color(0.22, 1.0, 0.56) if prof == 3 else Color(0.98, 0.24, 0.72)}
+		47:
+			var n47 := "FORGE GOLIATH" if prof == 2 else "ANVIL DREADNOUGHT"
+			var cn47 := "MAGMA ALPHA CORE" if prof == 2 else "MAGMA BETA CORE"
+			spec = {"weapon": "x_beam_titan", "core": "cluster_core", "name": n47, "core_name": cn47, "has_custom_col": true, "col": Color(1.0, 0.46, 0.10) if prof == 2 else Color(1.0, 0.84, 0.24)}
+		48:
+			var n48 := "ECLIPSE GOLIATH" if prof == 2 else "ECLIPSE CARRIER"
+			var cn48 := "ECLIPSE ALPHA CORE" if prof == 2 else "ECLIPSE BETA CORE"
+			var w48 := "boomerang_cyclone" if prof == 2 else "cluster_bomber"
+			var c48 := "eye_core" if prof == 2 else "cluster_core"
+			spec = {"weapon": w48, "core": c48, "name": n48, "core_name": cn48, "has_custom_col": true, "col": Color(1.0, 0.80, 0.20) if prof == 2 else Color(0.76, 0.36, 1.0)}
+		49:
+			var n49 := "SERAPH CARRIER" if prof == 3 else "SERAPH DREADNOUGHT"
+			var cn49 := "SERAPH ALPHA CORE" if prof == 3 else "SERAPH BETA CORE"
+			var w49 := "x_beam_titan" if prof == 3 else "warp_monolith"
+			var c49 := "nova_core" if prof == 3 else "warp_core"
+			spec = {"weapon": w49, "core": c49, "name": n49, "core_name": cn49, "has_custom_col": true, "col": Color(1.0, 0.90, 0.45) if prof == 3 else Color(1.0, 0.18, 0.36)}
+		50:
+			var n50 := "OMEGA VANGUARD" if prof == 1 else ("OMEGA GOLIATH" if prof == 2 else "OMEGA CARRIER")
+			var cn50 := "TRINITY SAW CORE" if prof == 1 else ("TRINITY EYE CORE" if prof == 2 else "TRINITY CLUSTER CORE")
+			var w50 := "ricochet_saw" if prof == 1 else ("x_beam_titan" if prof == 2 else "cluster_bomber")
+			var c50 := "saw_core" if prof == 1 else ("eye_core" if prof == 2 else "cluster_core")
+			var col50 := Color(0.20, 0.95, 1.0) if prof == 1 else (Color(1.0, 0.84, 0.22) if prof == 2 else Color(1.0, 0.18, 0.44))
+			spec = {"weapon": w50, "core": c50, "name": n50, "core_name": cn50, "has_custom_col": true, "col": col50}
+	return spec
+
+func _attach_boss_ornaments(style_name: String, col: Color) -> void:
+	for o in _boss_wing_ornaments:
+		if is_instance_valid(o):
+			o.queue_free()
+	_boss_wing_ornaments.clear()
+	if style_name == "default":
+		return
+	for side in [-1.0, 1.0]:
+		var root_o := Node2D.new()
+		root_o.position = Vector2(side * 76.0, 8.0)
+		root_o.z_index = 2
+		var poly := Polygon2D.new()
+		var line := Line2D.new()
+		line.closed = true
+		line.width = 2.0
+		line.material = _get_add_mat()
+		line.default_color = col
+		var pts := PackedVector2Array()
+		match style_name:
+			"ricochet_saw":
+				for i in range(10):
+					var a := TAU * float(i) / 10.0
+					var r := 16.0 if (i % 2 == 0) else 8.0
+					pts.append(Vector2(cos(a), sin(a)) * r)
+				root_o.set_meta("spin", side * 4.5)
+			"x_beam_titan":
+				pts = PackedVector2Array([Vector2(0, -18), Vector2(side * 14, 10), Vector2(0, 26), Vector2(-side * 8, 8)])
+				root_o.set_meta("spin", 0.0)
+			"cluster_bomber":
+				for i in range(6):
+					var a := TAU * float(i) / 6.0
+					pts.append(Vector2(cos(a), sin(a)) * 13.5)
+				root_o.set_meta("spin", side * 1.4)
+			"helix_weaver":
+				pts = PackedVector2Array([Vector2(0, -16), Vector2(12, 0), Vector2(0, 16), Vector2(-12, 0)])
+				root_o.set_meta("spin", side * 3.2)
+			"boomerang_cyclone":
+				pts = PackedVector2Array([Vector2(-side * 12, -14), Vector2(side * 14, -4), Vector2(side * 10, 16), Vector2(-side * 4, 2)])
+				root_o.set_meta("spin", side * 3.8)
+			_:
+				pts = PackedVector2Array([Vector2(0, -18), Vector2(10, 0), Vector2(0, 18), Vector2(-10, 0)])
+				root_o.set_meta("spin", side * 2.2)
+		poly.polygon = pts
+		poly.color = Color(col.r * 0.25, col.g * 0.25, col.b * 0.25, 0.9)
+		var lpts := PackedVector2Array(pts)
+		lpts.append(pts[0])
+		line.points = lpts
+		root_o.add_child(poly)
+		root_o.add_child(line)
+		add_child(root_o)
+		_boss_wing_ornaments.append(root_o)
+
 func setup_boss_profile() -> void:
 	var main_scene = _get_main()
+	var lvl_now: int = int(main_scene.current_level) if main_scene else _stage_tier_level
+	var stage_style: Dictionary = _resolve_stage_boss_style(lvl_now, boss_profile)
+	_boss_weapon_style = String(stage_style.get("weapon", "default"))
+	_inner_core_style = String(stage_style.get("core", "default"))
 	
 	match boss_profile:
 		1: # VANGUARD OUTPOST
@@ -571,38 +714,88 @@ func setup_boss_profile() -> void:
 			t_radial.timeout.connect(dreadnought_radial_burst)
 			add_child(t_radial)
 
-	if boss_part == 1 and has_inner_core and is_twin_boss:
-		max_health = maxi(32, int(round(float(max_health) * 0.72)))
+	if boss_part == 1 and has_inner_core and (is_twin_boss or is_triple_boss):
+		var ratio_p1 := 0.62 if is_triple_boss else 0.72
+		max_health = maxi(32, int(round(float(max_health) * ratio_p1)))
 		health = max_health
+
+	if boss_part == 1 and bool(stage_style.get("has_custom_col", false)):
+		var scol: Color = stage_style.get("col", _accent_color)
+		_accent_color = scol
+		$Outline.default_color = _accent_color
+		_apply_glow_custom(Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.48), $Outline.points, $Outline.scale)
+		if not is_in_group("final_boss"):
+			_attach_boss_ornaments(_boss_weapon_style, _accent_color)
 
 	if boss_part == 2:
 		# Part 2 Inner Core emerging from inside shattered outer shell: compact, blazing, faster & deadlier
 		for c in get_children():
 			if c is Timer:
 				c.queue_free()
+		for o in _boss_wing_ornaments:
+			if is_instance_valid(o):
+				o.queue_free()
+		_boss_wing_ornaments.clear()
 		var core_hp_ratio := 0.80 if is_twin_boss else 0.72
 		max_health = maxi(18, int(round(float(max_health) * core_hp_ratio)))
 		health = max_health
-		_accent_color = Color(minf(1.0, _accent_color.r + 0.15), minf(1.0, _accent_color.g + 0.35), minf(1.0, _accent_color.b + 0.2), 1.0)
-		var core_pts := PackedVector2Array([
-			Vector2(0, -32), Vector2(11, -11), Vector2(32, 0), Vector2(11, 11),
-			Vector2(0, 32), Vector2(-11, 11), Vector2(-32, 0), Vector2(-11, -11)
-		])
-		var core_outline_pts := PackedVector2Array([
-			Vector2(0, -32), Vector2(11, -11), Vector2(32, 0), Vector2(11, 11),
-			Vector2(0, 32), Vector2(-11, 11), Vector2(-32, 0), Vector2(-11, -11), Vector2(0, -32)
-		])
+		var core_base_col: Color = stage_style.get("col", _accent_color) if bool(stage_style.get("has_custom_col", false)) else _accent_color
+		_accent_color = Color(minf(1.0, core_base_col.r + 0.15), minf(1.0, core_base_col.g + 0.30), minf(1.0, core_base_col.b + 0.22), 1.0)
+		var core_pts := PackedVector2Array()
+		var core_facet_pts := PackedVector2Array([Vector2(0, -18), Vector2(16, 0), Vector2(0, 18), Vector2(-16, 0)])
+		match _inner_core_style:
+			"saw_core":
+				for i in range(16):
+					var a := TAU * float(i) / 16.0
+					var r := 34.0 if (i % 2 == 0) else 19.0
+					core_pts.append(Vector2(cos(a), sin(a)) * r)
+				_spin_speed = 2.6
+			"helix_core":
+				core_pts = PackedVector2Array([
+					Vector2(0, -32), Vector2(18, -22), Vector2(36, 0), Vector2(18, 22),
+					Vector2(0, 32), Vector2(-18, 22), Vector2(-36, 0), Vector2(-18, -22)
+				])
+				core_facet_pts = PackedVector2Array([Vector2(-20, -10), Vector2(20, -10), Vector2(0, 20)])
+			"cluster_core":
+				for i in range(12):
+					var a := TAU * float(i) / 12.0
+					var r := 33.0 if (i % 3 == 0) else 22.0
+					core_pts.append(Vector2(cos(a), sin(a)) * r)
+			"eye_core":
+				core_pts = PackedVector2Array([
+					Vector2(-38, 0), Vector2(-16, -24), Vector2(0, -30), Vector2(16, -24),
+					Vector2(38, 0), Vector2(16, 24), Vector2(0, 30), Vector2(-16, 24)
+				])
+				core_facet_pts = PackedVector2Array([Vector2(0, -19), Vector2(6, 0), Vector2(0, 19), Vector2(-6, 0)])
+			"warp_core":
+				core_pts = PackedVector2Array([
+					Vector2(0, -36), Vector2(28, -12), Vector2(14, 0), Vector2(30, 18),
+					Vector2(0, 36), Vector2(-30, 18), Vector2(-14, 0), Vector2(-28, -12)
+				])
+			"nova_core":
+				for i in range(14):
+					var a := TAU * float(i) / 14.0
+					var r := 36.0 if (i % 2 == 0) else 14.0
+					core_pts.append(Vector2(cos(a), sin(a)) * r)
+				_spin_speed = 1.4
+			_:
+				core_pts = PackedVector2Array([
+					Vector2(0, -32), Vector2(11, -11), Vector2(32, 0), Vector2(11, 11),
+					Vector2(0, 32), Vector2(-11, 11), Vector2(-32, 0), Vector2(-11, -11)
+				])
+		var core_outline_pts := PackedVector2Array(core_pts)
+		core_outline_pts.append(core_pts[0])
 		$Polygon2D.scale = Vector2(1.55, 1.55)
 		$Outline.scale = Vector2(1.55, 1.55)
 		$Outline.width = 3.2
-		$Outline.default_color = Color(1.0, 0.92, 0.45, 1.0)
+		$Outline.default_color = _accent_color if _inner_core_style != "default" else Color(1.0, 0.92, 0.45, 1.0)
 		$CollisionShape2D.scale = Vector2(2.05, 2.05)
 		$Polygon2D.polygon = core_pts
 		$Outline.points = core_outline_pts
 		$Polygon2D.color = Color(_accent_color.r * 0.25, _accent_color.g * 0.25, _accent_color.b * 0.25, 1.0)
-		_apply_facet_custom(Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.55), PackedVector2Array([Vector2(0, -18), Vector2(16, 0), Vector2(0, 18), Vector2(-16, 0)]), Vector2(1.55, 1.55))
+		_apply_facet_custom(Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.58), core_facet_pts, Vector2(1.55, 1.55))
 		_apply_glow_custom(Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.68), core_outline_pts, Vector2(1.65, 1.65))
-		_attach_core_beacon(Vector2.ZERO, 16.0, Color(1.0, 0.94, 0.5, 0.95))
+		_attach_core_beacon(Vector2.ZERO, 16.0, Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.95) if _inner_core_style != "default" else Color(1.0, 0.94, 0.5, 0.95))
 		_setup_part2_core_timers()
 		_emerge_invun_timer = 0.42
 		scale = Vector2(0.18, 0.18)
@@ -611,21 +804,13 @@ func setup_boss_profile() -> void:
 		em_tw.tween_property(self, "scale", Vector2.ONE, 0.16).set_ease(Tween.EASE_IN_OUT)
 	elif has_inner_core:
 		# Part 1 Outer Shell hints the live core reactor throbbing inside!
-		_attach_core_beacon(Vector2.ZERO, 18.0, Color(1.0, 0.88, 0.35, 0.88))
+		var b_col := Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.92) if bool(stage_style.get("has_custom_col", false)) else Color(1.0, 0.88, 0.35, 0.88)
+		_attach_core_beacon(Vector2.ZERO, 18.0, b_col)
 
 	# Trigger health bar synchronization with boss name
-	var boss_display_name = "UNKNOWN"
-	match boss_profile:
-		1: boss_display_name = "VANGUARD OUTPOST"
-		2: boss_display_name = "GOLIATH CRUISER"
-		3: boss_display_name = "CARRIER LEVIATHAN"
-		4: boss_display_name = "HYPERION DREADNOUGHT"
+	var boss_display_name: String = String(stage_style.get("name", "UNKNOWN"))
 	if boss_part == 2:
-		match boss_profile:
-			1: boss_display_name = "VANGUARD CORE [II/II]"
-			2: boss_display_name = "GOLIATH CORE [II/II]"
-			3: boss_display_name = "LEVIATHAN CORE [II/II]"
-			4: boss_display_name = "HYPERION CORE [II/II]"
+		boss_display_name = "%s [II/II]" % String(stage_style.get("core_name", "INNER CORE"))
 	elif has_inner_core:
 		boss_display_name += " [I/II]"
 	if is_in_group("final_boss"):
@@ -642,7 +827,7 @@ func setup_boss_profile() -> void:
 	if main_scene and int(main_scene.current_level) >= 15:
 		_build_boss_aura_ring()
 	if main_scene:
-		if boss_part == 2 and is_twin_boss and main_scene.has_method("recalc_boss_wave_hp"):
+		if boss_part == 2 and (is_twin_boss or is_triple_boss) and main_scene.has_method("recalc_boss_wave_hp"):
 			main_scene.recalc_boss_wave_hp(boss_display_name)
 		elif main_scene.has_method("show_boss_health_bar"):
 			main_scene.show_boss_health_bar(max_health, boss_display_name)
@@ -652,6 +837,8 @@ func setup_boss_profile() -> void:
 		var partner := _find_living_twin_core()
 		if partner:
 			_begin_twin_fusion(partner)
+	elif enemy_type == 5 and boss_part == 2 and is_triple_boss:
+		_triple_fusion_armed = true
 
 func _attach_core_beacon(offset: Vector2, rad: float, col: Color) -> void:
 	if _core_beacon and is_instance_valid(_core_beacon):
@@ -671,6 +858,18 @@ func _attach_core_beacon(offset: Vector2, rad: float, col: Color) -> void:
 	add_child(_core_beacon)
 
 func _setup_part2_core_timers() -> void:
+	if _inner_core_style != "default":
+		var t_sig1 := Timer.new()
+		t_sig1.wait_time = 0.92 if _inner_core_style in ["saw_core", "helix_core"] else 1.15
+		t_sig1.autostart = true
+		t_sig1.timeout.connect(_core_signature_primary)
+		add_child(t_sig1)
+		var t_sig2 := Timer.new()
+		t_sig2.wait_time = 2.65
+		t_sig2.autostart = true
+		t_sig2.timeout.connect(_core_signature_special)
+		add_child(t_sig2)
+		return
 	match boss_profile:
 		1:
 			var t1 := Timer.new()
@@ -797,14 +996,24 @@ func _physics_process(delta: float) -> void:
 	if _is_fusing:
 		time_elapsed += delta
 		rotation += 8.5 * delta
-		if _fusion_arc and is_instance_valid(_fusion_arc) and is_instance_valid(_fusion_partner):
-			var span := to_local(_fusion_partner.global_position)
-			var arc_pts := PackedVector2Array([Vector2.ZERO])
-			for seg in range(1, 5):
-				var frac := float(seg) / 5.0
-				arc_pts.append(span * frac + Vector2(randf_range(-16.0, 16.0), randf_range(-16.0, 16.0)))
-			arc_pts.append(span)
-			_fusion_arc.points = arc_pts
+		if _fusion_arc and is_instance_valid(_fusion_arc):
+			if not _fusion_group.is_empty():
+				var arc_pts := PackedVector2Array([Vector2.ZERO])
+				for mbr in _fusion_group:
+					if is_instance_valid(mbr) and mbr != self:
+						var p_loc := to_local(mbr.global_position)
+						arc_pts.append(p_loc * 0.5 + Vector2(randf_range(-14.0, 14.0), randf_range(-14.0, 14.0)))
+						arc_pts.append(p_loc)
+				arc_pts.append(Vector2.ZERO)
+				_fusion_arc.points = arc_pts
+			elif is_instance_valid(_fusion_partner):
+				var span := to_local(_fusion_partner.global_position)
+				var arc_pts := PackedVector2Array([Vector2.ZERO])
+				for seg in range(1, 5):
+					var frac := float(seg) / 5.0
+					arc_pts.append(span * frac + Vector2(randf_range(-16.0, 16.0), randf_range(-16.0, 16.0)))
+				arc_pts.append(span)
+				_fusion_arc.points = arc_pts
 		return
 	if _emerge_invun_timer > 0.0:
 		_emerge_invun_timer -= delta
@@ -853,6 +1062,58 @@ func _physics_process(delta: float) -> void:
 	if _boss_aura_ring and is_instance_valid(_boss_aura_ring):
 		var aura_spd := 2.6 if boss_part == 2 else (2.1 if is_in_group("enraged") else 0.95)
 		_boss_aura_ring.rotation += aura_spd * delta
+
+	for orn in _boss_wing_ornaments:
+		if is_instance_valid(orn):
+			var osp := float(orn.get_meta("spin", 0.0))
+			if absf(osp) > 0.01:
+				orn.rotation += osp * delta
+			else:
+				orn.scale = Vector2.ONE * (1.0 + 0.10 * sin(time_elapsed * 6.0))
+
+	if _triple_fusion_armed and enemy_type == 5 and boss_part == 2 and is_triple_boss:
+		var tri_shells := _find_living_triple_shells()
+		if tri_shells.is_empty():
+			_triple_fusion_armed = false
+			var tri_cores := _find_living_triple_cores()
+			if tri_cores.size() >= 2 and tri_cores[0] == self:
+				_begin_triple_fusion(tri_cores)
+				return
+
+	if enemy_type == 5 and boss_part == 1 and (is_twin_boss or is_triple_boss) and _stage_tier_level >= 40:
+		var link_target: Area2D = null
+		if is_twin_boss:
+			var shell_partner := _find_living_twin_shell()
+			if shell_partner and get_instance_id() < shell_partner.get_instance_id():
+				link_target = shell_partner
+		elif is_triple_boss:
+			var tri_nodes := _find_living_triple_any()
+			var my_idx := tri_nodes.find(self)
+			if my_idx != -1 and tri_nodes.size() >= 2:
+				link_target = tri_nodes[(my_idx + 1) % tri_nodes.size()]
+		if link_target and is_instance_valid(link_target):
+			if not _twin_link_line or not is_instance_valid(_twin_link_line):
+				_twin_link_line = Line2D.new()
+				_twin_link_line.width = 3.2
+				_twin_link_line.material = _get_add_mat()
+				_twin_link_line.default_color = Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.72)
+				_twin_link_line.z_index = 2
+				add_child(_twin_link_line)
+			var span_t := to_local(link_target.global_position)
+			var pts_t := PackedVector2Array([Vector2.ZERO])
+			for si in range(1, 5):
+				var f := float(si) / 5.0
+				var jit := sin(time_elapsed * 18.0 + float(si) * 1.9) * 14.0
+				pts_t.append(span_t * f + Vector2(0.0, jit))
+			pts_t.append(span_t)
+			_twin_link_line.points = pts_t
+			_twin_link_line.default_color.a = 0.55 + 0.35 * sin(time_elapsed * 10.0)
+		elif _twin_link_line and is_instance_valid(_twin_link_line):
+			_twin_link_line.queue_free()
+			_twin_link_line = null
+	elif _twin_link_line and is_instance_valid(_twin_link_line):
+		_twin_link_line.queue_free()
+		_twin_link_line = null
 
 	if _core_beacon and is_instance_valid(_core_beacon):
 		var cp := 1.0 + 0.25 * sin(time_elapsed * (11.0 if boss_part == 2 else 6.0))
@@ -998,6 +1259,19 @@ func _physics_process(delta: float) -> void:
 				var next_x: float = spawn_x + sin(boss_hover_timer * swing_speed) * swing_width
 				var margin: float = 96.0 if boss_profile == 3 else 78.0
 				position.x = clampf(next_x, margin, 720.0 - margin)
+				if (_boss_weapon_style == "warp_monolith" or (_stage_tier_level == 43 and boss_part == 2)) and _emerge_invun_timer <= 0.0:
+					_boss_warp_timer -= delta
+					if _boss_warp_timer <= 0.0:
+						_boss_warp_timer = 3.1
+						var bm = _get_main()
+						var v_w = bm.get("vfx_manager") if bm else null
+						if v_w:
+							v_w.spawn_expanding_ring(global_position, Color(1.0, 0.18, 0.44, 0.85), 22.0, 4.5, 0.28, 2.6)
+						var side_target: float = clampf(720.0 - position.x + randf_range(-50.0, 50.0), 120.0, 600.0)
+						spawn_x = side_target
+						position.x = side_target
+						if v_w:
+							v_w.spawn_expanding_ring(global_position, Color(0.25, 0.95, 1.0, 0.92), 26.0, 5.0, 0.30, 2.8)
 		_: # Normal, Fast, Heavy
 			if velocity != Vector2.ZERO:
 				position += velocity * delta
@@ -1042,6 +1316,8 @@ func _sentinel_shoot() -> void:
 			b.velocity = Vector2(sx, 450.0)
 			if b.has_method("set_bullet_color"):
 				b.set_bullet_color(Color(1.0, 0.72, 0.14, 1.0))
+			if _stage_tier_level >= 32 and absf(sx) > 10.0 and b.has_method("configure_mode"):
+				b.configure_mode("ricochet", {"bounces_left": 1})
 			parent.add_child(b)
 
 func _weaver_shoot() -> void:
@@ -1051,6 +1327,7 @@ func _weaver_shoot() -> void:
 	if bullet_scene and parent and get_tree().paused == false:
 		var base_ang: float = 0.0 if (_weaver_rot_step % 2 == 0) else PI * 0.25
 		_weaver_rot_step += 1
+		var use_helix: bool = (_stage_tier_level >= 36 and (_weaver_rot_step % 2 == 1))
 		for i in range(4):
 			var ang: float = base_ang + float(i) * (PI * 0.5)
 			var b = bullet_scene.instantiate()
@@ -1058,6 +1335,8 @@ func _weaver_shoot() -> void:
 			b.velocity = Vector2(cos(ang), sin(ang)) * 360.0
 			if b.has_method("set_bullet_color"):
 				b.set_bullet_color(Color(0.92, 0.28, 1.0, 1.0))
+			if use_helix and b.has_method("configure_mode"):
+				b.configure_mode("sine_wave", {"wave_amp": 52.0, "wave_freq": 8.0, "wave_phase": float(i) * 1.5})
 			parent.add_child(b)
 
 func _start_reaper_warp_charge() -> void:
@@ -1116,6 +1395,8 @@ func _reaper_shoot() -> void:
 			b.velocity = Vector2(cos(a), sin(a)) * 480.0
 			if b.has_method("set_bullet_color"):
 				b.set_bullet_color(Color(1.0, 0.18, 0.42, 1.0))
+			if _stage_tier_level >= 42 and absf(spread_ang) < 0.01 and b.has_method("configure_mode"):
+				b.configure_mode("accelerating", {"accel_delay": 0.28, "max_accel_mult": 2.2})
 			parent.add_child(b)
 
 func drone_shoot() -> void:
@@ -1146,10 +1427,172 @@ func stealth_shoot() -> void:
 				b.set_bullet_color(Color(0.45, 0.72, 1.0, 1.0))
 			parent.add_child(b)
 
+func _spawn_styled_bullet(pos: Vector2, vel: Vector2, col: Color, mode_name: String = "normal", params: Dictionary = {}) -> void:
+	var parent := get_parent()
+	if not bullet_scene or not parent:
+		return
+	var b := bullet_scene.instantiate()
+	b.global_position = pos
+	b.velocity = vel
+	if b.has_method("set_bullet_color"):
+		b.set_bullet_color(col)
+	if mode_name != "normal" and b.has_method("configure_mode"):
+		b.configure_mode(mode_name, params)
+	parent.add_child(b)
+
+func _spawn_styled_beam(pos: Vector2, angle: float, col: Color, sweep: float = 0.0, warn_t: float = 1.05, active_t: float = 0.78, bw: float = 30.0) -> void:
+	var parent := get_parent()
+	var beam_sc := _get_beam_scene()
+	if not beam_sc or not parent:
+		return
+	var b := beam_sc.instantiate()
+	b.position = pos
+	b.rotation = angle
+	b.beam_color = col
+	b.sweep_rate = sweep
+	b.warning_time = warn_t
+	b.active_time = active_t
+	b.beam_width = bw
+	b.beam_length = 1480.0
+	parent.add_child(b)
+
+func _find_living_twin_shell() -> Area2D:
+	if not is_inside_tree():
+		return null
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(n) and n != self and not n.is_queued_for_deletion():
+			if n.get("enemy_type") == 5 and int(n.get("boss_part")) == 1 and bool(n.get("is_twin_boss")):
+				if int(n.get("health")) > 0 and not bool(n.get("_dead")):
+					return n as Area2D
+	return null
+
+func _find_living_triple_shells() -> Array[Area2D]:
+	var res: Array[Area2D] = []
+	if not is_inside_tree():
+		return res
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(n) and not n.is_queued_for_deletion():
+			if n.get("enemy_type") == 5 and int(n.get("boss_part")) == 1 and bool(n.get("is_triple_boss")):
+				if int(n.get("health")) > 0 and not bool(n.get("_dead")):
+					res.append(n as Area2D)
+	return res
+
+func _find_living_triple_cores() -> Array[Area2D]:
+	var res: Array[Area2D] = []
+	if not is_inside_tree():
+		return res
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(n) and not n.is_queued_for_deletion():
+			if n.get("enemy_type") == 5 and int(n.get("boss_part")) == 2 and bool(n.get("is_triple_boss")):
+				if int(n.get("health")) > 0 and not bool(n.get("_dead")) and not bool(n.get("_is_fusing")):
+					res.append(n as Area2D)
+	res.sort_custom(func(a: Area2D, b: Area2D): return a.get_instance_id() < b.get_instance_id())
+	return res
+
+func _find_living_triple_any() -> Array[Area2D]:
+	var res: Array[Area2D] = []
+	if not is_inside_tree():
+		return res
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(n) and not n.is_queued_for_deletion():
+			if n.get("enemy_type") == 5 and bool(n.get("is_triple_boss")):
+				if int(n.get("health")) > 0 and not bool(n.get("_dead")) and not bool(n.get("_is_fusing")):
+					res.append(n as Area2D)
+	res.sort_custom(func(a: Area2D, b: Area2D): return a.get_instance_id() < b.get_instance_id())
+	return res
+
+func _fire_signature_part1_burst() -> bool:
+	if _boss_weapon_style == "default" or _stage_tier_level < 15 or _stage_tier_level > 50:
+		return false
+	_boss_attack_step += 1
+	if _boss_attack_step % 2 == 1:
+		return false
+	match _boss_weapon_style:
+		"ricochet_saw":
+			for sx in [-210.0, 210.0]:
+				_spawn_styled_bullet(global_position + Vector2(signf(sx) * 44.0, 22.0), Vector2(sx, 360.0), _accent_color, "ricochet", {"bounces_left": 2})
+		"x_beam_titan":
+			var sweep_dir := 0.14 if (_boss_attack_step % 4 == 0) else -0.14
+			_spawn_styled_beam(global_position + Vector2(-42.0, 24.0), -0.24, _accent_color, sweep_dir, 1.0, 0.72, 26.0)
+			_spawn_styled_beam(global_position + Vector2(42.0, 24.0), 0.24, _accent_color, -sweep_dir, 1.0, 0.72, 26.0)
+		"cluster_bomber":
+			for ox in [-72.0, 72.0]:
+				_spawn_styled_bullet(global_position + Vector2(ox, 28.0), Vector2(ox * 0.65, 315.0), _accent_color, "cluster_split", {"split_time": 0.46, "split_count": 3})
+		"helix_weaver":
+			for idx in [-1, 1]:
+				_spawn_styled_bullet(global_position + Vector2(float(idx) * 34.0, 24.0), Vector2(float(idx) * 35.0, 395.0), _accent_color, "sine_wave", {"wave_amp": 72.0, "wave_freq": 8.0, "wave_phase": 0.0 if idx < 0 else PI})
+		"boomerang_cyclone":
+			for side in [-1.0, 1.0]:
+				_spawn_styled_bullet(global_position + Vector2(side * 58.0, 16.0), Vector2(side * 245.0, 195.0), _accent_color, "boomerang", {"return_accel": 470.0})
+		"warp_monolith":
+			for i in range(6):
+				var ang := TAU * float(i) / 6.0
+				_spawn_styled_bullet(global_position, Vector2.DOWN * 360.0, _accent_color, "orbit_release", {"orbit_center": global_position + Vector2(0, 28), "orbit_radius": 78.0, "orbit_angle": ang, "orbit_time": 0.44})
+	return true
+
+func _core_signature_primary() -> void:
+	if not is_inside_tree() or _is_fusing or _dead or get_tree().paused:
+		return
+	var m := _get_main()
+	if m and (bool(m.get("_is_stage_clearing")) or bool(m.get("_is_stage_losing"))):
+		return
+	_boss_attack_step += 1
+	match _inner_core_style:
+		"saw_core":
+			for sx in [-240.0, 0.0, 240.0]:
+				_spawn_styled_bullet(global_position + Vector2(0, 20), Vector2(sx, 395.0), _accent_color, "ricochet" if absf(sx) > 10.0 else "normal", {"bounces_left": 2})
+		"helix_core":
+			var ph := float(_boss_attack_step) * 0.9
+			for idx in [-1, 0, 1]:
+				_spawn_styled_bullet(global_position + Vector2(float(idx) * 26.0, 20.0), Vector2(float(idx) * 55.0, 415.0), _accent_color, "sine_wave", {"wave_amp": 78.0, "wave_freq": 9.0, "wave_phase": ph + float(idx) * PI * 0.65})
+		"cluster_core":
+			for ox in [-55.0, 55.0]:
+				_spawn_styled_bullet(global_position + Vector2(ox, 20.0), Vector2(ox * 1.1, 330.0), _accent_color, "cluster_split", {"split_time": 0.42, "split_count": 4})
+		"eye_core":
+			for side in [-1.0, 1.0]:
+				_spawn_styled_bullet(global_position + Vector2(side * 30.0, 14.0), Vector2(side * 255.0, 210.0), _accent_color, "boomerang", {"return_accel": 490.0})
+		"warp_core":
+			for side in [-1.0, 0.0, 1.0]:
+				var mod := "accelerating" if absf(side) < 0.1 else "boomerang"
+				_spawn_styled_bullet(global_position + Vector2(side * 28.0, 18.0), Vector2(side * 235.0, 240.0 if mod == "boomerang" else 420.0), _accent_color, mod, {"return_accel": 465.0, "accel_delay": 0.30, "max_accel_mult": 2.45})
+		"nova_core":
+			var base_a := float(_boss_attack_step) * 0.55
+			for i in range(6):
+				var ang := base_a + TAU * float(i) / 6.0
+				_spawn_styled_bullet(global_position, Vector2.DOWN * 380.0, _accent_color if i % 2 == 0 else Color(1.0, 0.92, 0.45), "orbit_release", {"orbit_center": global_position, "orbit_radius": 84.0, "orbit_angle": ang, "orbit_time": 0.42})
+
+func _core_signature_special() -> void:
+	if not is_inside_tree() or _is_fusing or _dead or get_tree().paused:
+		return
+	var m := _get_main()
+	if m and (bool(m.get("_is_stage_clearing")) or bool(m.get("_is_stage_losing"))):
+		return
+	match _inner_core_style:
+		"saw_core":
+			for k in range(8):
+				var ang := TAU * float(k) / 8.0 + 0.2
+				_spawn_styled_bullet(global_position, Vector2(cos(ang), sin(ang)) * 390.0, _accent_color, "ricochet", {"bounces_left": 1})
+		"helix_core":
+			_spawn_styled_beam(global_position + Vector2(0, 28), 0.0, _accent_color, 0.18 if (_boss_attack_step % 2 == 0) else -0.18, 0.95, 0.72, 26.0)
+		"cluster_core":
+			for k in range(3):
+				var vx := float(k - 1) * 140.0
+				_spawn_styled_bullet(global_position + Vector2(0, 22), Vector2(vx, 345.0), Color(1.0, 0.65, 0.18), "cluster_split", {"split_time": 0.45, "split_count": 3})
+		"eye_core":
+			_spawn_styled_beam(global_position + Vector2(-28, 22), -0.26, _accent_color, 0.12, 0.95, 0.72, 24.0)
+			_spawn_styled_beam(global_position + Vector2(28, 22), 0.26, _accent_color, -0.12, 0.95, 0.72, 24.0)
+		"warp_core":
+			for vx in [-165.0, 0.0, 165.0]:
+				_spawn_styled_bullet(global_position + Vector2(0, 22), Vector2(vx, 450.0), _accent_color, "accelerating", {"accel_delay": 0.26, "max_accel_mult": 2.35})
+		"nova_core":
+			_spawn_styled_beam(global_position + Vector2(-40, 22), -0.28, Color(1.0, 0.88, 0.30), 0.20, 0.95, 0.75, 26.0)
+			_spawn_styled_beam(global_position + Vector2(40, 22), 0.28, Color(1.0, 0.25, 0.50), -0.20, 0.95, 0.75, 26.0)
+
 # Boss-specific firing profiles (Stages 5 & 10 keep classic defaults; 15+ escalate visually & mechanically)
 func boss_shoot() -> void:
 	var parent := get_parent()
 	if bullet_scene and parent and get_tree().paused == false:
+		_fire_signature_part1_burst()
 		if _stage_tier_level >= 21:
 			for sx in [-130.0, -45.0, 45.0, 130.0]:
 				var b = bullet_scene.instantiate()
@@ -1178,6 +1621,7 @@ func boss_spawn_meteor() -> void:
 func goliath_shoot() -> void:
 	var parent := get_parent()
 	if bullet_scene and parent and get_tree().paused == false:
+		_fire_signature_part1_burst()
 		var spread := [-190.0, -95.0, 0.0, 95.0, 190.0] if _stage_tier_level >= 25 else [-150.0, 0.0, 150.0]
 		for side_x in spread:
 			var b = bullet_scene.instantiate()
@@ -1228,6 +1672,7 @@ func carrier_spawn_fighter() -> void:
 func carrier_shoot_homing() -> void:
 	var parent := get_parent()
 	if bullet_scene and parent and get_tree().paused == false:
+		_fire_signature_part1_burst()
 		var offsets := [-75.0, 0.0, 75.0] if _stage_tier_level >= 25 else [-60.0, 60.0]
 		for ox in offsets:
 			var b = bullet_scene.instantiate()
@@ -1241,6 +1686,7 @@ func carrier_shoot_homing() -> void:
 func dreadnought_shoot_beam() -> void:
 	var parent := get_parent()
 	if parent and get_tree().paused == false:
+		_fire_signature_part1_burst()
 		var beam_scene = _get_beam_scene()
 		if beam_scene:
 			_dread_alt_beam = not _dread_alt_beam
@@ -1519,12 +1965,16 @@ func _eject_inner_boss_core() -> void:
 			sw.chain().tween_callback(shard.queue_free)
 
 	var partner_already_core := is_twin_boss and _has_other_twin_shell_broken()
+	var triple_shells_left := _find_living_triple_shells().size() if is_triple_boss else 0
 	if vfx:
 		vfx.add_trauma(0.82)
 		vfx.hit_stop(0.085, 0.08)
 		vfx.spawn_shockwave(global_position, 0.052, 1.15)
 		vfx.spawn_expanding_ring(global_position, Color(1.0, 0.88, 0.35, 0.95), 24.0, 6.2, 0.44, 4.0)
-		if not partner_already_core:
+		if is_triple_boss:
+			if triple_shells_left > 0:
+				vfx.spawn_floating_text(Vector2(360.0, clampf(global_position.y + 82.0, 220.0, 520.0)), "SUBSET CORE EXPOSED — BREAK TRIPLES!", Color(1.0, 0.86, 0.28), 1.18)
+		elif not partner_already_core:
 			var eject_txt := "CORE I EXPOSED — BREAK TWIN!" if is_twin_boss else "ARMOR SHATTERED — CORE EJECTED!"
 			vfx.spawn_floating_text(Vector2(360.0, clampf(global_position.y + 82.0, 220.0, 520.0)), eject_txt, Color(1.0, 0.88, 0.3), 1.25)
 
@@ -1535,8 +1985,9 @@ func _eject_inner_boss_core() -> void:
 		inner.boss_part = 2
 		inner.has_inner_core = false
 		inner.is_twin_boss = is_twin_boss
+		inner.is_triple_boss = is_triple_boss
 		inner.position = position
-		inner.boss_target_y = 250.0 if is_twin_boss else boss_target_y
+		inner.boss_target_y = 250.0 if (is_twin_boss or is_triple_boss) else boss_target_y
 		inner.is_boss_arrived = true
 		inner.speed = speed * 1.3
 		parent.call_deferred("add_child", inner)
@@ -1567,39 +2018,175 @@ func _begin_twin_fusion(partner: Area2D) -> void:
 	partner._emerge_invun_timer = 1.2
 
 	for node_ref in [self, partner]:
+		if node_ref._twin_link_line and is_instance_valid(node_ref._twin_link_line):
+			node_ref._twin_link_line.queue_free()
+			node_ref._twin_link_line = null
 		for c in node_ref.get_children():
 			if c is Timer:
 				c.stop()
 				c.queue_free()
 
 	var main_scene = _get_main()
+	var lvl_now: int = int(main_scene.current_level) if main_scene else _stage_tier_level
 	var vfx = main_scene.get("vfx_manager") if main_scene else null
 	var fusion_pos := Vector2(360.0, 290.0)
 
+	var banner_txt := "TWIN INNER CORES CONVERGING!"
+	var float_txt := "TWIN CORES JOINING!"
+	var ring_col := Color(1.0, 0.88, 0.25, 0.92)
+	var arc_col := Color(1.0, 0.92, 0.42, 0.98)
+	match lvl_now:
+		40:
+			banner_txt = "CHRONO CORES SYNCHRONIZING!"
+			float_txt = "CHRONO LOCK CONVERGENCE!"
+			ring_col = Color(0.20, 0.95, 1.0, 0.95)
+			arc_col = Color(1.0, 0.84, 0.22, 0.98)
+		42:
+			banner_txt = "ABYSSAL BROOD CORES MERGING!"
+			float_txt = "SWARM ASSIMILATION!"
+			ring_col = Color(0.78, 0.28, 1.0, 0.95)
+			arc_col = Color(0.30, 1.0, 0.65, 0.98)
+		44:
+			banner_txt = "CYCLONE TURBINES IMPLODING!"
+			float_txt = "CYCLONE SINGULARITY!"
+			ring_col = Color(0.0, 0.95, 1.0, 0.96)
+			arc_col = Color(1.0, 0.24, 0.56, 0.98)
+		46:
+			banner_txt = "HYDRA ACID CORES UNIFYING!"
+			float_txt = "TRIPLE-CORE HYDRA GENESIS!"
+			ring_col = Color(0.22, 1.0, 0.56, 0.96)
+			arc_col = Color(1.0, 0.22, 0.72, 0.98)
+		47:
+			banner_txt = "FORGE CORES CHARGING ANVIL SLAM!"
+			float_txt = "TECTONIC FORGE IMPACT!"
+			ring_col = Color(1.0, 0.44, 0.10, 0.96)
+			arc_col = Color(1.0, 0.86, 0.24, 0.98)
+		48:
+			banner_txt = "SOLAR-LUNAR ECLIPSE ALIGNING!"
+			float_txt = "ECLIPSE SYZYGY ALIGNMENT!"
+			ring_col = Color(0.76, 0.36, 1.0, 0.96)
+			arc_col = Color(1.0, 0.82, 0.22, 0.98)
+		49:
+			banner_txt = "SERAPH CORES ASCENDING!"
+			float_txt = "SERAPHIC ASCENSION!"
+			ring_col = Color(1.0, 0.18, 0.36, 0.96)
+			arc_col = Color(1.0, 0.92, 0.56, 0.98)
+
 	if main_scene and main_scene.has_node("%BossNameLabel"):
-		var f_name: String = main_scene.get_twin_fusion_boss_name(main_scene.current_level) if main_scene.has_method("get_twin_fusion_boss_name") else "TWIN FUSION"
+		var f_name: String = main_scene.get_twin_fusion_boss_name(lvl_now) if main_scene.has_method("get_twin_fusion_boss_name") else "TWIN FUSION"
 		main_scene.get_node("%BossNameLabel").text = "CONVERGING -> %s" % f_name
 	if main_scene and main_scene.has_method("show_popup"):
-		main_scene.show_popup("TWIN INNER CORES CONVERGING!")
+		main_scene.show_popup(banner_txt)
 
 	SoundManager.play("boss_entrance")
 	if vfx:
-		vfx.add_trauma(0.55)
-		vfx.spawn_expanding_ring(fusion_pos, Color(1.0, 0.88, 0.25, 0.92), 68.0, 0.4, 0.58, 3.5)
-		vfx.spawn_floating_text(Vector2(360.0, 355.0), "TWIN CORES JOINING!", Color(1.0, 0.88, 0.25), 1.3)
+		vfx.add_trauma(0.58)
+		vfx.spawn_expanding_ring(fusion_pos, ring_col, 72.0, 0.4, 0.58, 3.6)
+		vfx.spawn_expanding_ring(fusion_pos, arc_col, 32.0, 6.0, 0.46, 2.8)
+		vfx.spawn_floating_text(Vector2(360.0, 355.0), float_txt, arc_col, 1.3)
 
 	_fusion_arc = Line2D.new()
 	_fusion_arc.width = 5.5
 	_fusion_arc.material = _get_add_mat()
-	_fusion_arc.default_color = Color(1.0, 0.92, 0.42, 0.98)
+	_fusion_arc.default_color = arc_col
 	_fusion_arc.z_index = 6
 	add_child(_fusion_arc)
 
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(self, "global_position", fusion_pos, 0.62).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_property(partner, "global_position", fusion_pos, 0.62).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_property(self, "scale", Vector2(1.45, 1.45), 0.62)
-	tw.tween_property(partner, "scale", Vector2(1.45, 1.45), 0.62)
+	var left_sign := -1.0 if global_position.x <= partner.global_position.x else 1.0
+	var tw := create_tween()
+	match lvl_now:
+		40:
+			# Clockwork counter-arc lock into center (0.62s total)
+			var mid_a := fusion_pos + Vector2(left_sign * 95.0, -82.0)
+			var mid_b := fusion_pos + Vector2(-left_sign * 95.0, 82.0)
+			tw.set_parallel(true)
+			tw.tween_property(self, "global_position", mid_a, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.tween_property(partner, "global_position", mid_b, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.chain().set_parallel(true)
+			tw.tween_property(self, "global_position", fusion_pos, 0.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			tw.tween_property(partner, "global_position", fusion_pos, 0.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			tw.tween_property(self, "scale", Vector2(1.45, 1.45), 0.36)
+			tw.tween_property(partner, "scale", Vector2(1.45, 1.45), 0.36)
+		42:
+			# Bioluminescent S-corkscrew swarm assimilation (0.62s total)
+			var s_a := Vector2(360.0 + left_sign * 92.0, 215.0)
+			var s_b := Vector2(360.0 - left_sign * 92.0, 355.0)
+			tw.set_parallel(true)
+			tw.tween_property(self, "global_position", s_a, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(partner, "global_position", s_b, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.chain().set_parallel(true)
+			tw.tween_property(self, "global_position", fusion_pos, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+			tw.tween_property(partner, "global_position", fusion_pos, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+			tw.tween_property(self, "scale", Vector2(1.5, 1.5), 0.36)
+			tw.tween_property(partner, "scale", Vector2(1.5, 1.5), 0.36)
+		44:
+			# Tempest Cyclone outward slingshot -> fast center implosion (0.64s total)
+			var w_a := Vector2(clampf(fusion_pos.x + left_sign * 215.0, 95.0, 625.0), 260.0)
+			var w_b := Vector2(clampf(fusion_pos.x - left_sign * 215.0, 95.0, 625.0), 260.0)
+			tw.set_parallel(true)
+			tw.tween_property(self, "global_position", w_a, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(partner, "global_position", w_b, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.chain().set_parallel(true)
+			tw.tween_property(self, "global_position", fusion_pos, 0.46).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+			tw.tween_property(partner, "global_position", fusion_pos, 0.46).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+			tw.tween_property(self, "scale", Vector2(1.4, 1.4), 0.46)
+			tw.tween_property(partner, "scale", Vector2(1.4, 1.4), 0.46)
+		46:
+			# Hydra dual-crest rise -> converging triple-head dive (0.64s total)
+			var h_a := Vector2(210.0 if left_sign < 0.0 else 510.0, 175.0)
+			var h_b := Vector2(510.0 if left_sign < 0.0 else 210.0, 175.0)
+			tw.set_parallel(true)
+			tw.tween_property(self, "global_position", h_a, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(partner, "global_position", h_b, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.chain().set_parallel(true)
+			tw.tween_property(self, "global_position", fusion_pos, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			tw.tween_property(partner, "global_position", fusion_pos, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			tw.tween_property(self, "scale", Vector2(1.48, 1.48), 0.42)
+			tw.tween_property(partner, "scale", Vector2(1.48, 1.48), 0.42)
+		47:
+			# Obsidian Anvil wide draw -> violent head-on forge slam (0.64s total)
+			var f_a := Vector2(115.0 if left_sign < 0.0 else 605.0, 290.0)
+			var f_b := Vector2(605.0 if left_sign < 0.0 else 115.0, 290.0)
+			tw.set_parallel(true)
+			tw.tween_property(self, "global_position", f_a, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(partner, "global_position", f_b, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(self, "modulate", Color(1.8, 1.2, 0.7, 1.0), 0.24)
+			tw.tween_property(partner, "modulate", Color(1.8, 1.2, 0.7, 1.0), 0.24)
+			tw.chain().set_parallel(true)
+			tw.tween_property(self, "global_position", fusion_pos, 0.40).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+			tw.tween_property(partner, "global_position", fusion_pos, 0.40).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+			tw.tween_property(self, "scale", Vector2(1.55, 1.55), 0.40)
+			tw.tween_property(partner, "scale", Vector2(1.55, 1.55), 0.40)
+		48:
+			# Solar-Lunar Eclipse Vertical Syzygy Axis -> Total Eclipse Crush (0.62s total)
+			var e_a := Vector2(360.0, 195.0 if left_sign < 0.0 else 385.0)
+			var e_b := Vector2(360.0, 385.0 if left_sign < 0.0 else 195.0)
+			tw.set_parallel(true)
+			tw.tween_property(self, "global_position", e_a, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.tween_property(partner, "global_position", e_b, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.chain().set_parallel(true)
+			tw.tween_property(self, "global_position", fusion_pos, 0.36).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+			tw.tween_property(partner, "global_position", fusion_pos, 0.36).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+			tw.tween_property(self, "scale", Vector2(1.5, 1.5), 0.36)
+			tw.tween_property(partner, "scale", Vector2(1.5, 1.5), 0.36)
+		49:
+			# Seraphic High Wing Spread -> Crown Dive Convergence (0.64s total)
+			var s49_a := Vector2(150.0 if left_sign < 0.0 else 570.0, 190.0)
+			var s49_b := Vector2(570.0 if left_sign < 0.0 else 150.0, 190.0)
+			tw.set_parallel(true)
+			tw.tween_property(self, "global_position", s49_a, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(partner, "global_position", s49_b, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.chain().set_parallel(true)
+			tw.tween_property(self, "global_position", fusion_pos, 0.40).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			tw.tween_property(partner, "global_position", fusion_pos, 0.40).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			tw.tween_property(self, "scale", Vector2(1.55, 1.55), 0.40)
+			tw.tween_property(partner, "scale", Vector2(1.55, 1.55), 0.40)
+		_:
+			tw.set_parallel(true)
+			tw.tween_property(self, "global_position", fusion_pos, 0.62).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			tw.tween_property(partner, "global_position", fusion_pos, 0.62).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			tw.tween_property(self, "scale", Vector2(1.45, 1.45), 0.62)
+			tw.tween_property(partner, "scale", Vector2(1.45, 1.45), 0.62)
 	tw.chain().tween_callback(func(): _complete_twin_fusion(partner))
 
 func _complete_twin_fusion(partner: Area2D) -> void:
@@ -1653,6 +2240,115 @@ func _complete_twin_fusion(partner: Area2D) -> void:
 		main_scene.active_bosses = 1
 	var fused := _get_fusion_scene().instantiate()
 	fused.fusion_stage = int(main_scene.current_level)
+	fused.position = fusion_pos
+	parent.add_child(fused)
+
+	call_deferred("queue_free")
+
+func _begin_triple_fusion(cores: Array[Area2D]) -> void:
+	if cores.size() < 2 or _is_fusing or _dead:
+		return
+	_fusion_group = cores.duplicate()
+	for mbr in cores:
+		if is_instance_valid(mbr):
+			mbr._is_fusing = true
+			mbr._triple_fusion_armed = false
+			mbr._emerge_invun_timer = 1.4
+			if mbr._twin_link_line and is_instance_valid(mbr._twin_link_line):
+				mbr._twin_link_line.queue_free()
+				mbr._twin_link_line = null
+			for c in mbr.get_children():
+				if c is Timer:
+					c.stop()
+					c.queue_free()
+
+	var main_scene = _get_main()
+	var vfx = main_scene.get("vfx_manager") if main_scene else null
+	var fusion_pos := Vector2(360.0, 290.0)
+	var arc_col := Color(1.0, 0.86, 0.26, 0.98)
+
+	if main_scene and main_scene.has_node("%BossNameLabel"):
+		main_scene.get_node("%BossNameLabel").text = "TRIAD CONVERGENCE -> TRINITY APEX ARCHON"
+	if main_scene and main_scene.has_method("show_popup"):
+		main_scene.show_popup("TRIPLE SUBSET CORES UNIFYING!")
+
+	SoundManager.play("boss_entrance")
+	if vfx:
+		vfx.add_trauma(0.68)
+		vfx.spawn_expanding_ring(fusion_pos, Color(0.22, 0.96, 1.0, 0.95), 76.0, 0.4, 0.56, 3.8)
+		vfx.spawn_expanding_ring(fusion_pos, Color(1.0, 0.20, 0.44, 0.95), 36.0, 6.5, 0.50, 3.2)
+		vfx.spawn_floating_text(Vector2(360.0, 360.0), "TRIAD SINGULARITY MERGE!", arc_col, 1.35)
+
+	_fusion_arc = Line2D.new()
+	_fusion_arc.width = 5.5
+	_fusion_arc.material = _get_add_mat()
+	_fusion_arc.default_color = arc_col
+	_fusion_arc.z_index = 6
+	add_child(_fusion_arc)
+
+	# Snap all surviving subset cores into a triad crown triangle, then implode into (360, 290) (0.64s total)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	var n_cnt: int = cores.size()
+	for i in range(n_cnt):
+		var mbr := cores[i]
+		if is_instance_valid(mbr):
+			var tri_ang := -PI * 0.5 + TAU * float(i) / float(n_cnt)
+			var tri_pt := fusion_pos + Vector2(cos(tri_ang), sin(tri_ang)) * 128.0
+			tw.tween_property(mbr, "global_position", tri_pt, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.chain().set_parallel(true)
+	for mbr in cores:
+		if is_instance_valid(mbr):
+			tw.tween_property(mbr, "global_position", fusion_pos, 0.40).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+			tw.tween_property(mbr, "scale", Vector2(1.6, 1.6), 0.40)
+	tw.chain().tween_callback(func(): _complete_triple_fusion(cores))
+
+func _complete_triple_fusion(cores: Array[Area2D]) -> void:
+	if _fusion_arc and is_instance_valid(_fusion_arc):
+		_fusion_arc.queue_free()
+		_fusion_arc = null
+
+	var main_scene = _get_main()
+	var parent := get_parent()
+	if not is_inside_tree() or not main_scene or not parent:
+		return
+	if main_scene.current_state != main_scene.GameState.STATE_PLAYING or (main_scene.get("_is_stage_losing") == true) or (main_scene.get("_is_stage_clearing") == true):
+		return
+
+	for mbr in cores:
+		if is_instance_valid(mbr):
+			mbr._dead = true
+			mbr.remove_from_group("enemies")
+			mbr.set_deferred("monitoring", false)
+			mbr.set_deferred("monitorable", false)
+			if mbr._boss_hp_root:
+				mbr._boss_hp_root.visible = false
+			if mbr != self:
+				mbr.call_deferred("queue_free")
+
+	for b in get_tree().get_nodes_in_group("enemy_bullets"):
+		if is_instance_valid(b):
+			b.queue_free()
+
+	var fusion_pos := Vector2(360.0, 290.0)
+	var vfx = main_scene.get("vfx_manager")
+	SoundManager.play("explosion")
+	if explosion_scene:
+		var blast := explosion_scene.instantiate()
+		blast.global_position = fusion_pos
+		blast.scale = Vector2(3.6, 3.6)
+		blast.ring_color = Color(1.0, 0.86, 0.24, 1.0)
+		parent.call_deferred("add_child", blast)
+	if vfx:
+		vfx.add_trauma(1.0)
+		vfx.hit_stop(0.11, 0.08)
+		vfx.spawn_shockwave(fusion_pos, 0.064, 1.35)
+		vfx.spawn_expanding_ring(fusion_pos, Color(1.0, 0.86, 0.24, 0.98), 32.0, 10.0, 0.58, 4.8)
+
+	if "active_bosses" in main_scene:
+		main_scene.active_bosses = 1
+	var fused := _get_fusion_scene().instantiate()
+	fused.fusion_stage = 50
 	fused.position = fusion_pos
 	parent.add_child(fused)
 
