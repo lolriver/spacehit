@@ -6,6 +6,9 @@ var beam_color: Color = Color(1.0, 0.14, 0.45, 1.0)
 var beam_length: float = 1150.0
 var beam_width: float = 36.0
 var sweep_rate: float = 0.0
+var anchor_node: Node2D = null
+var anchor_offset: Vector2 = Vector2.ZERO
+var _anchor_had_target: bool = false
 
 var elapsed_time: float = 0.0
 var is_active: bool = false
@@ -29,6 +32,9 @@ static func _get_add_mat() -> CanvasItemMaterial:
 func _ready() -> void:
 	collision_shape.disabled = true
 	_add_mat = _get_add_mat()
+	_anchor_had_target = (anchor_node != null)
+	if anchor_node != null and is_instance_valid(anchor_node) and anchor_node.is_inside_tree():
+		global_position = anchor_node.global_position + anchor_offset
 	if beam_length < 1380.0 and absf(rotation) > 0.02:
 		beam_length = 1480.0
 
@@ -58,6 +64,24 @@ func _ready() -> void:
 	add_child(_charge_ring)
 
 func _process(delta: float) -> void:
+	if _anchor_had_target:
+		var anchor_ok := anchor_node != null and is_instance_valid(anchor_node) and anchor_node.is_inside_tree()
+		if anchor_ok:
+			if (anchor_node.get("_dead") == true) or (anchor_node.get("_is_fusing") == true):
+				anchor_ok = false
+			else:
+				var p := anchor_node.get_parent()
+				if p and ((p.get("_dead") == true) or (p.get("_is_fusing") == true)):
+					anchor_ok = false
+		if anchor_ok:
+			global_position = anchor_node.global_position + anchor_offset
+		else:
+			if not is_active:
+				queue_free()
+				return
+			anchor_node = null
+			_anchor_had_target = false
+
 	elapsed_time += delta
 	if not is_active:
 		var t_norm := clampf(elapsed_time / maxf(warning_time, 0.05), 0.0, 1.0)
