@@ -609,6 +609,16 @@ func _fire_heart_spiral() -> void:
 		if b.has_method("set_bullet_color"):
 			b.set_bullet_color(Color(1.0, 0.82, 0.22, 1.0) if (i % 2 == 0) else Color(1.0, 0.18, 0.38, 1.0))
 		parent.add_child(b)
+	if _overheat_active:
+		for side in [-1.0, 1.0]:
+			var sb := bullet_scene.instantiate()
+			sb.global_position = global_position + Vector2(side * 24.0, 12.0)
+			sb.velocity = Vector2(side * 235.0, 190.0)
+			if sb.has_method("set_bullet_color"):
+				sb.set_bullet_color(Color(1.0, 0.90, 0.32, 1.0))
+			if sb.has_method("configure_mode"):
+				sb.configure_mode("boomerang", {"return_accel": 475.0})
+			parent.add_child(sb)
 
 func _fire_rail_prison() -> void:
 	var parent := get_parent()
@@ -626,13 +636,17 @@ func _fire_pylon_volleys() -> void:
 	var parent := get_parent()
 	if not bullet_scene or not parent:
 		return
+	var use_ric := (int(time_elapsed) % 2 == 0)
 	for pylon in [_pylon_left, _pylon_right]:
 		if pylon and is_instance_valid(pylon) and pylon.visible:
 			var b := bullet_scene.instantiate()
 			b.global_position = pylon.global_position + Vector2(0, 20)
-			b.velocity = Vector2(randf_range(-45.0, 45.0), 430.0)
+			var vx := (-165.0 if pylon == _pylon_left else 165.0) if use_ric else randf_range(-45.0, 45.0)
+			b.velocity = Vector2(vx, 420.0)
 			if b.has_method("set_bullet_color"):
 				b.set_bullet_color(Color(0.0, 0.94, 1.0, 1.0))
+			if use_ric and b.has_method("configure_mode"):
+				b.configure_mode("ricochet", {"bounces_left": 1})
 			parent.add_child(b)
 
 func _fire_helix_step() -> void:
@@ -665,6 +679,15 @@ func _spawn_gravity_mine_arc() -> void:
 		mine.position = Vector2(xs[i], global_position.y + 65.0)
 		mine.speed = 135.0
 		parent.add_child(mine)
+	if bullet_scene:
+		var cl := bullet_scene.instantiate()
+		cl.global_position = Vector2(xs[skip_idx], global_position.y + 52.0)
+		cl.velocity = Vector2(0.0, 320.0)
+		if cl.has_method("set_bullet_color"):
+			cl.set_bullet_color(Color(0.76, 0.28, 1.0, 1.0))
+		if cl.has_method("configure_mode"):
+			cl.configure_mode("cluster_split", {"split_time": 0.45, "split_count": 3})
+		parent.add_child(cl)
 
 func _fire_safe_pocket_sweep() -> void:
 	var parent := get_parent()
@@ -688,6 +711,8 @@ func _spawn_beam_at(lane_x: float, start_y: float, warn_t: float, intense: bool)
 	b.position = Vector2(lane_x, start_y)
 	b.warning_time = warn_t
 	b.active_time = 0.85 if intense else 0.95
+	if "beam_color" in b:
+		b.beam_color = Color(1.0, 0.84, 0.24, 1.0) if (omega_part == 3 and _overheat_active) else Color(1.0, 0.16, 0.36, 1.0)
 	parent.add_child(b)
 	_tracked_fx.append(b)
 
