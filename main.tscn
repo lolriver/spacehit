@@ -1,4 +1,4 @@
-[gd_scene load_steps=32 format=3 uid="uid://b8s7x6y5z4w3v"]
+[gd_scene load_steps=33 format=3 uid="uid://b8s7x6y5z4w3v"]
 
 [ext_resource type="PackedScene" uid="uid://d1g2y3x4v5u6p" path="res://player.tscn" id="1_player_scene"]
 [ext_resource type="Script" path="res://main.gd" id="2_main_gd"]
@@ -324,6 +324,8 @@ corner_radius_top_left = 18
 corner_radius_top_right = 18
 corner_radius_bottom_right = 18
 corner_radius_bottom_left = 18
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_Transparent"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_HeroPlay"]
 content_margin_left = 18.0
@@ -743,6 +745,11 @@ anchor_bottom = 1.0
 offset_bottom = -64.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_Transparent")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_Transparent")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_Transparent")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_Transparent")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_Transparent")
 flat = true
 
 [node name="MenuHangarCardBtn" type="Button" parent="UI/MainMenuScreen/HeroStageWrap"]
@@ -2030,6 +2037,7 @@ theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
 theme_override_font_sizes/font_size = 18
 text = "GOAL PROGRESS: 0 / 15"
 horizontal_alignment = 1
+autowrap_mode = 2
 
 [node name="CloseMissionBtn" type="Button" parent="UI/MissionPanel/Card/Margin/VBox"]
 unique_name_in_owner = true
@@ -2320,68 +2328,6 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.015, 0.015, 0.04, 0.90)
 
-[node name="Card" type="PanelContainer" parent="UI/VictoryScreen"]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -265.0
-offset_top = -205.0
-offset_right = 265.0
-offset_bottom = 205.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_ModalGold")
-
-[node name="Margin" type="MarginContainer" parent="UI/VictoryScreen/Card"]
-layout_mode = 2
-theme_override_constants/margin_left = 26
-theme_override_constants/margin_top = 28
-theme_override_constants/margin_right = 26
-theme_override_constants/margin_bottom = 28
-
-[node name="VBox" type="VBoxContainer" parent="UI/VictoryScreen/Card/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 20
-alignment = 1
-
-[node name="Title" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.8, 0, 1)
-theme_override_colors/font_outline_color = Color(0.8, 0.6, 0, 0.5)
-theme_override_constants/outline_size = 12
-theme_override_font_sizes/font_size = 52
-text = "VICTORY!"
-horizontal_alignment = 1
-
-[node name="Sub" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
-theme_override_font_sizes/font_size = 20
-text = "THE NEON GALAXY IS SECURE"
-horizontal_alignment = 1
-
-[node name="VictoryScoreLabel" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "FINAL SCORE: 0"
-horizontal_alignment = 1
-
-[node name="Spacer" type="Control" parent="UI/VictoryScreen/Card/Margin/VBox"]
-custom_minimum_size = Vector2(0, 14)
-layout_mode = 2
-
-[node name="VictoryMenuPrompt" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.75, 0.4, 1, 1)
-theme_override_font_sizes/font_size = 20
-text = "TAP SCREEN TO RETURN TO MENU"
-horizontal_alignment = 1
-
 [node name="VictoryBackBtn" type="Button" parent="UI/VictoryScreen"]
 unique_name_in_owner = true
 layout_mode = 1
@@ -2390,7 +2336,115 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_Transparent")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_Transparent")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_Transparent")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_Transparent")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_Transparent")
 flat = true
+
+[node name="Card" type="PanelContainer" parent="UI/VictoryScreen"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -275.0
+offset_top = -235.0
+offset_right = 275.0
+offset_bottom = 235.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_ModalGold")
+
+[node name="Margin" type="MarginContainer" parent="UI/VictoryScreen/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="UI/VictoryScreen/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="Title" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0, 1)
+theme_override_colors/font_outline_color = Color(0.8, 0.6, 0, 0.5)
+theme_override_constants/outline_size = 12
+theme_override_font_sizes/font_size = 50
+text = "VICTORY!"
+horizontal_alignment = 1
+
+[node name="VictorySubLabel" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "THE NEON GALAXY IS SECURE"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="VictoryScoreLabel" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "FINAL SCORE: 0"
+horizontal_alignment = 1
+
+[node name="VictoryMenuPrompt" type="Label" parent="UI/VictoryScreen/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.55, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "OMEGA CORE CONQUERED — CAMPAIGN COMPLETE"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="VictoryHighScoreBtn" type="Button" parent="UI/VictoryScreen/Card/Margin/VBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.15, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_GoldNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_GoldHover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_GoldHover")
+text = "NEW RECORD! SAVE SCORE ▶"
+
+[node name="BtnRow" type="HBoxContainer" parent="UI/VictoryScreen/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="VictoryMapBtn" type="Button" parent="UI/VictoryScreen/Card/Margin/VBox/BtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
+theme_override_font_sizes/font_size = 17
+theme_override_styles/normal = SubResource("StyleBoxFlat_CyanNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_CyanNeonHover")
+text = "SECTOR MAP"
+
+[node name="VictoryMenuBtn" type="Button" parent="UI/VictoryScreen/Card/Margin/VBox/BtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.45, 0.72, 1)
+theme_override_font_sizes/font_size = 17
+theme_override_styles/normal = SubResource("StyleBoxFlat_DockMagenta")
+theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_MagentaHover")
+text = "MAIN MENU"
 
 ; ─── PAUSE OVERLAY ────────────────────────────────────────────────────
 
@@ -2502,10 +2556,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -255.0
-offset_top = -170.0
-offset_right = 255.0
-offset_bottom = 170.0
+offset_left = -275.0
+offset_top = -235.0
+offset_right = 275.0
+offset_bottom = 235.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_ModalMagenta")
@@ -2513,40 +2567,104 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_ModalMagenta")
 [node name="Margin" type="MarginContainer" parent="UI/GameOverScreen/Card"]
 layout_mode = 2
 theme_override_constants/margin_left = 26
-theme_override_constants/margin_top = 30
+theme_override_constants/margin_top = 26
 theme_override_constants/margin_right = 26
-theme_override_constants/margin_bottom = 30
+theme_override_constants/margin_bottom = 26
 
 [node name="VBox" type="VBoxContainer" parent="UI/GameOverScreen/Card/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 22
+theme_override_constants/separation = 14
 alignment = 1
 
 [node name="GameOverLabel" type="Label" parent="UI/GameOverScreen/Card/Margin/VBox"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.22, 0.28, 1)
 theme_override_colors/font_outline_color = Color(0.8, 0.1, 0.1, 0.5)
 theme_override_constants/outline_size = 10
-theme_override_font_sizes/font_size = 52
-text = "GAME OVER"
+theme_override_font_sizes/font_size = 44
+text = "MISSION FAILED"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="GameOverStageBadge" type="Label" parent="UI/GameOverScreen/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.72, 0.3, 1)
+theme_override_font_sizes/font_size = 15
+text = "STAGE 1 LOST  •  HULL DESTROYED"
+horizontal_alignment = 1
+autowrap_mode = 2
 
 [node name="FinalScoreLabel" type="Label" parent="UI/GameOverScreen/Card/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.92, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 24
 text = "FINAL SCORE: 0"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="RestartLabel" type="Label" parent="UI/GameOverScreen/Card/Margin/VBox"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 1, 0.8, 1)
-theme_override_font_sizes/font_size = 24
-text = "TAP TO RETURN TO MAP"
+theme_override_colors/font_color = Color(0.55, 0.92, 1, 0.9)
+theme_override_font_sizes/font_size = 14
+text = "HULL INTEGRITY DEPLETED — RETRY OR RETURN TO MAP"
 horizontal_alignment = 1
 vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="GameOverHighScoreBtn" type="Button" parent="UI/GameOverScreen/Card/Margin/VBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.15, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_GoldNeon")
+theme_override_styles/hover = SubResource("StyleBoxFlat_GoldHover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_GoldHover")
+text = "NEW RECORD! SAVE SCORE ▶"
+
+[node name="GameOverRetryBtn" type="Button" parent="UI/GameOverScreen/Card/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_HeroPlay")
+theme_override_styles/hover = SubResource("StyleBoxFlat_HeroPlayHover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_HeroPlayHover")
+text = "RETRY STAGE ↻"
+
+[node name="BtnRow" type="HBoxContainer" parent="UI/GameOverScreen/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="GameOverMapBtn" type="Button" parent="UI/GameOverScreen/Card/Margin/VBox/BtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0, 0.941176, 1, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_DockCyan")
+theme_override_styles/hover = SubResource("StyleBoxFlat_CyanNeonHover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_CyanNeonHover")
+text = "SECTOR MAP"
+
+[node name="GameOverMenuBtn" type="Button" parent="UI/GameOverScreen/Card/Margin/VBox/BtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.45, 0.72, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_DockMagenta")
+theme_override_styles/hover = SubResource("StyleBoxFlat_MagentaHover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_MagentaHover")
+text = "MAIN MENU"
 
 ; ─── LEVEL MAP SCREEN ─────────────────────────────────────────────────
 
@@ -2766,6 +2884,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.82, 0.15, 1)
 theme_override_font_sizes/font_size = 13
 text = "GOAL: DESTROY 20 THREATS"
+autowrap_mode = 2
 
 [node name="MapBriefingDesc" type="Label" parent="UI/LevelMapScreen/VBox/MapBriefingCard/Margin/Row/InfoCol"]
 unique_name_in_owner = true
@@ -3000,12 +3119,13 @@ unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 12
 anchor_top = 1.0
-anchor_right = 0.48
+anchor_right = 0.54
 anchor_bottom = 1.0
 offset_left = 12.0
 offset_top = -238.0
 offset_right = -12.0
 offset_bottom = -12.0
+grow_horizontal = 1
 grow_vertical = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_PurpleNeon")
@@ -3076,6 +3196,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.75, 0.8, 0.8)
 theme_override_font_sizes/font_size = 11
 text = "Auto-pulse shield ring every 4s"
+autowrap_mode = 2
 
 [node name="AutoFireLabel" type="Label" parent="UI/PlaygroundOverlay/PlaygroundStats/Margin/VBox"]
 unique_name_in_owner = true

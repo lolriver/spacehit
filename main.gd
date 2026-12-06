@@ -3,6 +3,7 @@ extends Node2D
 @export var enemy_scene: PackedScene = preload("res://enemy.tscn")
 @export var laser_scene: PackedScene = preload("res://laser.tscn")
 const OMEGA_CORE_SCENE: PackedScene = preload("res://omega_core.tscn")
+const TWIN_FUSION_SCRIPT = preload("res://twin_fusion_boss.gd")
 
 @onready var spawn_timer: Timer = $SpawnTimer
 @onready var score_label: Label = %ScoreLabel
@@ -117,6 +118,8 @@ var _hangar_return_state: int = GameState.STATE_SETTINGS_PANEL
 var _combo_base_y: float = 84.0
 var _touch_guide_seq: int = 0
 var _is_stage_clearing: bool = false
+var _is_stage_losing: bool = false
+var _state_entered_msec: int = 0
 var _clear_seq_id: int = 0
 var _boss_spawn_queued: bool = false
 var _last_cleared_stage: int = 1
@@ -176,7 +179,10 @@ func _ready() -> void:
 
 	%MapMenuBackBtn.pressed.connect(func(): set_state(GameState.STATE_MAIN_MENU))
 	if has_node("%MapLaunchBtn"):
-		%MapLaunchBtn.pressed.connect(func(): start_game_at_level(selected_map_level))
+		%MapLaunchBtn.pressed.connect(func():
+			is_boss_test_mode = false
+			start_game_at_level(selected_map_level)
+		)
 	if has_node("%MapJumpBtn"):
 		%MapJumpBtn.pressed.connect(_jump_to_map_frontier)
 	if has_node("%LevelCompleteMenuBtn"):
@@ -267,17 +273,64 @@ func _ready() -> void:
 	%LevelCompleteMapBtn.pressed.connect(func(): 
 		if is_boss_test_mode:
 			is_boss_test_mode = false
-			set_state(GameState.STATE_SETTINGS_PANEL)
+			set_state(GameState.STATE_BOSS_TEST_SELECT)
 		else:
 			set_state(GameState.STATE_LEVEL_MAP)
 	)
-	%VictoryBackBtn.pressed.connect(func(): 
+	%VictoryBackBtn.pressed.connect(func():
+		if Time.get_ticks_msec() - _state_entered_msec < 450:
+			return
 		if is_boss_test_mode:
 			is_boss_test_mode = false
-			set_state(GameState.STATE_SETTINGS_PANEL)
+			set_state(GameState.STATE_BOSS_TEST_SELECT)
 		else:
 			set_state(GameState.STATE_LEVEL_MAP)
 	)
+	if has_node("%VictoryMapBtn"):
+		%VictoryMapBtn.pressed.connect(func():
+			if is_boss_test_mode:
+				is_boss_test_mode = false
+				set_state(GameState.STATE_BOSS_TEST_SELECT)
+			else:
+				set_state(GameState.STATE_LEVEL_MAP)
+		)
+	if has_node("%VictoryMenuBtn"):
+		%VictoryMenuBtn.pressed.connect(func():
+			is_boss_test_mode = false
+			set_state(GameState.STATE_MAIN_MENU)
+		)
+	if has_node("%VictoryHighScoreBtn"):
+		%VictoryHighScoreBtn.pressed.connect(func():
+			set_state(GameState.STATE_NAME_ENTRY)
+		)
+	if has_node("%GameOverRetryBtn"):
+		%GameOverRetryBtn.pressed.connect(func():
+			if is_boss_test_mode:
+				start_boss_test(current_level)
+			elif is_endless_mode:
+				start_endless_mode()
+			else:
+				start_game_at_level(current_level)
+		)
+	if has_node("%GameOverMapBtn"):
+		%GameOverMapBtn.pressed.connect(func():
+			if is_boss_test_mode:
+				is_boss_test_mode = false
+				set_state(GameState.STATE_BOSS_TEST_SELECT)
+			else:
+				is_endless_mode = false
+				set_state(GameState.STATE_LEVEL_MAP)
+		)
+	if has_node("%GameOverMenuBtn"):
+		%GameOverMenuBtn.pressed.connect(func():
+			is_boss_test_mode = false
+			is_endless_mode = false
+			set_state(GameState.STATE_MAIN_MENU)
+		)
+	if has_node("%GameOverHighScoreBtn"):
+		%GameOverHighScoreBtn.pressed.connect(func():
+			set_state(GameState.STATE_NAME_ENTRY)
+		)
 
 	_setup_ui_polish()
 	set_state(GameState.STATE_MAIN_MENU)
@@ -434,7 +487,7 @@ func _handle_android_back_button() -> void:
 		GameState.STATE_LEVEL_COMPLETE, GameState.STATE_VICTORY, GameState.STATE_GAME_OVER:
 			if is_boss_test_mode:
 				is_boss_test_mode = false
-				set_state(GameState.STATE_SETTINGS_PANEL)
+				set_state(GameState.STATE_BOSS_TEST_SELECT)
 			else:
 				set_state(GameState.STATE_LEVEL_MAP)
 		GameState.STATE_NAME_ENTRY:
@@ -476,6 +529,7 @@ func start_endless_mode() -> void:
 func set_state(new_state: int) -> void:
 	var old_state = current_state
 	current_state = new_state
+	_state_entered_msec = Time.get_ticks_msec()
 	get_tree().paused = (new_state == GameState.STATE_PAUSED)
 
 	# Clean up playground when leaving
@@ -500,6 +554,7 @@ func set_state(new_state: int) -> void:
 	if new_state == GameState.STATE_MAIN_MENU:
 		_clear_seq_id += 1
 		_is_stage_clearing = false
+		_is_stage_losing = false
 		_boss_spawn_queued = false
 		clear_game_entities()
 		is_boss_active = false
@@ -521,6 +576,7 @@ func set_state(new_state: int) -> void:
 	elif new_state == GameState.STATE_LEVEL_MAP:
 		_clear_seq_id += 1
 		_is_stage_clearing = false
+		_is_stage_losing = false
 		_boss_spawn_queued = false
 		clear_game_entities()
 		is_boss_active = false
@@ -571,6 +627,7 @@ func set_state(new_state: int) -> void:
 	elif new_state == GameState.STATE_LEVEL_COMPLETE:
 		_clear_seq_id += 1
 		_is_stage_clearing = false
+		_is_stage_losing = false
 		_boss_spawn_queued = false
 		is_boss_active = false
 		active_bosses = 0
@@ -594,8 +651,14 @@ func set_state(new_state: int) -> void:
 	elif new_state == GameState.STATE_BOSS_TEST_SELECT:
 		populate_boss_test_list()
 	elif new_state == GameState.STATE_GAME_OVER or new_state == GameState.STATE_VICTORY:
-		clear_game_entities()
+		_clear_seq_id += 1
+		_is_stage_clearing = false
+		_is_stage_losing = false
+		_boss_spawn_queued = false
 		is_boss_active = false
+		active_bosses = 0
+		level_50_phase = 0
+		clear_game_entities()
 		_last_boost_vfx = false
 		if vfx_manager:
 			vfx_manager.clear_screen_fx()
@@ -607,6 +670,10 @@ func set_state(new_state: int) -> void:
 			player.set_process(false)
 			if player.has_node("ShootTimer"):
 				player.get_node("ShootTimer").stop()
+		if new_state == GameState.STATE_VICTORY:
+			_populate_victory_screen()
+		else:
+			_populate_game_over_screen()
 
 	_animate_and_focus_state(new_state)
 
@@ -632,6 +699,10 @@ func _animate_and_focus_state(new_state: int) -> void:
 			%PlayBtn.call_deferred("grab_focus")
 		elif new_state == GameState.STATE_NAME_ENTRY and %NameInput:
 			%NameInput.call_deferred("grab_focus")
+		elif new_state == GameState.STATE_GAME_OVER and has_node("%GameOverRetryBtn"):
+			%GameOverRetryBtn.call_deferred("grab_focus")
+		elif new_state == GameState.STATE_VICTORY and has_node("%VictoryMapBtn"):
+			%VictoryMapBtn.call_deferred("grab_focus")
 		else:
 			UIFXScript.focus_first_interactive(screen)
 
@@ -688,6 +759,45 @@ func _populate_level_complete_screen() -> void:
 	if has_node("%LevelCompleteMenuBtn"):
 		%LevelCompleteMenuBtn.visible = not is_boss_test_mode
 
+func _populate_victory_screen() -> void:
+	if has_node("%VictoryScoreLabel"):
+		%VictoryScoreLabel.text = "FINAL SCORE: " + str(int(score))
+	var sub_lbl := get_node_or_null("%VictorySubLabel") as Label
+	if sub_lbl:
+		sub_lbl.text = "OMEGA CITADEL SIMULATION CLEARED" if is_boss_test_mode else "THE NEON GALAXY IS SECURE  •  STAGE 50 CLEARED"
+	if has_node("%VictoryMenuPrompt"):
+		%VictoryMenuPrompt.text = "BOSS TEST COMPLETE — SELECT NEXT DESTINATION" if is_boss_test_mode else "OMEGA CORE CONQUERED — CAMPAIGN COMPLETE"
+	if has_node("%VictoryMapBtn"):
+		%VictoryMapBtn.text = "TEST SELECT" if is_boss_test_mode else "SECTOR MAP"
+	if has_node("%VictoryHighScoreBtn"):
+		%VictoryHighScoreBtn.visible = (not is_boss_test_mode) and check_high_score_eligibility()
+
+func _populate_game_over_screen() -> void:
+	if has_node("%GameOverLabel"):
+		%GameOverLabel.text = "SIMULATION FAILED" if is_boss_test_mode else "MISSION FAILED"
+	if has_node("%GameOverStageBadge"):
+		if is_boss_test_mode:
+			%GameOverStageBadge.text = "BOSS TEST: STAGE %d FAILED  •  HULL DESTROYED" % current_level
+		elif is_endless_mode:
+			%GameOverStageBadge.text = "ENDLESS WAVE %d FAILED  •  HULL DESTROYED" % current_level
+		else:
+			%GameOverStageBadge.text = "STAGE %d FAILED  •  HULL DESTROYED" % current_level
+	if final_score_label:
+		final_score_label.text = "FINAL SCORE: " + str(int(score))
+	if has_node("%RestartLabel"):
+		%RestartLabel.text = "SHIP HULL DEPLETED — RETRY OR PICK ANOTHER BOSS" if is_boss_test_mode else "SHIP HULL DEPLETED — RETRY OR REGROUP AT MAP"
+	if has_node("%GameOverRetryBtn"):
+		if is_boss_test_mode:
+			%GameOverRetryBtn.text = "RETRY BOSS %d ↻" % current_level
+		elif is_endless_mode:
+			%GameOverRetryBtn.text = "RETRY RUN ↻"
+		else:
+			%GameOverRetryBtn.text = "RETRY STAGE %d ↻" % current_level
+	if has_node("%GameOverMapBtn"):
+		%GameOverMapBtn.text = "TEST SELECT" if is_boss_test_mode else "SECTOR MAP"
+	if has_node("%GameOverHighScoreBtn"):
+		%GameOverHighScoreBtn.visible = (not is_boss_test_mode) and check_high_score_eligibility()
+
 func clear_game_entities() -> void:
 	if spawn_timer and current_state != GameState.STATE_PLAYING:
 		spawn_timer.stop()
@@ -699,6 +809,7 @@ func clear_game_entities() -> void:
 func start_game() -> void:
 	_clear_seq_id += 1
 	_is_stage_clearing = false
+	_is_stage_losing = false
 	_boss_spawn_queued = false
 	is_boss_active = false
 	active_bosses = 0
@@ -799,20 +910,23 @@ func spawn_enemy() -> void:
 			active_bosses = bosses_to_spawn
 			if current_level >= 50 and level_50_phase == 2:
 				var omega := OMEGA_CORE_SCENE.instantiate()
+				omega.omega_part = 1
 				omega.position = Vector2(360.0, -110.0)
 				omega.boss_target_y = 290.0
-				omega.max_health = 675
-				omega.health = 675
-				omega.speed = 95.0
 				add_child(omega)
 				return
 
 			var profiles: Array[int] = _get_boss_profiles_for_level(current_level)
+			var is_twin: bool = (int(bosses_to_spawn) == 2)
+			var is_two_part: bool = does_level_have_two_part_boss(current_level) or is_twin
 
 			for i in range(bosses_to_spawn):
 				var boss = enemy_scene.instantiate()
 				boss.enemy_type = 5
 				boss.boss_profile = profiles[i % profiles.size()] if not profiles.is_empty() else 1
+				boss.boss_part = 1
+				boss.has_inner_core = is_two_part
+				boss.is_twin_boss = is_twin
 
 				if bosses_to_spawn == 1:
 					boss.position = Vector2(360.0, -90.0)
@@ -1102,7 +1216,7 @@ func _show_stage_tier_callout(force_tier_banner: bool = false) -> void:
 		show_popup(msg)
 
 func add_score(amount: int) -> void:
-	if current_state != GameState.STATE_PLAYING or _is_stage_clearing:
+	if current_state != GameState.STATE_PLAYING or _is_stage_clearing or _is_stage_losing:
 		return
 	score += amount
 	update_score_label()
@@ -1135,6 +1249,12 @@ func update_objectives() -> void:
 	var mini_lbl := get_node_or_null("%ObjectiveMiniLabel") as Label
 	var bar := get_node_or_null("%MissionProgressHUD") as ProgressBar
 	if not mini_lbl or not bar:
+		return
+
+	if _is_stage_losing:
+		mini_lbl.text = "SIMULATION FAILED" if is_boss_test_mode else "MISSION FAILED"
+		mini_lbl.add_theme_color_override("font_color", Color(1.0, 0.24, 0.30, 1.0))
+		bar.value = 0
 		return
 
 	if is_boss_active:
@@ -1326,7 +1446,7 @@ func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 			boss_progress_bar.value = boss_health
 			var name_lbl = get_node_or_null("%BossNameLabel")
 			if name_lbl and boss_name != p_boss_name:
-				name_lbl.text = "SECTOR ARMADA FLEET"
+				name_lbl.text = "TWIN GUARDIANS [I/II]" if get_boss_count(current_level) == 2 else "SECTOR ARMADA FLEET"
 			var hp_lbl = get_node_or_null("%BossHPLabel")
 			if hp_lbl:
 				hp_lbl.text = "100%"
@@ -1365,6 +1485,30 @@ func show_boss_health_bar(max_hp: int, p_boss_name: String = "UNKNOWN") -> void:
 		boss_entrance_tween = create_tween()
 		boss_entrance_tween.tween_property(boss_panel, "modulate", Color(3, 1, 1, 1), 0.15).set_ease(Tween.EASE_OUT)
 		boss_entrance_tween.tween_property(boss_panel, "modulate", Color(1, 1, 1, 1), 0.3).set_ease(Tween.EASE_IN)
+
+func recalc_boss_wave_hp(p_boss_name: String = "") -> void:
+	is_boss_active = true
+	var total_hp := 0
+	var total_max := 0
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(n) and not n.is_queued_for_deletion() and n.get("enemy_type") == 5:
+			total_hp += maxi(0, int(n.health))
+			total_max += int(n.max_health)
+	if total_max <= 0:
+		return
+	_boss_wave_max_hp = total_max
+	boss_max_health = total_max
+	boss_health = total_hp
+	if boss_progress_bar:
+		boss_progress_bar.max_value = total_max
+		boss_progress_bar.value = total_hp
+	var name_lbl = get_node_or_null("%BossNameLabel")
+	if name_lbl and not p_boss_name.is_empty():
+		name_lbl.text = p_boss_name if active_bosses <= 1 else "%s + TWIN" % p_boss_name
+	var hp_lbl = get_node_or_null("%BossHPLabel")
+	if hp_lbl:
+		var pct := int(round(float(total_hp) / float(maxi(1, total_max)) * 100.0))
+		hp_lbl.text = str(clampi(pct, 0, 100)) + "%"
 
 func update_boss_health(hp: int, max_hp: int) -> void:
 	# Calculate total combined health across living bosses against wave max HP so killing 1 boss never jumps % back to 100%
@@ -1512,7 +1656,7 @@ func on_boss_defeated(dead_boss: Node = null) -> void:
 	trigger_level_clear(true, focus_pos, accent_col)
 
 func trigger_level_clear(was_boss: bool = false, focus_pos: Vector2 = Vector2(360.0, 310.0), accent_col: Color = Color(0.0, 0.94, 1.0)) -> void:
-	if _is_stage_clearing:
+	if _is_stage_clearing or _is_stage_losing:
 		return
 	_is_stage_clearing = true
 	_clear_seq_id += 1
@@ -1596,6 +1740,7 @@ func trigger_level_clear(was_boss: bool = false, focus_pos: Vector2 = Vector2(36
 func advance_level() -> void:
 	_clear_seq_id += 1
 	_is_stage_clearing = false
+	_is_stage_losing = false
 	_boss_spawn_queued = false
 	is_boss_active = false
 	active_bosses = 0
@@ -1632,12 +1777,27 @@ func advance_level() -> void:
 	_show_stage_tier_callout(false)
 
 func trigger_game_over() -> void:
-	if _is_stage_clearing or current_state == GameState.STATE_GAME_OVER or current_state == GameState.STATE_NAME_ENTRY:
+	if _is_stage_clearing or _is_stage_losing or current_state == GameState.STATE_GAME_OVER or current_state == GameState.STATE_NAME_ENTRY or current_state == GameState.STATE_VICTORY:
 		return
 
-	SoundManager.play("game_over")
+	_is_stage_losing = true
+	_clear_seq_id += 1
+	var seq := _clear_seq_id
 
+	if spawn_timer:
+		spawn_timer.stop()
+
+	# Clear incoming hazards and active player lasers so defeat signals read cleanly on screen
+	for b in get_tree().get_nodes_in_group("enemy_bullets"):
+		if is_instance_valid(b):
+			b.queue_free()
+	for l in get_tree().get_nodes_in_group("lasers"):
+		if is_instance_valid(l):
+			l.queue_free()
+
+	var death_pos: Vector2 = Vector2(viewport_width * 0.5, 980.0)
 	if player:
+		death_pos = player.global_position
 		player.hide()
 		player.set_process(false)
 		if player.has_node("ShootTimer"):
@@ -1645,13 +1805,50 @@ func trigger_game_over() -> void:
 		player.set_deferred("monitoring", false)
 		player.set_deferred("monitorable", false)
 
-	if final_score_label:
-		final_score_label.text = "FINAL SCORE: " + str(score)
+	SoundManager.play("explosion", -2.0)
+	SoundManager.play("game_over")
+	trigger_haptic(300)
 
-	if check_high_score_eligibility():
-		set_state(GameState.STATE_NAME_ENTRY)
-	else:
+	var exp_sc := preload("res://explosion.tscn")
+	if exp_sc and is_inside_tree():
+		var ex = exp_sc.instantiate()
+		ex.global_position = death_pos
+		ex.scale = Vector2(2.4, 2.4)
+		ex.ring_color = Color(1.0, 0.18, 0.28, 1.0)
+		add_child(ex)
+
+	var fail_world_msg := "BOSS TEST FAILED!" if is_boss_test_mode else (
+		"WAVE %d FAILED!" % current_level if is_endless_mode else "STAGE %d FAILED!" % current_level
+	)
+	var fail_popup_msg := "BOSS TEST FAILED — SHIP DESTROYED!" if is_boss_test_mode else (
+		"WAVE %d FAILED — HULL DESTROYED!" % current_level if is_endless_mode else "STAGE %d FAILED — HULL DESTROYED!" % current_level
+	)
+
+	var mini_lbl := get_node_or_null("%ObjectiveMiniLabel") as Label
+	if mini_lbl:
+		mini_lbl.text = "SIMULATION FAILED" if is_boss_test_mode else "MISSION FAILED"
+		mini_lbl.add_theme_color_override("font_color", Color(1.0, 0.24, 0.30, 1.0))
+
+	if vfx_manager:
+		vfx_manager.trigger_damage_flash()
+		vfx_manager.add_trauma(0.88)
+		vfx_manager.spawn_shockwave(death_pos, 0.055, 1.1)
+		vfx_manager.spawn_expanding_ring(death_pos, Color(1.0, 0.15, 0.25, 0.95), 22.0, 7.0, 0.50, 4.0)
+		vfx_manager.spawn_floating_text(
+			Vector2(viewport_width * 0.5, 420.0),
+			fail_world_msg,
+			Color(1.0, 0.24, 0.30),
+			1.35
+		)
+	show_popup(fail_popup_msg)
+
+	var lose_timer := get_tree().create_timer(0.95, true, false, true)
+	lose_timer.timeout.connect(func():
+		if seq != _clear_seq_id or current_state != GameState.STATE_PLAYING:
+			return
+		_is_stage_losing = false
 		set_state(GameState.STATE_GAME_OVER)
+	)
 
 func toggle_pause() -> void:
 	if current_state != GameState.STATE_PLAYING and current_state != GameState.STATE_PAUSED:
@@ -1704,6 +1901,7 @@ func close_sub_panel() -> void:
 	if player and player.visible:
 		set_state(GameState.STATE_PLAYING)
 	else:
+		is_boss_test_mode = false
 		set_state(GameState.STATE_MAIN_MENU)
 
 func load_high_scores() -> void:
@@ -2095,22 +2293,28 @@ func update_mission_intel() -> void:
 		var b_count := get_boss_count(target_stage)
 		var goal_kills := get_level_goal_kills(target_stage)
 		if target_stage >= 50:
-			%MissionProgressLabel.text = "WAVE %d KILLS -> 3 ARMADA BOSSES -> OMEGA CORE" % goal_kills
-			%MissionDescLabel.text = "Final Showdown: Clear Phase 1 fleet, then battle the 3-stage OMEGA CORE (destroy Shield Pylons, weave Helix Storm, crit Overheat)."
+			%MissionProgressLabel.text = "%d KILLS -> ARMADA + 3-PART OMEGA CORE" % goal_kills
+			%MissionDescLabel.text = "Final Showdown: Defeat Phase 1 Armada, then battle the 3-Part OMEGA CORE (Whole Citadel -> Small Prism -> Tiny Singularity Heart)."
 		elif b_count == 2:
-			%MissionProgressLabel.text = "WAVE %d KILLS -> TWIN BOSSES: %s" % [goal_kills, String(info.desc).to_upper()]
-			%MissionDescLabel.text = "Twin Boss Rules: Clear %d enemies, then defeat both capital ships (%s) simultaneously." % [goal_kills, String(info.desc)]
+			var fusion_name := get_twin_fusion_boss_name(target_stage)
+			%MissionProgressLabel.text = "WAVE %d KILLS -> TWIN FUSION: %s" % [goal_kills, fusion_name]
+			%MissionDescLabel.text = "Twin Core Fusion (%s): Break both shells (%s) -> both Inner Cores join at center into the massive %s!" % [String(info.desc), String(info.desc), fusion_name]
 		else:
-			%MissionProgressLabel.text = "WAVE %d KILLS -> BOSS: %s" % [goal_kills, String(info.desc).to_upper()]
+			var two_part_txt := " [2-PART CORE]" if does_level_have_two_part_boss(target_stage) else ""
+			%MissionProgressLabel.text = "WAVE %d KILLS -> BOSS%s: %s" % [goal_kills, two_part_txt, String(info.desc).to_upper()]
+			var base_desc := ""
 			match int(info.profile):
 				1:
-					%MissionDescLabel.text = "Boss Encounter (1 Boss): Vanguard Outpost. Hexagonal orbital fortress firing dual angled lasers while dropping meteors."
+					base_desc = "Boss Encounter (1 Boss): Vanguard Outpost. Hexagonal orbital fortress firing dual angled lasers while dropping meteors."
 				2:
-					%MissionDescLabel.text = "Boss Encounter (1 Boss): Goliath Cruiser. Heavy dreadnought firing 3-way spreads with periodic cyan deflecting shields."
+					base_desc = "Boss Encounter (1 Boss): Goliath Cruiser. Heavy dreadnought firing 3-way spreads with periodic cyan deflecting shields."
 				3:
-					%MissionDescLabel.text = "Boss Encounter (1 Boss): Carrier Leviathan. Launches support fighters and homing plasma bolts across lanes."
+					base_desc = "Boss Encounter (1 Boss): Carrier Leviathan. Launches support fighters and homing plasma bolts across lanes."
 				4:
-					%MissionDescLabel.text = "Boss Encounter (1 Boss): Hyperion Dreadnought. Fires sweeping radial bursts and center death beams."
+					base_desc = "Boss Encounter (1 Boss): Hyperion Dreadnought. Fires sweeping radial bursts and center death beams."
+			if does_level_have_two_part_boss(target_stage):
+				base_desc += " Destroy outer armor to eject its fast Inner Core!"
+			%MissionDescLabel.text = base_desc
 	else:
 		var goal := get_level_goal_kills(target_stage)
 		%MissionProgressLabel.text = "OBJECTIVE: DESTROY %d THREATS" % goal
@@ -2119,20 +2323,8 @@ func update_mission_intel() -> void:
 func _input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
-	var is_tap = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)
-	if is_tap:
-		if current_state == GameState.STATE_GAME_OVER:
-			if is_boss_test_mode:
-				is_boss_test_mode = false
-				set_state(GameState.STATE_SETTINGS_PANEL)
-			else:
-				set_state(GameState.STATE_LEVEL_MAP)
-		elif current_state == GameState.STATE_VICTORY:
-			if is_boss_test_mode:
-				is_boss_test_mode = false
-				set_state(GameState.STATE_SETTINGS_PANEL)
-			else:
-				set_state(GameState.STATE_LEVEL_MAP)
+	# Screen navigation buttons handle VictoryScreen and GameOverScreen explicitly without accidental combat tap dismissal.
+	pass
 
 func render_level_map() -> void:
 	var map_content = %MapContent
@@ -2663,7 +2855,8 @@ func update_map_briefing(level_num: int) -> void:
 	var kills_needed := get_level_goal_kills(level_num)
 
 	if title_lbl:
-		var tag := "FINAL OMEGA" if level_num >= 50 else ("TWIN BOSS" if boss_count == 2 else ("BOSS STAGE" if is_boss else "COMBAT WAVE"))
+		var is_two := does_level_have_two_part_boss(level_num)
+		var tag := "FINAL OMEGA (3-PART)" if level_num >= 50 else ("TWIN FUSION" if boss_count == 2 else ("2-PART BOSS" if is_two else ("BOSS STAGE" if is_boss else "COMBAT WAVE")))
 		title_lbl.text = "STAGE %d  •  %s" % [level_num, tag]
 		title_lbl.add_theme_color_override("font_color", Color(1.0, 0.32, 0.58) if is_boss else sector_color)
 
@@ -2677,13 +2870,18 @@ func update_map_briefing(level_num: int) -> void:
 	if desc_lbl:
 		var desc := "Clear hostiles and defend the star lane."
 		if level_num >= 50:
-			desc = "2-Act Finale: Vanguard/Goliath/Carrier fleet, then 3-phase OMEGA CORE (Pylons, Helix Storm, Meltdown)."
+			desc = "Phase 1 Armada -> 3-Part OMEGA CORE: Whole Citadel -> Small Prism -> Tiny Singularity Heart."
 		elif boss_count == 2:
-			var binfo := get_boss_info_for_level(level_num)
-			desc = "Clear %d %s, then neutralize twin bosses: %s." % [kills_needed, _sector_wave_tag(level_num), String(binfo.desc)]
+			var profs: Array[int] = _get_boss_profiles_for_level(level_num)
+			var pair_str := "%s + %s" % [_boss_profile_name(profs[0]), _boss_profile_name(profs[1])] if profs.size() >= 2 else "Twin Bosses"
+			var f_name := get_twin_fusion_boss_name(level_num)
+			desc = "Clear %d %s, shatter %s shells -> both Inner Cores fuse into %s!" % [kills_needed, _sector_wave_tag(level_num), pair_str, f_name]
 		elif is_boss:
 			var binfo := get_boss_info_for_level(level_num)
-			desc = "Break %d %s, then defeat %s." % [kills_needed, _sector_wave_tag(level_num), String(binfo.desc)]
+			if does_level_have_two_part_boss(level_num):
+				desc = "Break %d %s, shatter %s armor, then defeat its Inner Core." % [kills_needed, _sector_wave_tag(level_num), String(binfo.desc)]
+			else:
+				desc = "Break %d %s, then defeat %s." % [kills_needed, _sector_wave_tag(level_num), String(binfo.desc)]
 		else:
 			desc = _describe_wave_intel(level_num)
 		desc_lbl.text = desc
@@ -2694,6 +2892,7 @@ func update_map_briefing(level_num: int) -> void:
 func start_game_at_level(level_num: int) -> void:
 	_clear_seq_id += 1
 	_is_stage_clearing = false
+	_is_stage_losing = false
 	_boss_spawn_queued = false
 	is_boss_active = false
 	active_bosses = 0
@@ -2746,6 +2945,18 @@ func get_boss_count(lvl: int) -> int:
 	if (lvl >= 46 and lvl <= 49) or (lvl >= 40 and lvl <= 45 and lvl % 2 == 0):
 		return 2
 	return 1
+
+func does_level_have_two_part_boss(lvl: int) -> bool:
+	if lvl >= 50 or get_boss_count(lvl) != 1:
+		return false
+	return lvl == 25 or lvl >= 30
+
+func does_level_have_twin_fusion_boss(lvl: int) -> bool:
+	return get_boss_count(lvl) == 2
+
+func get_twin_fusion_boss_name(lvl: int) -> String:
+	var cfg: Dictionary = TWIN_FUSION_SCRIPT.get_stage_config(lvl)
+	return String(cfg.get("name", "TWIN FUSION OVERLORD"))
 
 func _boss_profile_name(profile: int) -> String:
 	match profile:
@@ -3510,7 +3721,7 @@ func _special_prism_beam() -> void:
 
 # ── Boss Battle Test Mode ──────────────────────────────────────────────
 
-const BOSS_TEST_LEVELS = [5, 10, 15, 18, 20, 21, 24, 25, 26, 28, 30, 32, 34, 35, 40, 45, 48, 50]
+const BOSS_TEST_LEVELS = [5, 10, 15, 18, 20, 21, 24, 25, 26, 28, 30, 32, 34, 35, 40, 42, 44, 45, 46, 47, 48, 49, 50]
 
 func get_boss_info_for_level(lvl: int) -> Dictionary:
 	var profiles := _get_boss_profiles_for_level(lvl)
@@ -3519,10 +3730,10 @@ func get_boss_info_for_level(lvl: int) -> Dictionary:
 	var desc := primary_name
 
 	if lvl >= 50:
-		desc = "Omega Armada + Omega Core"
+		desc = "Omega Armada + 3-Part Omega Core"
 	elif profiles.size() == 2:
 		var second_name := _boss_profile_name(profiles[1])
-		desc = "%s + %s" % [primary_name, second_name]
+		desc = "%s + %s -> %s" % [primary_name, second_name, get_twin_fusion_boss_name(lvl)]
 
 	return {
 		"name": primary_name,
@@ -3543,8 +3754,9 @@ func populate_boss_test_list() -> void:
 		var info = get_boss_info_for_level(lvl)
 		
 		var btn = Button.new()
-		btn.custom_minimum_size = Vector2(0, 60)
+		btn.custom_minimum_size = Vector2(0, 74)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.clip_contents = true
 		
 		var style = StyleBoxFlat.new()
 		style.bg_color = Color(0.03, 0.03, 0.08, 0.7)
@@ -3559,37 +3771,40 @@ func populate_boss_test_list() -> void:
 		btn.add_theme_stylebox_override("pressed", style)
 		
 		var hbox = HBoxContainer.new()
-		hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+		hbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		hbox.offset_left = 14.0
+		hbox.offset_top = 6.0
+		hbox.offset_right = -14.0
+		hbox.offset_bottom = -6.0
+		hbox.add_theme_constant_override("separation", 10)
 		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		
-		var spacer = Control.new()
-		spacer.custom_minimum_size = Vector2(12, 0)
-		hbox.add_child(spacer)
 		
 		var stage_lbl = Label.new()
 		stage_lbl.text = "STAGE " + str(lvl)
+		stage_lbl.custom_minimum_size = Vector2(102, 0)
+		stage_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		stage_lbl.add_theme_font_size_override("font_size", 18)
-		stage_lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
+		stage_lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.92))
 		hbox.add_child(stage_lbl)
 		
 		var desc_lbl = Label.new()
-		desc_lbl.text = " - " + info.desc
-		desc_lbl.add_theme_font_size_override("font_size", 14)
+		desc_lbl.text = info.desc
+		desc_lbl.add_theme_font_size_override("font_size", 13)
 		desc_lbl.add_theme_color_override("font_color", info.color)
 		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		desc_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hbox.add_child(desc_lbl)
 		
 		var action_lbl = Label.new()
-		action_lbl.text = "FIGHT ▶ "
+		action_lbl.text = "FIGHT ▶"
+		action_lbl.custom_minimum_size = Vector2(68, 0)
+		action_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		action_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		action_lbl.add_theme_font_size_override("font_size", 14)
-		action_lbl.add_theme_color_override("font_color", Color(1, 0.85, 0, 0.9))
+		action_lbl.add_theme_color_override("font_color", Color(1, 0.85, 0, 0.92))
 		hbox.add_child(action_lbl)
-		
-		var spacer2 = Control.new()
-		spacer2.custom_minimum_size = Vector2(16, 0)
-		hbox.add_child(spacer2)
 		
 		btn.add_child(hbox)
 		btn.pressed.connect(func(): start_boss_test(lvl))
