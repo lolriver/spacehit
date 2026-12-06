@@ -67,6 +67,7 @@ var active_bosses: int = 0
 var boss_health: int = 0
 var boss_max_health: int = 0
 var level_50_phase: int = 0
+var _triple_eject_pending: int = 0
 
 # Map Briefing & Tactical UI Panel Variables
 var selected_map_level: int = 1
@@ -811,6 +812,7 @@ func _ensure_hazard_manager() -> void:
 		move_child(stage_hazards, get_node("Starfield").get_index() + 1)
 
 func clear_game_entities() -> void:
+	_triple_eject_pending = 0
 	if spawn_timer and current_state != GameState.STATE_PLAYING:
 		spawn_timer.stop()
 	if stage_hazards and is_instance_valid(stage_hazards):
@@ -945,14 +947,19 @@ func spawn_enemy() -> void:
 				boss.is_triple_boss = is_triple
 
 				if bosses_to_spawn == 1:
+					boss.lane_home_x = 360.0
 					boss.position = Vector2(360.0, -90.0)
 					boss.boss_target_y = 290.0
 				elif bosses_to_spawn == 2:
-					boss.position = Vector2(195.0 + i * 330.0, -90.0 - (i % 2) * 35.0)
-					boss.boss_target_y = 280.0 + (i % 2) * 45.0
+					var lane_x2 := 185.0 + i * 350.0
+					boss.lane_home_x = lane_x2
+					boss.position = Vector2(lane_x2, -90.0 - (i % 2) * 35.0)
+					boss.boss_target_y = 296.0 + (i % 2) * 45.0
 				elif bosses_to_spawn == 3:
-					boss.position = Vector2(120.0 + i * 240.0, -90.0 - (i % 2) * 45.0)
-					boss.boss_target_y = 270.0 if i == 1 else 320.0
+					var lane_x3 := 125.0 + i * 235.0
+					boss.lane_home_x = lane_x3
+					boss.position = Vector2(lane_x3, -90.0 - (i % 2) * 45.0)
+					boss.boss_target_y = 282.0 if i == 1 else 326.0
 				boss.speed = 70.0
 				add_child(boss)
 		else:
@@ -2316,8 +2323,8 @@ func update_mission_intel() -> void:
 		var hspec_b: Dictionary = StageHazardScript.get_hazard_spec(target_stage)
 		var h_brief_b: String = String(hspec_b.get("brief", ""))
 		if target_stage >= 50:
-			%MissionProgressLabel.text = "%d KILLS -> TRIAD FUSION + 3-PART OMEGA CORE" % goal_kills
-			%MissionDescLabel.text = "Final Showdown: Shatter the 3 Triad Armada shells so their living subset cores unify into TRINITY APEX ARCHON, then defeat the 3-Part OMEGA CORE! %s" % h_brief_b
+			%MissionProgressLabel.text = "%d KILLS -> TRINITY EMPEROR + 3-PART OMEGA CORE" % goal_kills
+			%MissionDescLabel.text = "Final Showdown: Shatter the 3 Triad Armada shells so ALL 3 Subset Cores transform into TRINITY HYPERION EMPEROR, then defeat the 3-Part OMEGA CORE! %s" % h_brief_b
 		elif b_count == 2:
 			var fusion_name := get_twin_fusion_boss_name(target_stage)
 			%MissionProgressLabel.text = "WAVE %d KILLS -> TWIN FUSION: %s" % [goal_kills, fusion_name]
@@ -2900,7 +2907,7 @@ func update_map_briefing(level_num: int) -> void:
 	if desc_lbl:
 		var desc := "Clear hostiles and defend the star lane."
 		if level_num >= 50:
-			desc = "Phase 1 Triad Armada (3 Subset Cores -> TRINITY APEX ARCHON) -> 3-Part OMEGA CORE."
+			desc = "Phase 1 Triad Armada (All 3 Subset Cores -> TRINITY HYPERION EMPEROR) -> 3-Part OMEGA CORE."
 		elif boss_count == 2:
 			var profs: Array[int] = _get_boss_profiles_for_level(level_num)
 			var pair_str := "%s + %s" % [_boss_profile_name(profs[0]), _boss_profile_name(profs[1])] if profs.size() >= 2 else "Twin Bosses"
@@ -3771,7 +3778,7 @@ func get_boss_info_for_level(lvl: int) -> Dictionary:
 	var desc := primary_name
 
 	if lvl >= 50:
-		desc = "Triad Subset Cores -> TRINITY APEX ARCHON + 3-Part Omega Core"
+		desc = "All 3 Triad Subset Cores -> TRINITY HYPERION EMPEROR + 3-Part Omega Core"
 	elif profiles.size() == 2:
 		var second_name := _boss_profile_name(profiles[1])
 		desc = "%s + %s -> %s" % [primary_name, second_name, get_twin_fusion_boss_name(lvl)]
