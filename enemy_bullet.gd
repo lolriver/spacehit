@@ -19,6 +19,8 @@ var orbit_time: float = 0.48
 var orbit_omega: float = 4.2
 var orbit_radius: float = 92.0
 var orbit_angle: float = 0.0
+var orbit_anchor: Node2D = null
+var orbit_offset: Vector2 = Vector2.ZERO
 
 var _age: float = 0.0
 var _bullet_color: Color = Color(1.0, 0.12, 0.48, 1.0)
@@ -270,6 +272,8 @@ func _physics_process(delta: float) -> void:
 		"orbit_release":
 			if not _orbit_released:
 				orbit_angle += orbit_omega * delta
+				if orbit_anchor != null and is_instance_valid(orbit_anchor) and orbit_anchor.is_inside_tree() and orbit_anchor.get("_dead") != true and orbit_anchor.get("_is_fusing") != true:
+					orbit_center = orbit_anchor.global_position + orbit_offset
 				position = orbit_center + Vector2(cos(orbit_angle), sin(orbit_angle)) * orbit_radius
 				rotation = orbit_angle
 				if _age >= orbit_time:
