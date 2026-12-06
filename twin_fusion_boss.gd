@@ -16,7 +16,7 @@ var boss_part: int = 3 # 3: Massive Fused Hyper-Core
 var boss_profile: int = 4
 var is_boss_shielded: bool = false
 var is_boss_arrived: bool = true
-var boss_target_y: float = 290.0
+var boss_target_y: float = 305.0
 var boss_hover_timer: float = 0.0
 
 var max_health: int = 195
@@ -70,13 +70,13 @@ static func get_stage_config(stage: int) -> Dictionary:
 				"name": "CHRONO AEGIS TITAN",
 				"kind": "chrono",
 				"hp": 165,
-				"accent": Color(1.0, 0.72, 0.12, 1.0),
-				"secondary": Color(1.0, 0.20, 0.35, 1.0),
-				"hull": Color(0.16, 0.07, 0.02, 0.98),
+				"accent": Color(1.0, 0.78, 0.14, 1.0),
+				"secondary": Color(0.16, 0.96, 1.0, 1.0),
+				"hull": Color(0.06, 0.09, 0.16, 0.98),
 				"swing_w": 175.0,
 				"swing_s": 1.25,
-				"primary_cd": 1.40,
-				"special_cd": 3.40,
+				"primary_cd": 1.35,
+				"special_cd": 3.30,
 			}
 		42:
 			return {
@@ -134,27 +134,40 @@ static func get_stage_config(stage: int) -> Dictionary:
 			return {
 				"name": "ECLIPSE SOVEREIGN",
 				"kind": "eclipse",
-				"hp": 220,
-				"accent": Color(1.0, 0.80, 0.18, 1.0),
+				"hp": 225,
+				"accent": Color(1.0, 0.82, 0.20, 1.0),
 				"secondary": Color(0.76, 0.36, 1.0, 1.0),
 				"hull": Color(0.08, 0.03, 0.14, 0.98),
-				"swing_w": 170.0,
-				"swing_s": 1.28,
-				"primary_cd": 1.15,
-				"special_cd": 3.50,
+				"swing_w": 175.0,
+				"swing_s": 1.32,
+				"primary_cd": 1.12,
+				"special_cd": 3.35,
 			}
-		_:
+		49:
 			return {
 				"name": "APOCALYPSE SERAPH",
 				"kind": "seraph",
-				"hp": 235,
+				"hp": 240,
 				"accent": Color(1.0, 0.18, 0.36, 1.0),
 				"secondary": Color(1.0, 0.92, 0.56, 1.0),
 				"hull": Color(0.16, 0.02, 0.06, 0.98),
 				"swing_w": 190.0,
-				"swing_s": 1.38,
+				"swing_s": 1.40,
+				"primary_cd": 1.02,
+				"special_cd": 3.05,
+			}
+		_:
+			return {
+				"name": "TRINITY APEX ARCHON",
+				"kind": "trinity",
+				"hp": 255,
+				"accent": Color(1.0, 0.84, 0.22, 1.0),
+				"secondary": Color(1.0, 0.16, 0.44, 1.0),
+				"hull": Color(0.10, 0.02, 0.12, 0.98),
+				"swing_w": 185.0,
+				"swing_s": 1.35,
 				"primary_cd": 1.05,
-				"special_cd": 3.15,
+				"special_cd": 3.05,
 			}
 
 func _get_main() -> Node:
@@ -295,6 +308,15 @@ func _build_fusion_visuals() -> void:
 			facet_pts = PackedVector2Array([
 				Vector2(0, -42), Vector2(44, -8), Vector2(34, 34), Vector2(0, 48), Vector2(-34, 34), Vector2(-44, -8)
 			])
+		"trinity":
+			hull_pts = PackedVector2Array([
+				Vector2(0, -82), Vector2(40, -34), Vector2(118, -32), Vector2(86, 16),
+				Vector2(106, 56), Vector2(36, 46), Vector2(0, 80), Vector2(-36, 46),
+				Vector2(-106, 56), Vector2(-86, 16), Vector2(-118, -32), Vector2(-40, -34)
+			])
+			facet_pts = PackedVector2Array([
+				Vector2(0, -52), Vector2(52, 22), Vector2(-52, 22)
+			])
 		_:
 			# seraph
 			hull_pts = PackedVector2Array([
@@ -357,6 +379,24 @@ func _build_fusion_visuals() -> void:
 				_add_line(moon, mpts, _secondary_color if side > 0 else _accent_color, 2.5, true, true, 5)
 				_visual_root.add_child(moon)
 				_satellites.append(moon)
+			_build_lightning_arcs(4)
+		"trinity":
+			var triad_cols := [Color(0.22, 0.96, 1.0), Color(1.0, 0.20, 0.44), Color(1.0, 0.86, 0.24)]
+			for ti in range(3):
+				var t_ang := -PI * 0.5 + TAU * float(ti) / 3.0
+				var sub := Node2D.new()
+				sub.position = Vector2(cos(t_ang), sin(t_ang)) * 102.0
+				sub.set_meta("tri_idx", ti)
+				var spts := PackedVector2Array()
+				for k in range(6):
+					var a := TAU * float(k) / 6.0
+					var r := 20.0 if (k % 2 == 0) else 10.0
+					spts.append(Vector2(cos(a), sin(a)) * r)
+				_add_poly(sub, spts, Color(0.16, 0.04, 0.14, 0.96), false, 4)
+				_add_line(sub, spts, triad_cols[ti], 2.6, true, true, 5)
+				_visual_root.add_child(sub)
+				_satellites.append(sub)
+			_build_lightning_arcs(6)
 		"seraph":
 			for side in [-1.0, 1.0]:
 				for tier in range(3):
@@ -379,19 +419,36 @@ func _build_fusion_visuals() -> void:
 			for pad in [Vector2(-78, 12), Vector2(78, 12), Vector2(-50, -34), Vector2(50, -34)]:
 				var bay := Node2D.new()
 				bay.position = pad
-				var bpts := PackedVector2Array([Vector2(0, -10), Vector2(10, 0), Vector2(0, 10), Vector2(-10, 0)])
+				var bpts := PackedVector2Array([Vector2(0, -11), Vector2(11, 0), Vector2(0, 11), Vector2(-11, 0)])
 				_add_poly(bay, bpts, _secondary_color, true, 4)
 				_visual_root.add_child(bay)
 				_satellites.append(bay)
 		"vortex":
 			_build_lightning_arcs(4)
+			for side in [-1.0, 1.0]:
+				var blade := Node2D.new()
+				blade.position = Vector2(side * 86.0, -8.0)
+				blade.set_meta("side", side)
+				var b_pts := PackedVector2Array([Vector2(0, -24), Vector2(side * 22, 0), Vector2(0, 24), Vector2(-side * 8, 0)])
+				_add_poly(blade, b_pts, Color(0.04, 0.16, 0.26, 0.94), false, 3)
+				_add_line(blade, b_pts, _accent_color, 2.4, true, true, 4)
+				_visual_root.add_child(blade)
+				_satellites.append(blade)
+		"chrono":
+			var dial := Node2D.new()
+			dial.name = "ChronoDialHands"
+			_add_line(dial, PackedVector2Array([Vector2.ZERO, Vector2(0, -56)]), _accent_color, 3.5, false, true, 5)
+			_add_line(dial, PackedVector2Array([Vector2.ZERO, Vector2(44, 0)]), _secondary_color, 2.6, false, true, 5)
+			_visual_root.add_child(dial)
+			_satellites.append(dial)
 		_:
 			for side in [-1.0, 1.0]:
 				var pod := Node2D.new()
-				pod.position = Vector2(side * 76.0, 4.0)
-				var ppts := PackedVector2Array([Vector2(-10, -16), Vector2(10, -16), Vector2(12, 16), Vector2(-12, 16)])
-				_add_poly(pod, ppts, Color(0.24, 0.08, 0.04, 0.95), false, 3)
-				_add_line(pod, ppts, _secondary_color, 2.2, true, true, 4)
+				pod.position = Vector2(side * 82.0, 4.0)
+				pod.set_meta("side", side)
+				var ppts := PackedVector2Array([Vector2(-12, -22), Vector2(12, -22), Vector2(16, 22), Vector2(-16, 22)])
+				_add_poly(pod, ppts, Color(0.24, 0.06, 0.03, 0.96), false, 3)
+				_add_line(pod, ppts, _accent_color, 2.4, true, true, 4)
 				_visual_root.add_child(pod)
 				_satellites.append(pod)
 
@@ -410,13 +467,15 @@ func _build_boss_aura_ring() -> void:
 	_boss_aura_ring.name = "BossAuraRing"
 	_boss_aura_ring.closed = true
 	_boss_aura_ring.z_index = -2
-	_boss_aura_ring.width = 2.8
+	_boss_aura_ring.width = 2.6
 	_boss_aura_ring.material = _get_add_mat()
-	_boss_aura_ring.default_color = Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.65)
+	_boss_aura_ring.default_color = Color(1.0, 0.72, 0.30, 0.50) if _chassis_kind == "seraph" else Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.60)
 	var pts := PackedVector2Array()
+	var outer_r := 102.0 if _chassis_kind == "seraph" else 112.0
+	var inner_r := 82.0 if _chassis_kind == "seraph" else 90.0
 	for i in range(18):
 		var ang := TAU * float(i) / 18.0
-		var r := 118.0 if (i % 2 == 0) else 94.0
+		var r := outer_r if (i % 2 == 0) else inner_r
 		pts.append(Vector2(cos(ang), sin(ang)) * r)
 	_boss_aura_ring.points = pts
 	_visual_root.add_child(_boss_aura_ring)
@@ -425,7 +484,7 @@ func _build_boss_hp_overlay() -> void:
 	_boss_hp_root = Node2D.new()
 	_boss_hp_root.name = "BossHPOverlay"
 	_boss_hp_root.z_index = 8
-	_boss_hp_root.position = Vector2(0.0, -106.0)
+	_boss_hp_root.position = Vector2(0.0, -134.0)
 	var w := 130.0
 	var hw := w * 0.5
 	var hh := 4.5
@@ -526,15 +585,31 @@ func _physics_process(delta: float) -> void:
 		for i in range(_satellites.size()):
 			var moon := _satellites[i]
 			if is_instance_valid(moon):
-				var ang := time_elapsed * 1.9 + float(i) * PI
+				var ang := time_elapsed * 2.0 + float(i) * PI
 				moon.position = Vector2(cos(ang) * 116.0, sin(ang) * 58.0)
-				moon.rotation += delta * 3.0
+				moon.rotation += delta * 3.2
+	elif _chassis_kind == "trinity":
+		for i in range(_satellites.size()):
+			var sub := _satellites[i]
+			if is_instance_valid(sub):
+				var ang := time_elapsed * 1.85 + TAU * float(i) / 3.0
+				sub.position = Vector2(cos(ang) * 114.0, sin(ang) * 70.0)
+				sub.rotation -= delta * 3.8
 	elif _chassis_kind == "seraph":
 		for w in _wings:
 			if is_instance_valid(w):
 				var side := float(w.get_meta("side"))
 				var tier := int(w.get_meta("tier"))
 				w.rotation = side * sin(time_elapsed * 3.8 + float(tier) * 0.6) * 0.16
+	elif _chassis_kind == "chrono":
+		for s in _satellites:
+			if is_instance_valid(s):
+				s.rotation += delta * 3.4
+	elif _chassis_kind == "colossus":
+		for s in _satellites:
+			if is_instance_valid(s):
+				var side := float(s.get_meta("side", 1.0))
+				s.position.x = side * (82.0 + sin(time_elapsed * 3.2) * 14.0)
 	else:
 		for s in _satellites:
 			if is_instance_valid(s):
@@ -573,7 +648,7 @@ func _can_attack() -> bool:
 		return false
 	return true
 
-func _spawn_bullet(pos: Vector2, vel: Vector2, col: Color, homing: bool = false, base_speed: float = 420.0) -> void:
+func _spawn_bullet(pos: Vector2, vel: Vector2, col: Color, homing: bool = false, base_speed: float = 420.0, mode_name: String = "normal", mode_params: Dictionary = {}) -> void:
 	var parent := get_parent()
 	if not bullet_scene or not parent:
 		return
@@ -586,17 +661,24 @@ func _spawn_bullet(pos: Vector2, vel: Vector2, col: Color, homing: bool = false,
 		b.velocity = vel
 	if b.has_method("set_bullet_color"):
 		b.set_bullet_color(col)
+	if mode_name != "normal" and b.has_method("configure_mode"):
+		b.configure_mode(mode_name, mode_params)
 	parent.add_child(b)
 
-func _spawn_beam(lane_x: float, warn_t: float = 1.05, active_t: float = 0.85, scale_x: float = 1.0) -> void:
+func _spawn_beam(lane_x: float, warn_t: float = 1.05, active_t: float = 0.85, scale_x: float = 1.0, beam_col: Color = Color(1.0, 0.14, 0.45, 1.0), beam_rot: float = 0.0, sweep: float = 0.0) -> void:
 	var parent := get_parent()
 	if not beam_scene or not parent:
 		return
 	var b := beam_scene.instantiate()
 	b.position = Vector2(clampf(lane_x, 55.0, 665.0), global_position.y + 32.0)
+	b.rotation = beam_rot
 	b.warning_time = warn_t
 	b.active_time = active_t
 	b.scale.x = scale_x
+	if "beam_color" in b:
+		b.beam_color = beam_col
+	if "sweep_rate" in b:
+		b.sweep_rate = sweep
 	parent.add_child(b)
 	_tracked_fx.append(b)
 
@@ -629,40 +711,39 @@ func _fire_primary_attack() -> void:
 	_alt_step += 1
 	match _chassis_kind:
 		"chrono":
-			# 40: Alternating 7-bolt / 6-bolt curved Solar Guillotine Fan
-			var count := 7 if (_alt_step % 2 == 0) else 6
-			var spread := 0.92
-			for i in range(count):
-				var t := float(i) / float(maxi(1, count - 1)) - 0.5
-				var ang := PI * 0.5 + t * spread
-				_spawn_bullet(global_position + Vector2(0, 32), Vector2(cos(ang), sin(ang)) * 455.0, _accent_color if i % 2 == 0 else _secondary_color)
+			# 40: Wall-Bouncing Chrono Sawblades + Alternating Sine-Wave Needles
+			for sx in [-250.0, -125.0, 125.0, 250.0]:
+				_spawn_bullet(global_position + Vector2(0, 32), Vector2(sx, 385.0), _accent_color if absf(sx) > 180.0 else _secondary_color, false, 400.0, "ricochet", {"bounces_left": 2})
+			_spawn_bullet(global_position + Vector2(0, 34), Vector2(0.0, 410.0), _secondary_color, false, 410.0, "sine_wave", {"wave_amp": 70.0, "wave_freq": 8.5, "wave_phase": float(_alt_step) * 1.2})
 		"hivemind":
-			# 42: Converging 5-way Abyssal Homing Torpedo Salvo
-			for ox in [-110.0, -55.0, 0.0, 55.0, 110.0]:
-				_spawn_bullet(global_position + Vector2(ox, 28), Vector2.ZERO, _accent_color if absf(ox) > 10.0 else _secondary_color, true, 395.0)
+			# 42: Cluster-Splitting Bio-Pods (burst into 4 shards mid-screen!) + Violet Helix Spore
+			for ox in [-105.0, 0.0, 105.0]:
+				_spawn_bullet(global_position + Vector2(ox, 28), Vector2(ox * 0.72, 325.0), _accent_color if absf(ox) > 10.0 else _secondary_color, false, 360.0, "cluster_split", {"split_time": 0.44, "split_count": 4})
 		"vortex":
-			# 44: Twin-Helix Cyclone counter-rotating cyan & crimson radial streams
-			_spiral_angle += 0.38 if (_alt_step % 2 == 0) else -0.32
-			for i in range(8):
-				var ang := _spiral_angle + TAU * float(i) / 8.0
-				_spawn_bullet(global_position + Vector2(cos(ang), sin(ang)) * 34.0, Vector2(cos(ang), sin(ang)) * 415.0, _accent_color if i % 2 == 0 else _secondary_color)
+			# 44: Twin Boomerang Energy Scythes + Electric Sine-Wave Cyclone
+			for side in [-1.0, 1.0]:
+				_spawn_bullet(global_position + Vector2(side * 72.0, 18.0), Vector2(side * 255.0, 195.0), _accent_color, false, 420.0, "boomerang", {"return_accel": 475.0})
+			for sx in [-85.0, 85.0]:
+				_spawn_bullet(global_position + Vector2(0, 28), Vector2(sx, 425.0), _secondary_color, false, 425.0, "sine_wave", {"wave_amp": 66.0, "wave_freq": 9.5, "wave_phase": 0.0 if sx < 0 else PI})
 		"hydra":
-			# 46: Tri-Head Hydra Split-Fangs fired directly from all 3 oscillating heads
-			for head in _satellites:
+			# 46: Tri-Head Hydra Interlocking Sine-Wave Venom Streams
+			for hi in range(_satellites.size()):
+				var head := _satellites[hi]
 				if is_instance_valid(head):
-					var origin := head.global_position + Vector2(0, 16)
-					for vx in [-75.0, 0.0, 75.0]:
-						_spawn_bullet(origin, Vector2(vx, 455.0), _accent_color if vx == 0.0 else _secondary_color)
+					var origin := head.global_position + Vector2(0, 18)
+					var vx := float(hi - 1) * 58.0
+					_spawn_bullet(origin, Vector2(vx, 425.0), _accent_color if hi != 1 else _secondary_color, false, 425.0, "sine_wave", {"wave_amp": 54.0, "wave_freq": 9.0, "wave_phase": float(hi) * 2.1})
+					_spawn_bullet(origin, Vector2(vx * 0.6, 365.0), _secondary_color, false, 365.0, "normal")
 		"colossus":
-			# 47: Bastion Dodge-Pocket Wall (dense horizontal curtain with a 110px open pocket)
+			# 47: Forge Shield Curtain + Accelerating Molten Magma Spears
 			var safe_lane := (_alt_step % 4)
-			var xs := [90.0, 210.0, 330.0, 450.0, 570.0, 645.0]
+			var xs := [95.0, 215.0, 335.0, 455.0, 575.0, 640.0]
 			for i in range(xs.size()):
 				if i == safe_lane or i == safe_lane + 1:
 					continue
-				_spawn_bullet(Vector2(xs[i], global_position.y + 42.0), Vector2(0.0, 440.0), _accent_color if i % 2 == 0 else _secondary_color)
+				_spawn_bullet(Vector2(xs[i], global_position.y + 42.0), Vector2(0.0, 440.0), _accent_color, false, 440.0, "accelerating" if (i % 2 == 0) else "normal", {"accel_delay": 0.30, "max_accel_mult": 2.3})
 		"eclipse":
-			# 48: Twin Orbiting Moon Aimed Crossfire + Solar Core Flare
+			# 48: Twin Orbiting Moon Scythe Boomerangs + Orbit-Release Eclipse Halo
 			var m := _get_main()
 			var p = m.get_node_or_null("Player") if m else null
 			var px: float = p.global_position.x if p else 360.0
@@ -674,17 +755,33 @@ func _fire_primary_attack() -> void:
 					if dir.y < 0.3:
 						dir = Vector2(dir.x * 0.4, 0.9).normalized()
 					var base_a := dir.angle()
-					for da in [-0.12, 0.12]:
-						var a: float = base_a + float(da)
-						_spawn_bullet(moon.global_position, Vector2(cos(a), sin(a)) * 465.0, _secondary_color if i == 1 else _accent_color)
+					var col_m := _secondary_color if i == 1 else _accent_color
+					_spawn_bullet(moon.global_position, Vector2(cos(base_a), sin(base_a)) * 455.0, col_m, false, 455.0, "sine_wave", {"wave_amp": 56.0, "wave_freq": 8.5, "wave_phase": float(i) * PI})
+					_spawn_bullet(moon.global_position, Vector2((-1.0 if i == 0 else 1.0) * 235.0, 210.0), col_m, false, 430.0, "boomerang", {"return_accel": 470.0})
+		"trinity":
+			# 50 Triad Boss: 3 Orbiting Subset Pods firing Ricochet Saws + Boomerang Scythes + Cluster Bombs simultaneously!
+			var modes := ["ricochet", "boomerang", "cluster_split"]
+			var cols := [Color(0.22, 0.96, 1.0), Color(1.0, 0.20, 0.44), Color(1.0, 0.86, 0.24)]
+			for i in range(_satellites.size()):
+				var sub := _satellites[i]
+				if is_instance_valid(sub):
+					var mode_s: String = modes[i % 3]
+					var col_s: Color = cols[i % 3]
+					if mode_s == "ricochet":
+						for sx in [-220.0, 220.0]:
+							_spawn_bullet(sub.global_position, Vector2(sx, 390.0), col_s, false, 390.0, "ricochet", {"bounces_left": 2})
+					elif mode_s == "boomerang":
+						_spawn_bullet(sub.global_position, Vector2(-240.0 if sub.position.x < 0 else 240.0, 200.0), col_s, false, 430.0, "boomerang", {"return_accel": 480.0})
+					else:
+						_spawn_bullet(sub.global_position, Vector2(0.0, 325.0), col_s, false, 350.0, "cluster_split", {"split_time": 0.44, "split_count": 3})
 		_:
-			# 49: Seraph Wing-Feather Diagonal Sweeps + 12-Way Gold/Crimson Spiral
+			# 49: Seraph Wing-Feather Boomerang Sweeps + 10-Way Gold/Crimson Sine Spiral
 			_spiral_angle += 0.44
 			for i in range(10):
 				var ang := _spiral_angle + TAU * float(i) / 10.0
-				_spawn_bullet(global_position + Vector2(cos(ang), sin(ang)) * 30.0, Vector2(cos(ang), sin(ang)) * 430.0, _secondary_color if i % 2 == 0 else _accent_color)
+				_spawn_bullet(global_position + Vector2(cos(ang), sin(ang)) * 30.0, Vector2(cos(ang), sin(ang)) * 425.0, _secondary_color if i % 2 == 0 else _accent_color, false, 425.0, "sine_wave" if (i % 2 == 0) else "normal", {"wave_amp": 52.0, "wave_freq": 8.0})
 			for side in [-1.0, 1.0]:
-				_spawn_bullet(global_position + Vector2(side * 96.0, 14.0), Vector2(-side * 120.0, 520.0), _secondary_color)
+				_spawn_bullet(global_position + Vector2(side * 96.0, 14.0), Vector2(side * 240.0, 215.0), _secondary_color, false, 460.0, "boomerang", {"return_accel": 485.0})
 
 func _fire_special_attack() -> void:
 	if not _can_attack():
@@ -692,13 +789,15 @@ func _fire_special_attack() -> void:
 	var parent := get_parent()
 	match _chassis_kind:
 		"chrono":
-			# 40: Cyclic Chrono Aegis Deflect Corona + Twin Side Rail Beams
-			_activate_shield(1.45)
-			_spawn_beam(position.x - 145.0, 1.05, 0.85)
-			_spawn_beam(position.x + 145.0, 1.05, 0.85)
+			# 40: Cyclic Chrono Aegis Deflect Corona + Sweeping Angled Gold-Cyan X-Beams
+			_activate_shield(1.35)
+			var sw := 0.14 if (_alt_step % 2 == 0) else -0.14
+			_spawn_beam(position.x - 85.0, 1.05, 0.80, 0.85, _secondary_color, -0.25, sw)
+			_spawn_beam(position.x + 85.0, 1.05, 0.80, 0.85, _accent_color, 0.25, -sw)
 		"hivemind":
-			# 42: Launch 2 Hunter Drones/Stealth Raiders + Center Abyssal Beam
-			_spawn_beam(position.x, 1.10, 0.85)
+			# 42: Swarm Drones + Violet Sweeping Lance Beam
+			var sw42 := 0.20 if (_alt_step % 2 == 0) else -0.20
+			_spawn_beam(position.x, 1.05, 0.85, 1.0, _accent_color, 0.0, sw42)
 			if enemy_scene and parent:
 				for ox in [-125.0, 125.0]:
 					var drone = enemy_scene.instantiate()
@@ -707,44 +806,46 @@ func _fire_special_attack() -> void:
 					drone.speed = 210.0
 					parent.add_child(drone)
 		"vortex":
-			# 44: Diagonal Kamikaze Strikers + Twin Rail Splitters
-			_spawn_beam(position.x - 165.0, 0.95, 0.80, 0.75)
-			_spawn_beam(position.x + 165.0, 0.95, 0.80, 0.75)
-			if enemy_scene and parent:
-				for ox in [-150.0, 150.0]:
-					var st = enemy_scene.instantiate()
-					st.enemy_type = 3
-					st.position = global_position + Vector2(ox, 30.0)
-					st.speed = 280.0
-					parent.add_child(st)
+			# 44: Orbit-Release Hurricane Ring + Twin Electric Cyan Razor Beams
+			_spawn_beam(position.x - 140.0, 0.95, 0.80, 0.78, _accent_color, -0.18, 0.10)
+			_spawn_beam(position.x + 140.0, 0.95, 0.80, 0.78, _accent_color, 0.18, -0.10)
+			for i in range(8):
+				var ang := TAU * float(i) / 8.0
+				_spawn_bullet(global_position, Vector2.DOWN * 380.0, _accent_color if i % 2 == 0 else _secondary_color, false, 380.0, "orbit_release", {"orbit_center": global_position, "orbit_radius": 96.0, "orbit_angle": ang, "orbit_time": 0.46})
 		"hydra":
-			# 46: Flanking Gravity Mine Pair + Center Hydra Plasma Beam
-			_spawn_beam(position.x, 1.05, 0.85)
-			if enemy_scene and parent:
-				for mx in [175.0, 545.0]:
-					var mine = enemy_scene.instantiate()
-					mine.enemy_type = 7
-					mine.position = Vector2(mx, global_position.y + 52.0)
-					mine.speed = 140.0
-					parent.add_child(mine)
+			# 46: 3-Head Emerald Laser Trident + Acid Cluster Bombs
+			_spawn_beam(position.x, 1.05, 0.82, 0.9, _accent_color, 0.0, 0.0)
+			_spawn_beam(position.x - 95.0, 1.05, 0.82, 0.75, _secondary_color, -0.30, 0.0)
+			_spawn_beam(position.x + 95.0, 1.05, 0.82, 0.75, _secondary_color, 0.30, 0.0)
+			for mx in [-140.0, 140.0]:
+				_spawn_bullet(global_position + Vector2(mx, 36.0), Vector2(mx * 0.45, 315.0), _accent_color, false, 320.0, "cluster_split", {"split_time": 0.48, "split_count": 3})
 		"colossus":
-			# 47: Alternating 3-Lane Prison Beams vs 2-Lane Inner Beams + 10-Way Magma Burst
-			var lanes := [115.0, 360.0, 605.0] if (_alt_step % 2 == 0) else [235.0, 485.0]
+			# 47: Crimson Anvil Cross-Grid Beams + Wall-Bouncing Magma Saw Wheel Volley
+			var lanes := [145.0, 360.0, 575.0] if (_alt_step % 2 == 0) else [245.0, 475.0]
 			for lx in lanes:
-				_spawn_beam(lx, 1.15, 0.85)
-			for k in range(10):
-				var ang := TAU * float(k) / 10.0
-				_spawn_bullet(global_position + Vector2(0, 20), Vector2(cos(ang), sin(ang)) * 395.0, _secondary_color)
+				_spawn_beam(lx, 1.12, 0.82, 0.95, _accent_color, 0.0, 0.0)
+			for k in range(6):
+				var vx := float(k - 2.5) * 115.0
+				_spawn_bullet(global_position + Vector2(0, 24), Vector2(vx, 370.0), _secondary_color, false, 370.0, "ricochet", {"bounces_left": 2})
 		"eclipse":
-			# 48: Lunar Corona Shield + Alternating Inner/Outer Beam Gate + Seeker Pair
-			_activate_shield(1.4)
-			var gate := [-150.0, 150.0] if (_alt_step % 2 == 0) else [0.0]
-			for gx in gate:
-				_spawn_beam(position.x + gx, 1.05, 0.85)
-			for hx in [-85.0, 85.0]:
-				_spawn_bullet(global_position + Vector2(hx, 30.0), Vector2.ZERO, _secondary_color, true, 390.0)
+			# 48: Lunar Corona Shield + Sweeping Gold & Violet X-Beam Gates + Eclipse Orbit Ring
+			_activate_shield(1.35)
+			var sw48 := 0.12 if (_alt_step % 2 == 0) else -0.12
+			_spawn_beam(position.x - 105.0, 1.05, 0.82, 0.85, _accent_color, -0.22, sw48)
+			_spawn_beam(position.x + 105.0, 1.05, 0.82, 0.85, _secondary_color, 0.22, -sw48)
+			for i in range(6):
+				var ang := TAU * float(i) / 6.0
+				_spawn_bullet(global_position, Vector2.DOWN * 370.0, _secondary_color if i % 2 == 0 else _accent_color, false, 370.0, "orbit_release", {"orbit_center": global_position, "orbit_radius": 92.0, "orbit_angle": ang, "orbit_time": 0.44})
+		"trinity":
+			# 50 Triad Boss: Center Gold Beam + Twin Sweeping Crimson/Cyan X-Beams + Triad Storm Halo
+			_spawn_beam(position.x, 1.02, 0.82, 0.95, Color(1.0, 0.86, 0.24), 0.0, 0.0)
+			_spawn_beam(position.x - 115.0, 1.02, 0.82, 0.80, Color(0.22, 0.96, 1.0), -0.26, 0.14)
+			_spawn_beam(position.x + 115.0, 1.02, 0.82, 0.80, Color(1.0, 0.20, 0.44), 0.26, -0.14)
+			for i in range(9):
+				var ang := TAU * float(i) / 9.0
+				_spawn_bullet(global_position, Vector2.DOWN * 390.0, Color(1.0, 0.86, 0.24) if i % 3 == 0 else Color(1.0, 0.20, 0.44), false, 390.0, "orbit_release", {"orbit_center": global_position, "orbit_radius": 98.0, "orbit_angle": ang, "orbit_time": 0.46})
 		_:
-			# 49: Seraph SAFE Floor-Marked Judgment Sweeps + Enraged Escort
+			# 49: Seraph SAFE Floor-Marked Judgment Sweeps + Sweeping Wing X-Lances + Enraged Escort
 			var lanes := [100.0, 230.0, 360.0, 490.0, 620.0]
 			var even_beams := (_alt_step % 2 == 0)
 			var b_idx := [0, 2, 4] if even_beams else [1, 3]
@@ -752,7 +853,10 @@ func _fire_special_attack() -> void:
 			for si in s_idx:
 				_spawn_safe_floor_marker(lanes[si], 1.15)
 			for bi in b_idx:
-				_spawn_beam(lanes[bi], 1.15, 0.85)
+				_spawn_beam(lanes[bi], 1.15, 0.85, 0.92, _secondary_color if bi == 2 else _accent_color)
+			if _alt_step % 2 == 1:
+				_spawn_beam(position.x - 120.0, 1.05, 0.80, 0.72, _secondary_color, -0.22, 0.12)
+				_spawn_beam(position.x + 120.0, 1.05, 0.80, 0.72, _secondary_color, 0.22, -0.12)
 			if enemy_scene and parent and is_in_group("enraged"):
 				var drone = enemy_scene.instantiate()
 				drone.enemy_type = 8
