@@ -10,17 +10,26 @@ var max_health: int = 1
 var velocity: Vector2 = Vector2.ZERO
 
 # Boss profiles configurations
+@export var boss_part: int = 1 # 1: Outer Armored Shell, 2: Exposed Inner Core (emerges from inside)
+@export var has_inner_core: bool = false
+@export var is_twin_boss: bool = false
 var boss_profile: int = 0 # 1: Vanguard (Stg 5), 2: Goliath (Stg 10), 3: Carrier (Stg 15), 4: Dreadnought (Stg 20)
 var is_boss_shielded: bool = false
 var boss_target_y: float = 290.0
 var is_boss_arrived: bool = false
 var boss_hover_timer: float = 0.0
 var damage_flash_timer: float = 0.0
+var _emerge_invun_timer: float = 0.0
+var _dead: bool = false
+var _is_fusing: bool = false
+var _fusion_partner: Area2D = null
+var _fusion_arc: Line2D = null
 
 # Static caches to prevent runtime disk I/O hitches during boss fights
 static var _cached_enemy_scene: PackedScene = null
 static var _cached_beam_scene: PackedScene = null
 static var _cached_pickup_scene: PackedScene = null
+static var _cached_fusion_scene: PackedScene = null
 
 static func _get_enemy_scene() -> PackedScene:
 	if not _cached_enemy_scene:
@@ -36,6 +45,11 @@ static func _get_pickup_scene() -> PackedScene:
 	if not _cached_pickup_scene:
 		_cached_pickup_scene = load("res://pickup.tscn")
 	return _cached_pickup_scene
+
+static func _get_fusion_scene() -> PackedScene:
+	if not _cached_fusion_scene:
+		_cached_fusion_scene = load("res://twin_fusion_boss.tscn")
+	return _cached_fusion_scene
 
 # Movement & Action States
 var time_elapsed: float = 0.0
@@ -53,6 +67,7 @@ var _mine_core: Polygon2D = null
 var _thruster: Line2D = null
 var _elite_halo: Line2D = null
 var _boss_aura_ring: Line2D = null
+var _core_beacon: Polygon2D = null
 var _telegraph_line: Line2D = null
 var _stage_tier_level: int = 1
 var _lancer_state: int = 0
@@ -108,6 +123,11 @@ func _ready() -> void:
 	
 	# Configure polygon vertices, colors, scale, and stats
 	setup_type_properties()
+
+func _exit_tree() -> void:
+	if _fusion_arc and is_instance_valid(_fusion_arc):
+		_fusion_arc.queue_free()
+		_fusion_arc = null
 
 func setup_type_properties() -> void:
 	var main_scene = _get_main()
@@ -551,6 +571,48 @@ func setup_boss_profile() -> void:
 			t_radial.timeout.connect(dreadnought_radial_burst)
 			add_child(t_radial)
 
+	if boss_part == 1 and has_inner_core and is_twin_boss:
+		max_health = maxi(32, int(round(float(max_health) * 0.72)))
+		health = max_health
+
+	if boss_part == 2:
+		# Part 2 Inner Core emerging from inside shattered outer shell: compact, blazing, faster & deadlier
+		for c in get_children():
+			if c is Timer:
+				c.queue_free()
+		var core_hp_ratio := 0.80 if is_twin_boss else 0.72
+		max_health = maxi(18, int(round(float(max_health) * core_hp_ratio)))
+		health = max_health
+		_accent_color = Color(minf(1.0, _accent_color.r + 0.15), minf(1.0, _accent_color.g + 0.35), minf(1.0, _accent_color.b + 0.2), 1.0)
+		var core_pts := PackedVector2Array([
+			Vector2(0, -32), Vector2(11, -11), Vector2(32, 0), Vector2(11, 11),
+			Vector2(0, 32), Vector2(-11, 11), Vector2(-32, 0), Vector2(-11, -11)
+		])
+		var core_outline_pts := PackedVector2Array([
+			Vector2(0, -32), Vector2(11, -11), Vector2(32, 0), Vector2(11, 11),
+			Vector2(0, 32), Vector2(-11, 11), Vector2(-32, 0), Vector2(-11, -11), Vector2(0, -32)
+		])
+		$Polygon2D.scale = Vector2(1.55, 1.55)
+		$Outline.scale = Vector2(1.55, 1.55)
+		$Outline.width = 3.2
+		$Outline.default_color = Color(1.0, 0.92, 0.45, 1.0)
+		$CollisionShape2D.scale = Vector2(2.05, 2.05)
+		$Polygon2D.polygon = core_pts
+		$Outline.points = core_outline_pts
+		$Polygon2D.color = Color(_accent_color.r * 0.25, _accent_color.g * 0.25, _accent_color.b * 0.25, 1.0)
+		_apply_facet_custom(Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.55), PackedVector2Array([Vector2(0, -18), Vector2(16, 0), Vector2(0, 18), Vector2(-16, 0)]), Vector2(1.55, 1.55))
+		_apply_glow_custom(Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.68), core_outline_pts, Vector2(1.65, 1.65))
+		_attach_core_beacon(Vector2.ZERO, 16.0, Color(1.0, 0.94, 0.5, 0.95))
+		_setup_part2_core_timers()
+		_emerge_invun_timer = 0.42
+		scale = Vector2(0.18, 0.18)
+		var em_tw := create_tween()
+		em_tw.tween_property(self, "scale", Vector2(1.20, 1.20), 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		em_tw.tween_property(self, "scale", Vector2.ONE, 0.16).set_ease(Tween.EASE_IN_OUT)
+	elif has_inner_core:
+		# Part 1 Outer Shell hints the live core reactor throbbing inside!
+		_attach_core_beacon(Vector2.ZERO, 18.0, Color(1.0, 0.88, 0.35, 0.88))
+
 	# Trigger health bar synchronization with boss name
 	var boss_display_name = "UNKNOWN"
 	match boss_profile:
@@ -558,6 +620,14 @@ func setup_boss_profile() -> void:
 		2: boss_display_name = "GOLIATH CRUISER"
 		3: boss_display_name = "CARRIER LEVIATHAN"
 		4: boss_display_name = "HYPERION DREADNOUGHT"
+	if boss_part == 2:
+		match boss_profile:
+			1: boss_display_name = "VANGUARD CORE [II/II]"
+			2: boss_display_name = "GOLIATH CORE [II/II]"
+			3: boss_display_name = "LEVIATHAN CORE [II/II]"
+			4: boss_display_name = "HYPERION CORE [II/II]"
+	elif has_inner_core:
+		boss_display_name += " [I/II]"
 	if is_in_group("final_boss"):
 		max_health *= 3
 		health = max_health
@@ -571,8 +641,81 @@ func setup_boss_profile() -> void:
 	# Higher-stage bosses (Stage 15+) gain rotating orbital reactor halo; Stages 5 & 10 remain classic default
 	if main_scene and int(main_scene.current_level) >= 15:
 		_build_boss_aura_ring()
-	if main_scene and main_scene.has_method("show_boss_health_bar"):
-		main_scene.show_boss_health_bar(max_health, boss_display_name)
+	if main_scene:
+		if boss_part == 2 and is_twin_boss and main_scene.has_method("recalc_boss_wave_hp"):
+			main_scene.recalc_boss_wave_hp(boss_display_name)
+		elif main_scene.has_method("show_boss_health_bar"):
+			main_scene.show_boss_health_bar(max_health, boss_display_name)
+
+	# Twin Fusion trigger: if BOTH Twin Inner Cores are now present, pull them together into Stage Fusion Boss!
+	if enemy_type == 5 and boss_part == 2 and is_twin_boss:
+		var partner := _find_living_twin_core()
+		if partner:
+			_begin_twin_fusion(partner)
+
+func _attach_core_beacon(offset: Vector2, rad: float, col: Color) -> void:
+	if _core_beacon and is_instance_valid(_core_beacon):
+		_core_beacon.queue_free()
+	_core_beacon = Polygon2D.new()
+	_core_beacon.name = "InnerCoreBeacon"
+	_core_beacon.z_index = 4
+	_core_beacon.position = offset
+	_core_beacon.material = _get_add_mat()
+	_core_beacon.color = col
+	_core_beacon.polygon = PackedVector2Array([
+		Vector2(0, -rad), Vector2(rad * 0.35, -rad * 0.35),
+		Vector2(rad, 0), Vector2(rad * 0.35, rad * 0.35),
+		Vector2(0, rad), Vector2(-rad * 0.35, rad * 0.35),
+		Vector2(-rad, 0), Vector2(-rad * 0.35, -rad * 0.35)
+	])
+	add_child(_core_beacon)
+
+func _setup_part2_core_timers() -> void:
+	match boss_profile:
+		1:
+			var t1 := Timer.new()
+			t1.wait_time = 0.72
+			t1.autostart = true
+			t1.timeout.connect(_core_vanguard_burst)
+			add_child(t1)
+			var t2 := Timer.new()
+			t2.wait_time = 2.2
+			t2.autostart = true
+			t2.timeout.connect(boss_spawn_meteor)
+			add_child(t2)
+		2:
+			var t1 := Timer.new()
+			t1.wait_time = 0.85
+			t1.autostart = true
+			t1.timeout.connect(goliath_shoot)
+			add_child(t1)
+			var t2 := Timer.new()
+			t2.wait_time = 3.2
+			t2.autostart = true
+			t2.timeout.connect(toggle_goliath_shield)
+			add_child(t2)
+		3:
+			var t1 := Timer.new()
+			t1.wait_time = 1.25
+			t1.autostart = true
+			t1.timeout.connect(carrier_shoot_homing)
+			add_child(t1)
+			var t2 := Timer.new()
+			t2.wait_time = 3.2
+			t2.autostart = true
+			t2.timeout.connect(carrier_spawn_fighter)
+			add_child(t2)
+		4:
+			var t1 := Timer.new()
+			t1.wait_time = 1.75
+			t1.autostart = true
+			t1.timeout.connect(_core_dread_nova)
+			add_child(t1)
+			var t2 := Timer.new()
+			t2.wait_time = 3.4
+			t2.autostart = true
+			t2.timeout.connect(dreadnought_shoot_beam)
+			add_child(t2)
 
 func _build_boss_aura_ring() -> void:
 	if _boss_aura_ring and is_instance_valid(_boss_aura_ring):
@@ -585,7 +728,7 @@ func _build_boss_aura_ring() -> void:
 	_boss_aura_ring.material = _get_add_mat()
 	_boss_aura_ring.default_color = Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.52)
 	var pts := PackedVector2Array()
-	var outer_r := 92.0 if boss_profile == 4 else 84.0
+	var outer_r := 64.0 if boss_part == 2 else (92.0 if boss_profile == 4 else 84.0)
 	var inner_r := outer_r * 0.80
 	for i in range(16):
 		var ang := TAU * float(i) / 16.0
@@ -600,7 +743,7 @@ func _build_boss_hp_overlay() -> void:
 	_boss_hp_root = Node2D.new()
 	_boss_hp_root.name = "BossHPOverlay"
 	_boss_hp_root.z_index = 6
-	var y_off := -98.0 if (boss_profile == 4 or is_in_group("final_boss")) else -88.0
+	var y_off := -72.0 if boss_part == 2 else (-98.0 if (boss_profile == 4 or is_in_group("final_boss")) else -88.0)
 	_boss_hp_root.position = Vector2(0.0, y_off)
 	_boss_hp_width = 110.0 if is_in_group("final_boss") else 84.0
 	var hw := _boss_hp_width * 0.5
@@ -649,6 +792,22 @@ func _refresh_boss_hp_overlay() -> void:
 		_boss_hp_outline.default_color = Color(0.0, 0.94, 1.0, 1.0) if is_boss_shielded else _accent_color
 
 func _physics_process(delta: float) -> void:
+	if _dead:
+		return
+	if _is_fusing:
+		time_elapsed += delta
+		rotation += 8.5 * delta
+		if _fusion_arc and is_instance_valid(_fusion_arc) and is_instance_valid(_fusion_partner):
+			var span := to_local(_fusion_partner.global_position)
+			var arc_pts := PackedVector2Array([Vector2.ZERO])
+			for seg in range(1, 5):
+				var frac := float(seg) / 5.0
+				arc_pts.append(span * frac + Vector2(randf_range(-16.0, 16.0), randf_range(-16.0, 16.0)))
+			arc_pts.append(span)
+			_fusion_arc.points = arc_pts
+		return
+	if _emerge_invun_timer > 0.0:
+		_emerge_invun_timer -= delta
 	time_elapsed += delta
 	if damage_flash_timer > 0.0:
 		damage_flash_timer -= delta
@@ -660,12 +819,13 @@ func _physics_process(delta: float) -> void:
 			elif enemy_type != 3:
 				modulate = Color.WHITE
 
-	# Decay hit squash/stretch punch cleanly back to rest scale
-	if _punch_scale > 1.001:
-		_punch_scale = lerpf(_punch_scale, 1.0, minf(delta * 16.0, 1.0))
-		scale = _base_scale * _punch_scale
-	elif scale != _base_scale:
-		scale = _base_scale
+	# Decay hit squash/stretch punch cleanly back to rest scale (skip during emergence pop-in)
+	if _emerge_invun_timer <= 0.0:
+		if _punch_scale > 1.001:
+			_punch_scale = lerpf(_punch_scale, 1.0, minf(delta * 16.0, 1.0))
+			scale = _base_scale * _punch_scale
+		elif scale != _base_scale:
+			scale = _base_scale
 
 	if _spin_speed != 0.0:
 		rotation += _spin_speed * delta
@@ -691,8 +851,13 @@ func _physics_process(delta: float) -> void:
 		_elite_halo.rotation += 2.6 * delta
 
 	if _boss_aura_ring and is_instance_valid(_boss_aura_ring):
-		var aura_spd := 2.1 if is_in_group("enraged") else 0.95
+		var aura_spd := 2.6 if boss_part == 2 else (2.1 if is_in_group("enraged") else 0.95)
 		_boss_aura_ring.rotation += aura_spd * delta
+
+	if _core_beacon and is_instance_valid(_core_beacon):
+		var cp := 1.0 + 0.25 * sin(time_elapsed * (11.0 if boss_part == 2 else 6.0))
+		_core_beacon.scale = Vector2(cp, cp)
+		_core_beacon.rotation -= (2.8 if boss_part == 2 else 1.1) * delta
 
 	match enemy_type:
 		3: # Kamikaze
@@ -816,6 +981,8 @@ func _physics_process(delta: float) -> void:
 				if boss_profile == 2: swing_speed = 1.6
 				elif boss_profile == 3: swing_speed = 0.8
 				elif boss_profile == 4: swing_width = 220.0
+				if boss_part == 2:
+					swing_speed *= 1.48
 				
 				# Adjust swing width if multiple bosses are present to keep them in lanes
 				var boss_main = _get_main()
@@ -1101,13 +1268,44 @@ func dreadnought_radial_burst() -> void:
 				b.set_bullet_color(Color(1.0, 0.4, 0.0, 1.0))
 			parent.add_child(b)
 
+func _core_vanguard_burst() -> void:
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
+		for sx in [-170.0, -85.0, 0.0, 85.0, 170.0]:
+			var b = bullet_scene.instantiate()
+			b.global_position = global_position + Vector2(0, 22)
+			b.velocity = Vector2(sx, 500.0)
+			if b.has_method("set_bullet_color"):
+				b.set_bullet_color(Color(1.0, 0.85, 0.35, 1.0))
+			parent.add_child(b)
+
+func _core_dread_nova() -> void:
+	var parent := get_parent()
+	if bullet_scene and parent and get_tree().paused == false:
+		var count: int = 12
+		var rot_offset: float = fmod(time_elapsed * 1.15, TAU)
+		for i in range(count):
+			var ang: float = rot_offset + float(i) * (TAU / float(count))
+			var b = bullet_scene.instantiate()
+			b.global_position = global_position + Vector2(0, 20)
+			b.velocity = Vector2(cos(ang) * 415.0, sin(ang) * 415.0)
+			if b.has_method("set_bullet_color"):
+				b.set_bullet_color(Color(1.0, 0.82, 0.25, 1.0) if (i % 2 == 0) else Color(1.0, 0.22, 0.35, 1.0))
+			parent.add_child(b)
+
 func _on_screen_exited() -> void:
 	# Keep bosses active until defeated
 	if enemy_type != 5:
 		queue_free()
 
 func _on_area_entered(area: Area2D) -> void:
-	if health <= 0:
+	if health <= 0 or _dead or _is_fusing:
+		if _is_fusing and area.is_in_group("lasers"):
+			area.call_deferred("queue_free")
+		return
+	if _emerge_invun_timer > 0.0:
+		if area.is_in_group("lasers"):
+			area.call_deferred("queue_free")
 		return
 	if area.is_in_group("lasers"):
 		if area.has_meta("_hit_consumed"):
@@ -1137,8 +1335,8 @@ func _on_area_entered(area: Area2D) -> void:
 			take_damage(9999) # Player collision destroys normal enemies immediately
 
 func take_damage(amount: int = 1) -> void:
-	if health <= 0:
-		return # Already dead
+	if health <= 0 or _dead or _is_fusing:
+		return # Already dead or converging into fusion
 		
 	health -= amount
 	var main_scene = _get_main()
@@ -1185,6 +1383,10 @@ func take_damage(amount: int = 1) -> void:
 					vfx.hit_stop(0.045, 0.15)
 				
 	if health <= 0:
+		if enemy_type == 5 and boss_part == 1 and has_inner_core:
+			_eject_inner_boss_core()
+			return
+		_dead = true
 		if main_scene and main_scene.has_method("add_score"):
 			var pts = 10
 			match enemy_type:
@@ -1272,6 +1474,189 @@ func take_damage(amount: int = 1) -> void:
 				
 		check_spawn_pickup()
 		call_deferred("queue_free")
+
+func _eject_inner_boss_core() -> void:
+	if _dead:
+		return
+	_dead = true
+	remove_from_group("enemies")
+	set_deferred("monitoring", false)
+	set_deferred("monitorable", false)
+	if _boss_hp_root:
+		_boss_hp_root.visible = false
+
+	var main_scene = _get_main()
+	var vfx = main_scene.get("vfx_manager") if main_scene else null
+	var parent := get_parent()
+
+	if main_scene and main_scene.has_method("add_score"):
+		main_scene.add_score(100 * boss_profile)
+
+	SoundManager.play("explosion", -2.5)
+	if explosion_scene and parent:
+		var blast = explosion_scene.instantiate()
+		blast.global_position = global_position
+		blast.scale = Vector2(2.6, 2.6)
+		blast.ring_color = _accent_color
+		parent.call_deferred("add_child", blast)
+
+	# Fling 4 outer armor debris shards radially outward as inner core emerges from inside
+	var fx_parent: Node = (vfx.get("_world_fx_layer") as Node) if vfx else parent
+	if fx_parent:
+		for k in range(4):
+			var shard := Polygon2D.new()
+			shard.polygon = PackedVector2Array([Vector2(-18, -8), Vector2(18, -8), Vector2(0, 14)])
+			shard.color = Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.85)
+			shard.global_position = global_position
+			var ang: float = TAU * float(k) / 4.0 + PI * 0.25
+			shard.rotation = ang
+			fx_parent.add_child(shard)
+			var dest := global_position + Vector2(cos(ang), sin(ang)) * 280.0
+			var sw := shard.create_tween().set_parallel(true)
+			sw.tween_property(shard, "global_position", dest, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			sw.tween_property(shard, "rotation", ang + randf_range(-3.0, 3.0), 0.55)
+			sw.tween_property(shard, "modulate:a", 0.0, 0.55)
+			sw.chain().tween_callback(shard.queue_free)
+
+	var partner_already_core := is_twin_boss and _has_other_twin_shell_broken()
+	if vfx:
+		vfx.add_trauma(0.82)
+		vfx.hit_stop(0.085, 0.08)
+		vfx.spawn_shockwave(global_position, 0.052, 1.15)
+		vfx.spawn_expanding_ring(global_position, Color(1.0, 0.88, 0.35, 0.95), 24.0, 6.2, 0.44, 4.0)
+		if not partner_already_core:
+			var eject_txt := "CORE I EXPOSED — BREAK TWIN!" if is_twin_boss else "ARMOR SHATTERED — CORE EJECTED!"
+			vfx.spawn_floating_text(Vector2(360.0, clampf(global_position.y + 82.0, 220.0, 520.0)), eject_txt, Color(1.0, 0.88, 0.3), 1.25)
+
+	if parent:
+		var inner = _get_enemy_scene().instantiate()
+		inner.enemy_type = 5
+		inner.boss_profile = boss_profile
+		inner.boss_part = 2
+		inner.has_inner_core = false
+		inner.is_twin_boss = is_twin_boss
+		inner.position = position
+		inner.boss_target_y = 250.0 if is_twin_boss else boss_target_y
+		inner.is_boss_arrived = true
+		inner.speed = speed * 1.3
+		parent.call_deferred("add_child", inner)
+
+	call_deferred("queue_free")
+
+func _has_other_twin_shell_broken() -> bool:
+	return _find_living_twin_core() != null
+
+func _find_living_twin_core() -> Area2D:
+	if not is_inside_tree():
+		return null
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(n) and n != self and not n.is_queued_for_deletion():
+			if n.get("enemy_type") == 5 and int(n.get("boss_part")) == 2 and bool(n.get("is_twin_boss")):
+				if int(n.get("health")) > 0 and not bool(n.get("_dead")) and not bool(n.get("_is_fusing")):
+					return n as Area2D
+	return null
+
+func _begin_twin_fusion(partner: Area2D) -> void:
+	if _is_fusing or _dead or not is_instance_valid(partner) or partner._is_fusing or partner._dead:
+		return
+	_is_fusing = true
+	partner._is_fusing = true
+	_fusion_partner = partner
+	partner._fusion_partner = self
+	_emerge_invun_timer = 1.2
+	partner._emerge_invun_timer = 1.2
+
+	for node_ref in [self, partner]:
+		for c in node_ref.get_children():
+			if c is Timer:
+				c.stop()
+				c.queue_free()
+
+	var main_scene = _get_main()
+	var vfx = main_scene.get("vfx_manager") if main_scene else null
+	var fusion_pos := Vector2(360.0, 290.0)
+
+	if main_scene and main_scene.has_node("%BossNameLabel"):
+		var f_name: String = main_scene.get_twin_fusion_boss_name(main_scene.current_level) if main_scene.has_method("get_twin_fusion_boss_name") else "TWIN FUSION"
+		main_scene.get_node("%BossNameLabel").text = "CONVERGING -> %s" % f_name
+	if main_scene and main_scene.has_method("show_popup"):
+		main_scene.show_popup("TWIN INNER CORES CONVERGING!")
+
+	SoundManager.play("boss_entrance")
+	if vfx:
+		vfx.add_trauma(0.55)
+		vfx.spawn_expanding_ring(fusion_pos, Color(1.0, 0.88, 0.25, 0.92), 68.0, 0.4, 0.58, 3.5)
+		vfx.spawn_floating_text(Vector2(360.0, 355.0), "TWIN CORES JOINING!", Color(1.0, 0.88, 0.25), 1.3)
+
+	_fusion_arc = Line2D.new()
+	_fusion_arc.width = 5.5
+	_fusion_arc.material = _get_add_mat()
+	_fusion_arc.default_color = Color(1.0, 0.92, 0.42, 0.98)
+	_fusion_arc.z_index = 6
+	add_child(_fusion_arc)
+
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(self, "global_position", fusion_pos, 0.62).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(partner, "global_position", fusion_pos, 0.62).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "scale", Vector2(1.45, 1.45), 0.62)
+	tw.tween_property(partner, "scale", Vector2(1.45, 1.45), 0.62)
+	tw.chain().tween_callback(func(): _complete_twin_fusion(partner))
+
+func _complete_twin_fusion(partner: Area2D) -> void:
+	if _fusion_arc and is_instance_valid(_fusion_arc):
+		_fusion_arc.queue_free()
+		_fusion_arc = null
+
+	var main_scene = _get_main()
+	var parent := get_parent()
+	if not is_inside_tree() or not main_scene or not parent:
+		return
+	if main_scene.current_state != main_scene.GameState.STATE_PLAYING or bool(main_scene.get("_is_stage_losing")) or bool(main_scene.get("_is_stage_clearing")):
+		return
+
+	_dead = true
+	remove_from_group("enemies")
+	set_deferred("monitoring", false)
+	set_deferred("monitorable", false)
+	if _boss_hp_root:
+		_boss_hp_root.visible = false
+
+	if is_instance_valid(partner):
+		partner._dead = true
+		partner.remove_from_group("enemies")
+		partner.set_deferred("monitoring", false)
+		partner.set_deferred("monitorable", false)
+		if partner._boss_hp_root:
+			partner._boss_hp_root.visible = false
+		partner.call_deferred("queue_free")
+
+	for b in get_tree().get_nodes_in_group("enemy_bullets"):
+		if is_instance_valid(b):
+			b.queue_free()
+
+	var fusion_pos := Vector2(360.0, 290.0)
+	var vfx = main_scene.get("vfx_manager")
+	SoundManager.play("explosion")
+	if explosion_scene:
+		var blast := explosion_scene.instantiate()
+		blast.global_position = fusion_pos
+		blast.scale = Vector2(3.2, 3.2)
+		blast.ring_color = Color(1.0, 0.88, 0.28, 1.0)
+		parent.call_deferred("add_child", blast)
+	if vfx:
+		vfx.add_trauma(0.95)
+		vfx.hit_stop(0.10, 0.08)
+		vfx.spawn_shockwave(fusion_pos, 0.058, 1.2)
+		vfx.spawn_expanding_ring(fusion_pos, Color(1.0, 0.88, 0.28, 0.98), 28.0, 9.0, 0.55, 4.5)
+
+	if "active_bosses" in main_scene:
+		main_scene.active_bosses = 1
+	var fused := _get_fusion_scene().instantiate()
+	fused.fusion_stage = int(main_scene.current_level)
+	fused.position = fusion_pos
+	parent.add_child(fused)
+
+	call_deferred("queue_free")
 
 func spawn_fragments() -> void:
 	var parent := get_parent()
