@@ -665,12 +665,18 @@ func _spawn_bullet(pos: Vector2, vel: Vector2, col: Color, homing: bool = false,
 		b.configure_mode(mode_name, mode_params)
 	parent.add_child(b)
 
-func _spawn_beam(lane_x: float, warn_t: float = 1.05, active_t: float = 0.85, scale_x: float = 1.0, beam_col: Color = Color(1.0, 0.14, 0.45, 1.0), beam_rot: float = 0.0, sweep: float = 0.0) -> void:
+func _spawn_beam(lane_x: float, warn_t: float = 1.05, active_t: float = 0.85, scale_x: float = 1.0, beam_col: Color = Color(1.0, 0.14, 0.45, 1.0), beam_rot: float = 0.0, sweep: float = 0.0, follow_target: Node2D = null, follow_offset: Vector2 = Vector2.ZERO) -> void:
 	var parent := get_parent()
 	if not beam_scene or not parent:
 		return
 	var b := beam_scene.instantiate()
-	b.position = Vector2(clampf(lane_x, 55.0, 665.0), global_position.y + 32.0)
+	if follow_target != null and is_instance_valid(follow_target):
+		b.position = follow_target.global_position + follow_offset
+		if "anchor_node" in b:
+			b.anchor_node = follow_target
+			b.anchor_offset = follow_offset
+	else:
+		b.position = Vector2(clampf(lane_x, 55.0, 665.0), global_position.y + 32.0)
 	b.rotation = beam_rot
 	b.warning_time = warn_t
 	b.active_time = active_t
@@ -792,12 +798,12 @@ func _fire_special_attack() -> void:
 			# 40: Cyclic Chrono Aegis Deflect Corona + Sweeping Angled Gold-Cyan X-Beams
 			_activate_shield(1.35)
 			var sw := 0.14 if (_alt_step % 2 == 0) else -0.14
-			_spawn_beam(position.x - 85.0, 1.05, 0.80, 0.85, _secondary_color, -0.25, sw)
-			_spawn_beam(position.x + 85.0, 1.05, 0.80, 0.85, _accent_color, 0.25, -sw)
+			_spawn_beam(position.x - 85.0, 1.05, 0.80, 0.85, _secondary_color, -0.25, sw, self, Vector2(-85.0, 32.0))
+			_spawn_beam(position.x + 85.0, 1.05, 0.80, 0.85, _accent_color, 0.25, -sw, self, Vector2(85.0, 32.0))
 		"hivemind":
 			# 42: Swarm Drones + Violet Sweeping Lance Beam
 			var sw42 := 0.20 if (_alt_step % 2 == 0) else -0.20
-			_spawn_beam(position.x, 1.05, 0.85, 1.0, _accent_color, 0.0, sw42)
+			_spawn_beam(position.x, 1.05, 0.85, 1.0, _accent_color, 0.0, sw42, self, Vector2(0.0, 32.0))
 			if enemy_scene and parent:
 				for ox in [-125.0, 125.0]:
 					var drone = enemy_scene.instantiate()
@@ -807,20 +813,20 @@ func _fire_special_attack() -> void:
 					parent.add_child(drone)
 		"vortex":
 			# 44: Orbit-Release Hurricane Ring + Twin Electric Cyan Razor Beams
-			_spawn_beam(position.x - 140.0, 0.95, 0.80, 0.78, _accent_color, -0.18, 0.10)
-			_spawn_beam(position.x + 140.0, 0.95, 0.80, 0.78, _accent_color, 0.18, -0.10)
+			_spawn_beam(position.x - 135.0, 0.95, 0.80, 0.78, _accent_color, -0.18, 0.10, self, Vector2(-135.0, 32.0))
+			_spawn_beam(position.x + 135.0, 0.95, 0.80, 0.78, _accent_color, 0.18, -0.10, self, Vector2(135.0, 32.0))
 			for i in range(8):
 				var ang := TAU * float(i) / 8.0
-				_spawn_bullet(global_position, Vector2.DOWN * 380.0, _accent_color if i % 2 == 0 else _secondary_color, false, 380.0, "orbit_release", {"orbit_center": global_position, "orbit_radius": 96.0, "orbit_angle": ang, "orbit_time": 0.46})
+				_spawn_bullet(global_position, Vector2.DOWN * 380.0, _accent_color if i % 2 == 0 else _secondary_color, false, 380.0, "orbit_release", {"orbit_center": global_position, "orbit_anchor": self, "orbit_offset": Vector2.ZERO, "orbit_radius": 96.0, "orbit_angle": ang, "orbit_time": 0.46})
 		"hydra":
 			# 46: 3-Head Emerald Laser Trident + Acid Cluster Bombs
-			_spawn_beam(position.x, 1.05, 0.82, 0.9, _accent_color, 0.0, 0.0)
-			_spawn_beam(position.x - 95.0, 1.05, 0.82, 0.75, _secondary_color, -0.30, 0.0)
-			_spawn_beam(position.x + 95.0, 1.05, 0.82, 0.75, _secondary_color, 0.30, 0.0)
+			_spawn_beam(position.x, 1.05, 0.82, 0.9, _accent_color, 0.0, 0.0, self, Vector2(0.0, 32.0))
+			_spawn_beam(position.x - 95.0, 1.05, 0.82, 0.75, _secondary_color, -0.30, 0.0, self, Vector2(-95.0, 32.0))
+			_spawn_beam(position.x + 95.0, 1.05, 0.82, 0.75, _secondary_color, 0.30, 0.0, self, Vector2(95.0, 32.0))
 			for mx in [-140.0, 140.0]:
 				_spawn_bullet(global_position + Vector2(mx, 36.0), Vector2(mx * 0.45, 315.0), _accent_color, false, 320.0, "cluster_split", {"split_time": 0.48, "split_count": 3})
 		"colossus":
-			# 47: Crimson Anvil Cross-Grid Beams + Wall-Bouncing Magma Saw Wheel Volley
+			# 47: Forge Shield Curtain + Wall-Bouncing Magma Saw Wheel Volley
 			var lanes := [145.0, 360.0, 575.0] if (_alt_step % 2 == 0) else [245.0, 475.0]
 			for lx in lanes:
 				_spawn_beam(lx, 1.12, 0.82, 0.95, _accent_color, 0.0, 0.0)
@@ -831,19 +837,19 @@ func _fire_special_attack() -> void:
 			# 48: Lunar Corona Shield + Sweeping Gold & Violet X-Beam Gates + Eclipse Orbit Ring
 			_activate_shield(1.35)
 			var sw48 := 0.12 if (_alt_step % 2 == 0) else -0.12
-			_spawn_beam(position.x - 105.0, 1.05, 0.82, 0.85, _accent_color, -0.22, sw48)
-			_spawn_beam(position.x + 105.0, 1.05, 0.82, 0.85, _secondary_color, 0.22, -sw48)
+			_spawn_beam(position.x - 105.0, 1.05, 0.82, 0.85, _accent_color, -0.22, sw48, self, Vector2(-105.0, 32.0))
+			_spawn_beam(position.x + 105.0, 1.05, 0.82, 0.85, _secondary_color, 0.22, -sw48, self, Vector2(105.0, 32.0))
 			for i in range(6):
 				var ang := TAU * float(i) / 6.0
-				_spawn_bullet(global_position, Vector2.DOWN * 370.0, _secondary_color if i % 2 == 0 else _accent_color, false, 370.0, "orbit_release", {"orbit_center": global_position, "orbit_radius": 92.0, "orbit_angle": ang, "orbit_time": 0.44})
+				_spawn_bullet(global_position, Vector2.DOWN * 370.0, _secondary_color if i % 2 == 0 else _accent_color, false, 370.0, "orbit_release", {"orbit_center": global_position, "orbit_anchor": self, "orbit_offset": Vector2.ZERO, "orbit_radius": 92.0, "orbit_angle": ang, "orbit_time": 0.44})
 		"trinity":
 			# 50 Triad Boss: Center Gold Beam + Twin Sweeping Crimson/Cyan X-Beams + Triad Storm Halo
-			_spawn_beam(position.x, 1.02, 0.82, 0.95, Color(1.0, 0.86, 0.24), 0.0, 0.0)
-			_spawn_beam(position.x - 115.0, 1.02, 0.82, 0.80, Color(0.22, 0.96, 1.0), -0.26, 0.14)
-			_spawn_beam(position.x + 115.0, 1.02, 0.82, 0.80, Color(1.0, 0.20, 0.44), 0.26, -0.14)
+			_spawn_beam(position.x, 1.02, 0.82, 0.95, Color(1.0, 0.86, 0.24), 0.0, 0.0, self, Vector2(0.0, 32.0))
+			_spawn_beam(position.x - 115.0, 1.02, 0.82, 0.80, Color(0.22, 0.96, 1.0), -0.26, 0.14, self, Vector2(-115.0, 32.0))
+			_spawn_beam(position.x + 115.0, 1.02, 0.82, 0.80, Color(1.0, 0.20, 0.44), 0.26, -0.14, self, Vector2(115.0, 32.0))
 			for i in range(9):
 				var ang := TAU * float(i) / 9.0
-				_spawn_bullet(global_position, Vector2.DOWN * 390.0, Color(1.0, 0.86, 0.24) if i % 3 == 0 else Color(1.0, 0.20, 0.44), false, 390.0, "orbit_release", {"orbit_center": global_position, "orbit_radius": 98.0, "orbit_angle": ang, "orbit_time": 0.46})
+				_spawn_bullet(global_position, Vector2.DOWN * 390.0, Color(1.0, 0.86, 0.24) if i % 3 == 0 else Color(1.0, 0.20, 0.44), false, 390.0, "orbit_release", {"orbit_center": global_position, "orbit_anchor": self, "orbit_offset": Vector2.ZERO, "orbit_radius": 98.0, "orbit_angle": ang, "orbit_time": 0.46})
 		_:
 			# 49: Seraph SAFE Floor-Marked Judgment Sweeps + Sweeping Wing X-Lances + Enraged Escort
 			var lanes := [100.0, 230.0, 360.0, 490.0, 620.0]
@@ -855,8 +861,8 @@ func _fire_special_attack() -> void:
 			for bi in b_idx:
 				_spawn_beam(lanes[bi], 1.15, 0.85, 0.92, _secondary_color if bi == 2 else _accent_color)
 			if _alt_step % 2 == 1:
-				_spawn_beam(position.x - 120.0, 1.05, 0.80, 0.72, _secondary_color, -0.22, 0.12)
-				_spawn_beam(position.x + 120.0, 1.05, 0.80, 0.72, _secondary_color, 0.22, -0.12)
+				_spawn_beam(position.x - 115.0, 1.05, 0.80, 0.72, _secondary_color, -0.22, 0.12, self, Vector2(-115.0, 32.0))
+				_spawn_beam(position.x + 115.0, 1.05, 0.80, 0.72, _secondary_color, 0.22, -0.12, self, Vector2(115.0, 32.0))
 			if enemy_scene and parent and is_in_group("enraged"):
 				var drone = enemy_scene.instantiate()
 				drone.enemy_type = 8
