@@ -1,16 +1,22 @@
 extends Area2D
 
-## Stage 50 Final Boss: THE OMEGA CORE — Singularity Architect
-## 3-Phase mobile-portrait boss designed for horizontal dodging, Boost Overdrive bursts, and EMP counterplay:
-##   Phase 1 (100% -> 66% HP): Orbital Pylon Shield Barrier + Twin Rail Beams
-##   Phase 2 (66% -> 33% HP): Shattered Outer Ring + Double-Helix Safe Corridor + Gravity Mines
-##   Phase 3 (33% -> 0% HP): Core Meltdown + 2x Overheat Crit Windows + Alternating Safe-Pocket Sweeps
+## Stage 50 Final Boss: THE OMEGA CORE — 3-Part Nesting Singularity Citadel
+##   Part 1 (WHOLE — scale 1.06, 240 HP): Aegis Citadel + Left/Right Shield Pylons + Rail Prison
+##   Part 2 (SMALL — scale 0.68, 225 HP): Exposed Reactor Prism Core + Double-Helix Storm + Gravity Mines
+##   Part 3 (VERY SMALL & POWERFUL — scale 0.44, 210 HP): Singularity Heart + 2x Overheat + Spiral Nova + SAFE Sweeps
 
 @export var speed: float = 95.0
+@export var omega_part: int = 1 # 1: Whole Citadel, 2: Small Prism Core, 3: Very Small Heart
 @export var explosion_scene: PackedScene = preload("res://explosion.tscn")
 @export var bullet_scene: PackedScene = preload("res://enemy_bullet.tscn")
 @export var beam_scene: PackedScene = preload("res://boss_beam.tscn")
 @export var enemy_scene: PackedScene = preload("res://enemy.tscn")
+
+static var _cached_omega_scene: PackedScene = null
+static func _get_omega_scene() -> PackedScene:
+	if not _cached_omega_scene:
+		_cached_omega_scene = load("res://omega_core.tscn")
+	return _cached_omega_scene
 
 var enemy_type: int = 5
 var boss_profile: int = 4
@@ -19,17 +25,19 @@ var is_boss_arrived: bool = false
 var boss_target_y: float = 290.0
 var boss_hover_timer: float = 0.0
 
-var max_health: int = 675
-var health: int = 675
-var sub_phase: int = 1 # 1: Aegis Pylons, 2: Helix Storm, 3: Omega Meltdown
+var max_health: int = 240
+var health: int = 240
+var sub_phase: int = 1 # Kept synced to omega_part (1 / 2 / 3)
 var time_elapsed: float = 0.0
 var spawn_x: float = 360.0
 var damage_flash_timer: float = 0.0
 var _punch_scale: float = 1.0
+var _emerge_invun_timer: float = 0.0
 var _accent_color: Color = Color(1.0, 0.14, 0.34, 1.0)
 var _dead: bool = false
 
-# Visual Rig Nodes
+# Visual Rig Nodes (all scaled inside _visual_root so BossHPOverlay stays crisp 1.0 scale)
+var _visual_root: Node2D = null
 var _outer_ring: Node2D = null
 var _outer_plates: Array[Node2D] = []
 var _turbine_ring: Node2D = null
@@ -39,6 +47,7 @@ var _core_outline: Line2D = null
 var _front_shield_arc: Line2D = null
 var _lightning_arcs: Array[Line2D] = []
 var _lightning_timer: float = 0.0
+var _spiral_angle: float = 0.0
 
 # Destructible Shield Pylons (Phase 1)
 const PYLON_MAX_HP := 55
@@ -96,17 +105,56 @@ func _ready() -> void:
 	add_to_group("enemies")
 	add_to_group("final_boss")
 
-	spawn_x = position.x
+	sub_phase = clampi(omega_part, 1, 3)
+	spawn_x = 360.0
+
+	match omega_part:
+		1:
+			max_health = 240
+			speed = 95.0
+			_accent_color = Color(1.0, 0.14, 0.34, 1.0)
+		2:
+			max_health = 225
+			speed = 135.0
+			_accent_color = Color(0.92, 0.24, 1.0, 1.0)
+			_emerge_invun_timer = 0.45
+			_attack_timer = 0.75
+			_mine_timer = 2.0
+		3:
+			max_health = 210
+			speed = 175.0
+			_accent_color = Color(1.0, 0.78, 0.22, 1.0)
+			_emerge_invun_timer = 0.50
+			_attack_timer = 0.85
+			_overheat_cooldown = 2.2
+			_mine_timer = 1.15
 	health = max_health
 
 	area_entered.connect(_on_core_area_entered)
 	_build_visual_rig()
-	_build_pylons()
+	if omega_part == 1:
+		_build_pylons()
+	else:
+		_pylons_alive = 0
 	_build_boss_hp_overlay()
+
+	var part_title: String = "THE OMEGA CORE [I/III]"
+	if omega_part == 2:
+		part_title = "OMEGA PRISM CORE [II/III]"
+	elif omega_part == 3:
+		part_title = "SINGULARITY HEART [III/III]"
 
 	var main_scene := _get_main()
 	if main_scene and main_scene.has_method("show_boss_health_bar"):
-		main_scene.show_boss_health_bar(max_health, "THE OMEGA CORE")
+		main_scene.show_boss_health_bar(max_health, part_title)
+	if main_scene and omega_part >= 2:
+		var sf = main_scene.get("starfield")
+		if sf and sf.has_method("set_omega_phase"):
+			sf.set_omega_phase(omega_part)
+		scale = Vector2(0.15, 0.15)
+		var em_tw := create_tween()
+		em_tw.tween_property(self, "scale", Vector2(1.22, 1.22), 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		em_tw.tween_property(self, "scale", Vector2.ONE, 0.16).set_ease(Tween.EASE_IN_OUT)
 
 func _exit_tree() -> void:
 	_clear_tracked_fx()
@@ -119,67 +167,79 @@ func _clear_tracked_fx() -> void:
 
 func _build_visual_rig() -> void:
 	var add_mat := _get_add_mat()
+	var part_scale: float = 1.06 if omega_part == 1 else (0.68 if omega_part == 2 else 0.44)
 
-	# 1. Outer Aegis Ring: 6 rotating obsidian/crimson armored arc plates
-	_outer_ring = Node2D.new()
-	_outer_ring.name = "OuterAegisRing"
-	add_child(_outer_ring)
+	_visual_root = Node2D.new()
+	_visual_root.name = "VisualRoot"
+	_visual_root.scale = Vector2.ONE * part_scale
+	add_child(_visual_root)
 
-	for i in range(6):
-		var plate := Node2D.new()
-		var ang := TAU * float(i) / 6.0
-		plate.position = Vector2(cos(ang), sin(ang)) * 102.0
-		plate.rotation = ang + PI * 0.5
+	var col_shape := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if col_shape:
+		var col_s: float = 1.06 if omega_part == 1 else (0.74 if omega_part == 2 else 0.56)
+		col_shape.scale = Vector2.ONE * col_s
 
-		var pts := PackedVector2Array([
-			Vector2(-32, -10), Vector2(32, -10),
-			Vector2(24, 10), Vector2(-24, 10)
-		])
-		var poly := Polygon2D.new()
-		poly.polygon = pts
-		poly.color = Color(0.14, 0.02, 0.05, 0.96)
-		plate.add_child(poly)
+	# 1. Outer Aegis Ring (Part 1 WHOLE only: 6 rotating obsidian/crimson armored arc plates)
+	if omega_part == 1:
+		_outer_ring = Node2D.new()
+		_outer_ring.name = "OuterAegisRing"
+		_visual_root.add_child(_outer_ring)
 
-		var edge := Line2D.new()
-		edge.closed = true
-		edge.points = pts
-		edge.width = 2.4
-		edge.default_color = Color(1.0, 0.14, 0.34, 0.95)
-		plate.add_child(edge)
+		for i in range(6):
+			var plate := Node2D.new()
+			var ang := TAU * float(i) / 6.0
+			plate.position = Vector2(cos(ang), sin(ang)) * 102.0
+			plate.rotation = ang + PI * 0.5
 
-		var glow := Line2D.new()
-		glow.closed = true
-		glow.points = pts
-		glow.width = 9.0
-		glow.material = add_mat
-		glow.default_color = Color(1.0, 0.08, 0.25, 0.32)
-		plate.add_child(glow)
+			var pts := PackedVector2Array([
+				Vector2(-32, -10), Vector2(32, -10),
+				Vector2(24, 10), Vector2(-24, 10)
+			])
+			var poly := Polygon2D.new()
+			poly.polygon = pts
+			poly.color = Color(0.14, 0.02, 0.05, 0.96)
+			plate.add_child(poly)
 
-		_outer_ring.add_child(plate)
-		_outer_plates.append(plate)
+			var edge := Line2D.new()
+			edge.closed = true
+			edge.points = pts
+			edge.width = 2.4
+			edge.default_color = Color(1.0, 0.14, 0.34, 0.95)
+			plate.add_child(edge)
 
-	# 2. Mid Reactor Turbine Ring (counter-rotating)
+			var glow := Line2D.new()
+			glow.closed = true
+			glow.points = pts
+			glow.width = 9.0
+			glow.material = add_mat
+			glow.default_color = Color(1.0, 0.08, 0.25, 0.32)
+			plate.add_child(glow)
+
+			_outer_ring.add_child(plate)
+			_outer_plates.append(plate)
+
+	# 2. Mid Reactor Turbine Ring (counter-rotating, intensified on Parts 2 & 3)
 	_turbine_ring = Node2D.new()
 	_turbine_ring.name = "TurbineRing"
-	add_child(_turbine_ring)
+	_visual_root.add_child(_turbine_ring)
 
 	var turb_pts := PackedVector2Array()
 	for i in range(16):
 		var a := TAU * float(i) / 16.0
-		var r := 68.0 if (i % 2 == 0) else 54.0
+		var r := (68.0 if (i % 2 == 0) else 54.0) if omega_part < 3 else (74.0 if (i % 2 == 0) else 48.0)
 		turb_pts.append(Vector2(cos(a), sin(a)) * r)
 	var turb_line := Line2D.new()
 	turb_line.closed = true
 	turb_line.points = turb_pts
-	turb_line.width = 2.5
+	turb_line.width = 3.0 if omega_part >= 2 else 2.5
 	turb_line.material = add_mat
-	turb_line.default_color = Color(1.0, 0.24, 0.55, 0.85)
+	turb_line.default_color = Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.9)
 	_turbine_ring.add_child(turb_line)
 
 	# 3. Central Singularity Core Hull
 	_core_body = Node2D.new()
 	_core_body.name = "CoreBody"
-	add_child(_core_body)
+	_visual_root.add_child(_core_body)
 
 	var oct_pts := PackedVector2Array()
 	for i in range(8):
@@ -188,72 +248,75 @@ func _build_visual_rig() -> void:
 
 	var core_fill := Polygon2D.new()
 	core_fill.polygon = oct_pts
-	core_fill.color = Color(0.10, 0.01, 0.04, 0.98)
+	core_fill.color = Color(0.14, 0.02, 0.14, 0.98) if omega_part == 2 else (Color(0.24, 0.04, 0.02, 0.98) if omega_part == 3 else Color(0.10, 0.01, 0.04, 0.98))
 	_core_body.add_child(core_fill)
 
 	var core_glow := Line2D.new()
 	core_glow.closed = true
 	core_glow.points = oct_pts
-	core_glow.width = 14.0
+	core_glow.width = 18.0 if omega_part == 3 else 14.0
 	core_glow.material = add_mat
-	core_glow.default_color = Color(1.0, 0.06, 0.22, 0.45)
+	core_glow.default_color = Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.62 if omega_part == 3 else 0.45)
 	_core_body.add_child(core_glow)
 
 	_core_outline = Line2D.new()
 	_core_outline.closed = true
 	_core_outline.points = oct_pts
-	_core_outline.width = 3.0
-	_core_outline.default_color = Color(1.0, 0.16, 0.34, 1.0)
+	_core_outline.width = 3.6 if omega_part == 3 else 3.0
+	_core_outline.default_color = _accent_color
 	_core_body.add_child(_core_outline)
 
-	# Inner Pulsing Iris Eye
+	# Inner Pulsing Iris Eye (larger & blazing on tiny Part 3 Heart)
 	var iris_pts := PackedVector2Array()
+	var iris_r_out: float = 30.0 if omega_part == 3 else 22.0
+	var iris_r_in: float = 16.0 if omega_part == 3 else 13.0
 	for i in range(10):
 		var a := TAU * float(i) / 10.0
-		var r := 22.0 if (i % 2 == 0) else 13.0
+		var r := iris_r_out if (i % 2 == 0) else iris_r_in
 		iris_pts.append(Vector2(cos(a), sin(a)) * r)
 	_core_iris = Polygon2D.new()
 	_core_iris.polygon = iris_pts
 	_core_iris.material = add_mat
-	_core_iris.color = Color(1.0, 0.24, 0.40, 0.95)
+	_core_iris.color = Color(1.0, 0.92, 0.45, 1.0) if omega_part == 3 else Color(_accent_color.r, minf(1.0, _accent_color.g + 0.12), _accent_color.b, 0.95)
 	_core_body.add_child(_core_iris)
 
-	# Phase 1 Front Curved Cyan Barrier (breaks when both Pylons fall)
-	_front_shield_arc = Line2D.new()
-	_front_shield_arc.width = 4.5
-	_front_shield_arc.material = add_mat
-	_front_shield_arc.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	_front_shield_arc.end_cap_mode = Line2D.LINE_CAP_ROUND
-	_front_shield_arc.default_color = Color(0.0, 0.94, 1.0, 0.92)
-	var arc_pts := PackedVector2Array()
-	for s in range(17):
-		var t := lerpf(0.18 * PI, 0.82 * PI, float(s) / 16.0)
-		arc_pts.append(Vector2(cos(t), sin(t)) * 78.0)
-	_front_shield_arc.points = arc_pts
-	add_child(_front_shield_arc)
+	if omega_part == 1:
+		# Part 1 Front Curved Cyan Barrier (breaks when both Pylons fall)
+		_front_shield_arc = Line2D.new()
+		_front_shield_arc.width = 4.5
+		_front_shield_arc.material = add_mat
+		_front_shield_arc.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		_front_shield_arc.end_cap_mode = Line2D.LINE_CAP_ROUND
+		_front_shield_arc.default_color = Color(0.0, 0.94, 1.0, 0.92)
+		var arc_pts := PackedVector2Array()
+		for s in range(17):
+			var t := lerpf(0.18 * PI, 0.82 * PI, float(s) / 16.0)
+			arc_pts.append(Vector2(cos(t), sin(t)) * 78.0)
+		_front_shield_arc.points = arc_pts
+		_visual_root.add_child(_front_shield_arc)
 
-	# Energy tethers from pylons to center shield
-	_tether_left = Line2D.new()
-	_tether_left.width = 2.4
-	_tether_left.material = add_mat
-	_tether_left.default_color = Color(0.0, 0.94, 1.0, 0.72)
-	add_child(_tether_left)
+		_tether_left = Line2D.new()
+		_tether_left.width = 2.4
+		_tether_left.material = add_mat
+		_tether_left.default_color = Color(0.0, 0.94, 1.0, 0.72)
+		add_child(_tether_left)
 
-	_tether_right = Line2D.new()
-	_tether_right.width = 2.4
-	_tether_right.material = add_mat
-	_tether_right.default_color = Color(0.0, 0.94, 1.0, 0.72)
-	add_child(_tether_right)
+		_tether_right = Line2D.new()
+		_tether_right.width = 2.4
+		_tether_right.material = add_mat
+		_tether_right.default_color = Color(0.0, 0.94, 1.0, 0.72)
+		add_child(_tether_right)
 
-	# Phase 3 Lightning Arcs (hidden until Overload Phase 3)
-	for i in range(4):
-		var arc := Line2D.new()
-		arc.width = 2.2
-		arc.material = add_mat
-		arc.default_color = Color(1.0, 0.85, 0.35, 0.9)
-		arc.visible = false
-		add_child(arc)
-		_lightning_arcs.append(arc)
+	if omega_part == 3:
+		# Part 3 Hyper-Dense Heart Crackling Lightning Arcs
+		for i in range(6):
+			var arc := Line2D.new()
+			arc.width = 2.4
+			arc.material = add_mat
+			arc.default_color = Color(1.0, 0.85, 0.35, 0.95)
+			arc.visible = true
+			add_child(arc)
+			_lightning_arcs.append(arc)
 
 func _build_pylons() -> void:
 	var res_left := _create_pylon_pod(Vector2(-128.0, 14.0), -1)
@@ -324,7 +387,9 @@ func _build_boss_hp_overlay() -> void:
 	_boss_hp_root = Node2D.new()
 	_boss_hp_root.name = "BossHPOverlay"
 	_boss_hp_root.z_index = 8
-	_boss_hp_root.position = Vector2(0.0, -118.0)
+	var y_off: float = -124.0 if omega_part == 1 else (-82.0 if omega_part == 2 else -62.0)
+	_boss_hp_width = 124.0 if omega_part == 1 else (104.0 if omega_part == 2 else 88.0)
+	_boss_hp_root.position = Vector2(0.0, y_off)
 	var hw := _boss_hp_width * 0.5
 	var hh := 4.0
 
@@ -374,60 +439,67 @@ func _physics_process(delta: float) -> void:
 	if _dead or not is_inside_tree() or get_tree().paused:
 		return
 
+	if _emerge_invun_timer > 0.0:
+		_emerge_invun_timer -= delta
+
 	time_elapsed += delta
 	if damage_flash_timer > 0.0:
 		damage_flash_timer -= delta
 		if damage_flash_timer <= 0.0:
 			modulate = Color.WHITE
 
-	if _punch_scale > 1.001:
-		_punch_scale = lerpf(_punch_scale, 1.0, minf(delta * 16.0, 1.0))
-		scale = Vector2(_punch_scale, _punch_scale)
-	elif scale != Vector2.ONE:
-		scale = Vector2.ONE
+	if _emerge_invun_timer <= 0.0:
+		if _punch_scale > 1.001:
+			_punch_scale = lerpf(_punch_scale, 1.0, minf(delta * 16.0, 1.0))
+			scale = Vector2(_punch_scale, _punch_scale)
+		elif scale != Vector2.ONE:
+			scale = Vector2.ONE
 
 	# Visual Rig Animations
 	if _outer_ring and is_instance_valid(_outer_ring):
 		_outer_ring.rotation += 0.45 * delta
 	if _turbine_ring and is_instance_valid(_turbine_ring):
-		var spin_rate := -1.85 if sub_phase == 3 else (-1.15 if sub_phase == 2 else -0.75)
+		var spin_rate := -2.6 if omega_part == 3 else (-1.4 if omega_part == 2 else -0.75)
 		_turbine_ring.rotation += spin_rate * delta
+	if _core_body and is_instance_valid(_core_body) and omega_part >= 2:
+		_core_body.rotation += (1.1 if omega_part == 3 else 0.5) * delta
 	if _core_iris and is_instance_valid(_core_iris):
-		var pulse_spd := 10.0 if _overheat_active else (7.0 if sub_phase == 3 else 4.2)
-		var pulse_s := 1.0 + sin(time_elapsed * pulse_spd) * (0.24 if _overheat_active else 0.12)
+		var pulse_spd := 12.0 if _overheat_active else (8.5 if omega_part == 3 else 4.5)
+		var pulse_s := 1.0 + sin(time_elapsed * pulse_spd) * (0.28 if _overheat_active or omega_part == 3 else 0.14)
 		_core_iris.scale = Vector2(pulse_s, pulse_s)
-		_core_iris.rotation += delta * (2.5 if _overheat_active else 0.8)
+		_core_iris.rotation += delta * (3.2 if omega_part == 3 else 0.9)
 
-	# Update Phase 1 Pylon positions & tethers
-	if _pylon_left and is_instance_valid(_pylon_left) and _pylon_left_hp > 0:
-		_pylon_left.position = Vector2(-128.0, 14.0 + sin(time_elapsed * 2.4) * 8.0)
-		if _tether_left:
-			_tether_left.visible = true
-			_tether_left.points = PackedVector2Array([_pylon_left.position, Vector2(-58.0, 44.0)])
-	elif _tether_left:
-		_tether_left.visible = false
+	# Update Part 1 Pylon positions & tethers
+	if omega_part == 1:
+		if _pylon_left and is_instance_valid(_pylon_left) and _pylon_left_hp > 0:
+			_pylon_left.position = Vector2(-128.0, 14.0 + sin(time_elapsed * 2.4) * 8.0)
+			if _tether_left:
+				_tether_left.visible = true
+				_tether_left.points = PackedVector2Array([_pylon_left.position, Vector2(-58.0, 44.0)])
+		elif _tether_left:
+			_tether_left.visible = false
 
-	if _pylon_right and is_instance_valid(_pylon_right) and _pylon_right_hp > 0:
-		_pylon_right.position = Vector2(128.0, 14.0 - sin(time_elapsed * 2.4) * 8.0)
-		if _tether_right:
-			_tether_right.visible = true
-			_tether_right.points = PackedVector2Array([_pylon_right.position, Vector2(58.0, 44.0)])
-	elif _tether_right:
-		_tether_right.visible = false
+		if _pylon_right and is_instance_valid(_pylon_right) and _pylon_right_hp > 0:
+			_pylon_right.position = Vector2(128.0, 14.0 - sin(time_elapsed * 2.4) * 8.0)
+			if _tether_right:
+				_tether_right.visible = true
+				_tether_right.points = PackedVector2Array([_pylon_right.position, Vector2(58.0, 44.0)])
+		elif _tether_right:
+			_tether_right.visible = false
 
-	if _front_shield_arc and is_instance_valid(_front_shield_arc):
-		_front_shield_arc.visible = (sub_phase == 1 and _pylons_alive > 0)
-		if _front_shield_arc.visible:
-			_front_shield_arc.default_color.a = 0.72 + 0.25 * sin(time_elapsed * 6.0)
+		if _front_shield_arc and is_instance_valid(_front_shield_arc):
+			_front_shield_arc.visible = (_pylons_alive > 0)
+			if _front_shield_arc.visible:
+				_front_shield_arc.default_color.a = 0.72 + 0.25 * sin(time_elapsed * 6.0)
 
-	# Phase 3 Crackling Lightning Arcs
-	if sub_phase == 3:
+	# Part 3 Crackling Lightning Arcs
+	if omega_part == 3:
 		_lightning_timer -= delta
 		if _lightning_timer <= 0.0:
-			_lightning_timer = 0.06
+			_lightning_timer = 0.055
 			_update_lightning_arcs()
 
-	# Boss Descent & Smooth Hover
+	# Boss Descent & Fast Progressive Hover
 	if not is_boss_arrived:
 		var descend_speed := maxf(speed * 2.9, 250.0)
 		position.y += descend_speed * delta
@@ -438,12 +510,18 @@ func _physics_process(delta: float) -> void:
 		return
 
 	boss_hover_timer += delta
-	position.y = boss_target_y + sin(boss_hover_timer * 1.45) * 9.0
-	var amp := 85.0 if sub_phase == 1 else (130.0 if sub_phase == 2 else 150.0)
-	var freq := 0.85 if sub_phase == 1 else (1.15 if sub_phase == 2 else 1.45)
-	position.x = clampf(spawn_x + sin(boss_hover_timer * freq) * amp, 165.0, 555.0)
+	if omega_part == 1:
+		position.y = boss_target_y + sin(boss_hover_timer * 1.45) * 9.0
+		position.x = clampf(spawn_x + sin(boss_hover_timer * 0.85) * 85.0, 165.0, 555.0)
+	elif omega_part == 2:
+		position.y = boss_target_y + sin(boss_hover_timer * 2.1) * 14.0
+		position.x = clampf(spawn_x + sin(boss_hover_timer * 1.35) * 155.0, 120.0, 600.0)
+	else:
+		# Part 3 Very Small Heart: fast figure-8 evasive sweep across entire arena
+		position.y = (boss_target_y - 12.0) + sin(boss_hover_timer * 2.8) * 20.0
+		position.x = clampf(spawn_x + sin(boss_hover_timer * 1.95) * 225.0, 95.0, 625.0)
 
-	# Execute Active Phase Patterns
+	# Execute Active Part Patterns
 	_process_phase_attacks(delta)
 
 func _update_lightning_arcs() -> void:
@@ -455,22 +533,22 @@ func _update_lightning_arcs() -> void:
 		var a := TAU * float(i) / float(_lightning_arcs.size()) + time_elapsed * 1.8
 		var pts := PackedVector2Array([Vector2.ZERO])
 		for seg in range(1, 5):
-			var dist := float(seg) * 16.0
-			var jitter := Vector2(randf_range(-10.0, 10.0), randf_range(-10.0, 10.0))
+			var dist := float(seg) * 11.5
+			var jitter := Vector2(randf_range(-7.0, 7.0), randf_range(-7.0, 7.0))
 			pts.append(Vector2(cos(a), sin(a)) * dist + jitter)
 		arc.points = pts
 		arc.default_color = Color(1.0, 0.92, 0.35, 0.95) if _overheat_active else Color(1.0, 0.2, 0.38, 0.85)
 
 func _process_phase_attacks(delta: float) -> void:
 	var main_scene := _get_main()
-	if main_scene and bool(main_scene.get("_is_stage_clearing")):
+	if main_scene and (bool(main_scene.get("_is_stage_clearing")) or bool(main_scene.get("_is_stage_losing"))):
 		return
 
-	match sub_phase:
+	match omega_part:
 		1:
 			_attack_timer -= delta
 			if _attack_timer <= 0.0:
-				_attack_timer = 3.2
+				_attack_timer = 3.1
 				_fire_rail_prison()
 			_mine_timer -= delta
 			if _mine_timer <= 0.0:
@@ -486,17 +564,17 @@ func _process_phase_attacks(delta: float) -> void:
 					_fire_helix_step()
 				if _helix_duration <= 0.0:
 					_helix_active = false
-					_attack_timer = 1.65
+					_attack_timer = 1.45
 			else:
 				_attack_timer -= delta
 				if _attack_timer <= 0.0:
 					_helix_active = true
-					_helix_duration = 3.2
+					_helix_duration = 3.0
 					_helix_fire_timer = 0.0
 
 			_mine_timer -= delta
 			if _mine_timer <= 0.0:
-				_mine_timer = 5.0
+				_mine_timer = 4.4
 				_spawn_gravity_mine_arc()
 		3:
 			if _overheat_active:
@@ -510,8 +588,27 @@ func _process_phase_attacks(delta: float) -> void:
 
 			_attack_timer -= delta
 			if _attack_timer <= 0.0:
-				_attack_timer = 3.8
+				_attack_timer = 3.2
 				_fire_safe_pocket_sweep()
+
+			_mine_timer -= delta
+			if _mine_timer <= 0.0:
+				_mine_timer = 1.35
+				_fire_heart_spiral()
+
+func _fire_heart_spiral() -> void:
+	var parent := get_parent()
+	if not bullet_scene or not parent:
+		return
+	_spiral_angle += 0.42
+	for i in range(8):
+		var ang: float = _spiral_angle + TAU * float(i) / 8.0
+		var b := bullet_scene.instantiate()
+		b.global_position = global_position + Vector2(cos(ang), sin(ang)) * 18.0
+		b.velocity = Vector2(cos(ang), sin(ang)) * 410.0
+		if b.has_method("set_bullet_color"):
+			b.set_bullet_color(Color(1.0, 0.82, 0.22, 1.0) if (i % 2 == 0) else Color(1.0, 0.18, 0.38, 1.0))
+		parent.add_child(b)
 
 func _fire_rail_prison() -> void:
 	var parent := get_parent()
@@ -703,7 +800,9 @@ func _destroy_pylon(pod: Area2D) -> void:
 			vfx.spawn_shockwave(global_position, 0.038, 1.1)
 
 func _on_core_area_entered(area: Area2D) -> void:
-	if _dead:
+	if _dead or _emerge_invun_timer > 0.0:
+		if _emerge_invun_timer > 0.0 and area.is_in_group("lasers"):
+			area.call_deferred("queue_free")
 		return
 	if area.is_in_group("lasers"):
 		if area.has_meta("_hit_consumed"):
@@ -715,18 +814,17 @@ func _on_core_area_entered(area: Area2D) -> void:
 		var main_scene := _get_main()
 		var vfx = main_scene.get("vfx_manager") if main_scene else null
 
-		# Front barrier in Phase 1 while pylons stand deflects half-damage with cyan warning spark
-		if sub_phase == 1 and _pylons_alive > 0:
+		# Front barrier in Part 1 while pylons stand deflects with cyan warning spark
+		if omega_part == 1 and _pylons_alive > 0:
 			if vfx:
 				vfx.spawn_hit_sparks(hit_pos, Color(0.0, 0.94, 1.0), 4)
 				if not _shield_hint_shown:
 					_shield_hint_shown = true
 					vfx.spawn_floating_text(global_position + Vector2(0, 75), "DESTROY PYLONS!", Color(0.25, 0.96, 1.0), 1.1)
-			# Still allow every shot (1 dmg vs pylon 2x + destruction bonus) OR direct chip so zero softlock!
 			_apply_core_damage(1)
 			return
 
-		var dmg := 2 if (sub_phase == 3 and _overheat_active) else 1
+		var dmg := 2 if (omega_part == 3 and _overheat_active) else 1
 		if vfx:
 			var spark_col := Color(1.0, 0.90, 0.25) if dmg >= 2 else _accent_color
 			vfx.spawn_hit_sparks(hit_pos, spark_col, 6 if dmg >= 2 else 4)
@@ -751,55 +849,74 @@ func _apply_core_damage(amount: int) -> void:
 	_punch_scale = 1.09
 
 	var main_scene := _get_main()
-	var hp_ratio := float(health) / float(maxi(1, max_health))
-
-	if sub_phase == 1 and (hp_ratio <= 0.66 or (_pylons_alive == 0 and hp_ratio <= 0.78)):
-		_enter_phase_2()
-	elif sub_phase == 2 and hp_ratio <= 0.33:
-		_enter_phase_3()
 
 	_refresh_boss_hp_overlay()
 	if main_scene and main_scene.has_method("update_boss_health"):
 		main_scene.update_boss_health(health, max_health)
 
 	if health <= 0:
-		_trigger_supernova_defeat()
+		if omega_part < 3:
+			_spawn_next_omega_part(omega_part + 1)
+		else:
+			_trigger_supernova_defeat()
 
-func _enter_phase_2() -> void:
-	if sub_phase >= 2:
+func _spawn_next_omega_part(next_part: int) -> void:
+	if _dead:
 		return
-	sub_phase = 2
-	_accent_color = Color(0.95, 0.25, 0.90, 1.0)
-	if _front_shield_arc:
-		_front_shield_arc.visible = false
-	for pod in [_pylon_left, _pylon_right]:
-		if pod and is_instance_valid(pod) and pod.visible:
-			pod.visible = false
-			pod.set_deferred("monitoring", false)
-			pod.set_deferred("monitorable", false)
-	_pylons_alive = 0
-	_shatter_outer_plates()
+	_dead = true
+	_helix_active = false
+	remove_from_group("enemies")
+	remove_from_group("final_boss")
+	set_deferred("monitoring", false)
+	set_deferred("monitorable", false)
+	_clear_tracked_fx()
+	if _boss_hp_root:
+		_boss_hp_root.visible = false
 
-	if _core_outline:
-		_core_outline.default_color = _accent_color
-	if _core_iris:
-		_core_iris.color = Color(1.0, 0.3, 0.9, 1.0)
-
-	_attack_timer = 0.9
-	_mine_timer = 2.5
+	if omega_part == 1:
+		for pod in [_pylon_left, _pylon_right]:
+			if pod and is_instance_valid(pod) and pod.visible:
+				pod.visible = false
+				pod.set_deferred("monitoring", false)
+				pod.set_deferred("monitorable", false)
+		_pylons_alive = 0
+		_shatter_outer_plates()
 
 	var main_scene := _get_main()
-	var sf = main_scene.get("starfield") if main_scene else null
-	if sf and sf.has_method("set_omega_phase"):
-		sf.set_omega_phase(2)
 	var vfx = main_scene.get("vfx_manager") if main_scene else null
-	SoundManager.play("explosion", -3.0)
+	var parent := get_parent()
+
+	if main_scene and main_scene.has_method("add_score"):
+		main_scene.add_score(350 if omega_part == 1 else 500)
+
+	# Ejection explosion & shockwave (next part bursts straight from inside!)
+	SoundManager.play("explosion", -2.5)
+	if explosion_scene and parent:
+		var blast := explosion_scene.instantiate()
+		blast.global_position = global_position
+		blast.scale = Vector2(2.6, 2.6) if omega_part == 1 else Vector2(2.2, 2.2)
+		blast.ring_color = Color(0.92, 0.24, 1.0, 1.0) if next_part == 2 else Color(1.0, 0.85, 0.25, 1.0)
+		parent.call_deferred("add_child", blast)
+
 	if vfx:
-		vfx.add_trauma(0.75)
-		vfx.hit_stop(0.08, 0.08)
-		vfx.spawn_shockwave(global_position, 0.048, 1.1)
-		vfx.spawn_expanding_ring(global_position, _accent_color, 30.0, 6.0, 0.45, 4.0)
-		vfx.spawn_floating_text(Vector2(360.0, global_position.y + 105.0), "PHASE II: AEGIS SHATTERED!", _accent_color, 1.2)
+		vfx.add_trauma(0.85)
+		vfx.hit_stop(0.095, 0.08)
+		vfx.spawn_shockwave(global_position, 0.052, 1.15)
+		var pop_col := Color(0.95, 0.30, 1.0) if next_part == 2 else Color(1.0, 0.88, 0.25)
+		var pop_txt := "ARMOR SHATTERED — PRISM CORE II!" if next_part == 2 else "SINGULARITY HEART III EXPOSED!"
+		vfx.spawn_expanding_ring(global_position, pop_col, 24.0, 6.5, 0.45, 4.0)
+		vfx.spawn_floating_text(Vector2(360.0, clampf(global_position.y + 85.0, 220.0, 520.0)), pop_txt, pop_col, 1.25)
+
+	var sc := _get_omega_scene()
+	if sc and parent:
+		var nxt := sc.instantiate()
+		nxt.omega_part = next_part
+		nxt.position = position
+		nxt.boss_target_y = boss_target_y
+		nxt.is_boss_arrived = true
+		parent.call_deferred("add_child", nxt)
+
+	call_deferred("queue_free")
 
 func _shatter_outer_plates() -> void:
 	var main_scene := _get_main()
@@ -829,30 +946,6 @@ func _shatter_outer_plates() -> void:
 		else:
 			p.queue_free()
 	_outer_plates.clear()
-
-func _enter_phase_3() -> void:
-	if sub_phase >= 3:
-		return
-	sub_phase = 3
-	_helix_active = false
-	_accent_color = Color(1.0, 0.14, 0.25, 1.0)
-	if _core_outline:
-		_core_outline.default_color = _accent_color
-	_attack_timer = 1.0
-	_overheat_cooldown = 2.0
-
-	var main_scene := _get_main()
-	var sf = main_scene.get("starfield") if main_scene else null
-	if sf and sf.has_method("set_omega_phase"):
-		sf.set_omega_phase(3)
-	var vfx = main_scene.get("vfx_manager") if main_scene else null
-	SoundManager.play("boss_entrance")
-	if vfx:
-		vfx.add_trauma(0.85)
-		vfx.hit_stop(0.09, 0.07)
-		vfx.spawn_shockwave(global_position, 0.05, 1.15)
-		vfx.spawn_expanding_ring(global_position, Color(1.0, 0.85, 0.25, 0.95), 26.0, 6.5, 0.48, 4.0)
-		vfx.spawn_floating_text(Vector2(360.0, global_position.y + 105.0), "OMEGA OVERLOAD!", Color(1.0, 0.25, 0.35), 1.25)
 
 func _trigger_supernova_defeat() -> void:
 	if _dead:
